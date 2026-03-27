@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace CiInbox\App\Services;
 
 use CiInbox\App\Models\User;
-use CiInbox\Modules\Logger\LoggerService;
+use Psr\Log\LoggerInterface;
 use CiInbox\Modules\Encryption\EncryptionInterface;
 use Carbon\Carbon;
 
@@ -20,7 +20,7 @@ use Carbon\Carbon;
  */
 class TwoFactorAuthService
 {
-    private LoggerService $logger;
+    private LoggerInterface $logger;
     private EncryptionInterface $encryption;
     
     /**
@@ -40,7 +40,7 @@ class TwoFactorAuthService
     private const BASE32_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
     
     public function __construct(
-        LoggerService $logger,
+        LoggerInterface $logger,
         EncryptionInterface $encryption
     ) {
         $this->logger = $logger;

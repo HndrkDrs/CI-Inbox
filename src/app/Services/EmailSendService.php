@@ -11,7 +11,7 @@ use CiInbox\App\Repositories\ThreadRepositoryInterface;
 use CiInbox\Modules\Smtp\SmtpClientInterface;
 use CiInbox\Modules\Smtp\SmtpConfig;
 use CiInbox\Modules\Smtp\EmailMessage;
-use CiInbox\Modules\Logger\LoggerService;
+use Psr\Log\LoggerInterface;
 use Carbon\Carbon;
 
 /**
@@ -25,7 +25,7 @@ class EmailSendService
         private SmtpClientInterface $smtpClient,
         private EmailRepositoryInterface $emailRepository,
         private ThreadRepositoryInterface $threadRepository,
-        private LoggerService $logger,
+        private LoggerInterface $logger,
         private SmtpConfig $smtpConfig,
         private ?WebhookService $webhookService = null
     ) {}

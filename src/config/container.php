@@ -28,12 +28,13 @@ use CiInbox\App\Controllers\LabelController;
 use CiInbox\App\Controllers\UserController;
 use CiInbox\App\Services\LabelService;
 use CiInbox\App\Services\UserService;
-use CiInbox\App\Services\PollingService;
-use CiInbox\App\Services\EmailProcessingService;
+use CiInbox\App\Services\ImapSyncService;
 use CiInbox\App\Services\ThreadApiService;
 use CiInbox\App\Repositories\LabelRepository;
+use CiInbox\App\Repositories\LabelRepositoryInterface;
 use CiInbox\App\Repositories\ThreadRepository;
 use CiInbox\App\Repositories\ImapAccountRepository;
+use CiInbox\App\Repositories\ImapAccountRepositoryInterface;
 use CiInbox\App\Repositories\ThreadRepositoryInterface;
 use CiInbox\App\Repositories\EmailRepositoryInterface;
 use CiInbox\App\Repositories\EloquentEmailRepository;
@@ -46,8 +47,6 @@ use CiInbox\App\Services\EmailSendService;
 use CiInbox\App\Controllers\EmailController;
 use CiInbox\App\Services\WebhookService;
 use CiInbox\App\Controllers\WebhookController;
-use CiInbox\App\Models\Webhook;
-use CiInbox\App\Models\WebhookDelivery;
 use CiInbox\App\Controllers\AuthController;
 use CiInbox\App\Services\ThreadBulkService;
 use CiInbox\App\Services\ThreadStatusService;
@@ -90,12 +89,17 @@ return [
     // Repositories
     LabelRepository::class => function($container) {
         return new LabelRepository(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
+    // LabelRepositoryInterface â†’ LabelRepository
+    LabelRepositoryInterface::class => function($container) {
+        return $container->get(LabelRepository::class);
+    },
+    
     ThreadRepository::class => function($container) {
-        return new ThreadRepository($container->get(LoggerService::class));
+        return new ThreadRepository($container->get(LoggerInterface::class));
     },
     
     // New Repository Interfaces (M2 Sprint 2.1)
@@ -106,13 +110,13 @@ return [
     
     EmailRepositoryInterface::class => function($container) {
         return new EloquentEmailRepository(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
     NoteRepositoryInterface::class => function($container) {
         return new EloquentNoteRepository(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -122,7 +126,7 @@ return [
             $container->get(ThreadRepositoryInterface::class),
             $container->get(EmailRepositoryInterface::class),
             $container->get(NoteRepositoryInterface::class),
-            $container->get(LoggerService::class),
+            $container->get(LoggerInterface::class),
             $container->get(WebhookService::class)
         );
     },
@@ -131,14 +135,14 @@ return [
     ThreadBulkService::class => function($container) {
         return new ThreadBulkService(
             $container->get(ThreadRepositoryInterface::class),
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
     // Thread Status Service (Auto-Status Management)
     ThreadStatusService::class => function($container) {
         return new ThreadStatusService(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -147,7 +151,7 @@ return [
         return new ThreadController(
             $container->get(ThreadApiService::class),
             $container->get(ThreadBulkService::class),
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -156,16 +160,21 @@ return [
     // SystemSetting Repository
     \CiInbox\App\Repositories\SystemSettingRepository::class => function($container) {
         return new \CiInbox\App\Repositories\SystemSettingRepository(
-            $container->get(EncryptionService::class),
-            $container->get(LoggerService::class)
+            $container->get(EncryptionInterface::class),
+            $container->get(LoggerInterface::class)
         );
+    },
+    
+    // SystemSettingRepositoryInterface â†’ SystemSettingRepository
+    \CiInbox\App\Repositories\SystemSettingRepositoryInterface::class => function($container) {
+        return $container->get(\CiInbox\App\Repositories\SystemSettingRepositoryInterface::class);
     },
     
     // SystemSettings Service
     \CiInbox\App\Services\SystemSettingsService::class => function($container) {
         return new \CiInbox\App\Services\SystemSettingsService(
-            $container->get(\CiInbox\App\Repositories\SystemSettingRepository::class),
-            $container->get(LoggerService::class)
+            $container->get(\CiInbox\App\Repositories\SystemSettingRepositoryInterface::class),
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -207,7 +216,7 @@ return [
     // SMTP Client Interface
     SmtpClientInterface::class => function($container) {
         return new PHPMailerSmtpClient(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -217,7 +226,7 @@ return [
             $container->get(SmtpClientInterface::class),
             $container->get(EmailRepositoryInterface::class),
             $container->get(ThreadRepositoryInterface::class),
-            $container->get(LoggerService::class),
+            $container->get(LoggerInterface::class),
             $container->get('smtp.config'),
             $container->get(WebhookService::class)
         );
@@ -227,7 +236,7 @@ return [
     EmailController::class => function($container) {
         return new EmailController(
             $container->get(EmailSendService::class),
-            $container->get(LoggerService::class),
+            $container->get(LoggerInterface::class),
             $container->get(EmailRepositoryInterface::class)
         );
     },
@@ -237,7 +246,7 @@ return [
     // IMAP Client
     ImapClientInterface::class => function($container) {
         return new ImapClient(
-            $container->get(LoggerService::class),
+            $container->get(LoggerInterface::class),
             $container->get(ConfigInterface::class)
         );
     },
@@ -245,14 +254,14 @@ return [
     // Email Parser
     EmailParserInterface::class => function($container) {
         return new EmailParser(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
     // Thread Manager
     ThreadManagerInterface::class => function($container) {
         return new ThreadManager(
-            $container->get(LoggerService::class),
+            $container->get(LoggerInterface::class),
             $container->get(ThreadRepository::class)
         );
     },
@@ -261,12 +270,12 @@ return [
     
     // Label Manager
     LabelManagerInterface::class => function($container) {
-        $configService = $container->get(ConfigService::class);
+        $configService = $container->get(ConfigInterface::class);
         $labelConfig = require __DIR__ . '/../modules/label/config/label.config.php';
         
         return new LabelManager(
             $container->get(LabelRepository::class),
-            $container->get(LoggerService::class),
+            $container->get(LoggerInterface::class),
             $labelConfig
         );
     },
@@ -275,9 +284,9 @@ return [
     LabelService::class => function($container) {
         return new LabelService(
             $container->get(LabelManagerInterface::class),
-            $container->get(LabelRepository::class),
-            $container->get(ThreadRepository::class),
-            $container->get(LoggerService::class)
+            $container->get(LabelRepositoryInterface::class),
+            $container->get(ThreadRepositoryInterface::class),
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -285,7 +294,7 @@ return [
     LabelController::class => function($container) {
         return new LabelController(
             $container->get(LabelService::class),
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -300,7 +309,7 @@ return [
     UserController::class => function($container) {
         return new UserController(
             $container->get(UserService::class),
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -314,8 +323,8 @@ return [
     // Webcron Manager (refactored to use internal API)
     WebcronManagerInterface::class => function($container) {
         return new WebcronManager(
-            $container->get(ImapAccountRepository::class),
-            $container->get(LoggerService::class),
+            $container->get(ImapAccountRepositoryInterface::class),
+            $container->get(LoggerInterface::class),
             $container->get('webcron.config')
         );
     },
@@ -325,32 +334,45 @@ return [
         return $container->get(WebcronManagerInterface::class);
     },
     
-    // IMAP Controller
-    ImapController::class => function($container) {
-        return new ImapController(
-            $container->get(ImapAccountRepository::class),
+    // IMAP Sync Service
+    ImapSyncService::class => function($container) {
+        return new ImapSyncService(
+            $container->get(ImapAccountRepositoryInterface::class),
             $container->get(EmailRepositoryInterface::class),
-            $container->get(ThreadRepository::class),
-            $container->get(LabelRepository::class),
+            $container->get(ThreadRepositoryInterface::class),
+            $container->get(LabelRepositoryInterface::class),
             $container->get(ImapClientInterface::class),
             $container->get(EmailParserInterface::class),
             $container->get(ThreadManagerInterface::class),
             $container->get(EncryptionInterface::class),
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
+        );
+    },
+    
+    // IMAP Controller
+    ImapController::class => function($container) {
+        return new ImapController(
+            $container->get(ImapSyncService::class),
+            $container->get(LoggerInterface::class)
         );
     },
     
     // IMAP Account Repository
     ImapAccountRepository::class => function($container) {
         return new ImapAccountRepository(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
+    },
+    
+    // ImapAccountRepositoryInterface â†’ ImapAccountRepository
+    ImapAccountRepositoryInterface::class => function($container) {
+        return $container->get(ImapAccountRepositoryInterface::class);
     },
     
     // Webhook Service
     WebhookService::class => function($container) {
         return new WebhookService(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -358,24 +380,24 @@ return [
     WebhookController::class => function($container) {
         return new WebhookController(
             $container->get(WebhookService::class),
-            $container->get(LoggerService::class),
-            $container->get(WebcronManager::class)
+            $container->get(LoggerInterface::class),
+            $container->get(WebcronManagerInterface::class)
         );
     },
     
     // Auth Controller
     AuthController::class => function($container) {
         return new AuthController(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
     // Personal IMAP Account Service
     PersonalImapAccountService::class => function($container) {
         return new PersonalImapAccountService(
-            $container->get(ImapAccountRepository::class),
+            $container->get(ImapAccountRepositoryInterface::class),
             $container->get(EncryptionInterface::class),
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -383,14 +405,14 @@ return [
     PersonalImapAccountController::class => function($container) {
         return new PersonalImapAccountController(
             $container->get(PersonalImapAccountService::class),
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
     // User Profile Service
     UserProfileService::class => function($container) {
         return new UserProfileService(
-            $container->get(LoggerService::class),
+            $container->get(LoggerInterface::class),
             $container->get(EncryptionInterface::class)
         );
     },
@@ -399,7 +421,7 @@ return [
     UserProfileController::class => function($container) {
         return new UserProfileController(
             $container->get(UserProfileService::class),
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -408,13 +430,13 @@ return [
     // System Health Service
     SystemHealthService::class => function($container) {
         $healthService = new SystemHealthService(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
         
         // Register modules for health checks
-        $healthService->registerModule($container->get(LoggerService::class));
-        $healthService->registerModule($container->get(ConfigService::class));
-        $healthService->registerModule($container->get(EncryptionService::class));
+        $healthService->registerModule($container->get(LoggerInterface::class));
+        $healthService->registerModule($container->get(ConfigInterface::class));
+        $healthService->registerModule($container->get(EncryptionInterface::class));
         
         return $healthService;
     },
@@ -423,7 +445,7 @@ return [
     SystemHealthController::class => function($container) {
         return new SystemHealthController(
             $container->get(SystemHealthService::class),
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -432,15 +454,20 @@ return [
     // Signature Repository
     \CiInbox\App\Repositories\SignatureRepository::class => function($container) {
         return new \CiInbox\App\Repositories\SignatureRepository(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
+    },
+    
+    // SignatureRepositoryInterface â†’ SignatureRepository
+    \CiInbox\App\Repositories\SignatureRepositoryInterface::class => function($container) {
+        return $container->get(\CiInbox\App\Repositories\SignatureRepositoryInterface::class);
     },
     
     // Signature Service
     \CiInbox\App\Services\SignatureService::class => function($container) {
         return new \CiInbox\App\Services\SignatureService(
-            $container->get(\CiInbox\App\Repositories\SignatureRepository::class),
-            $container->get(LoggerService::class)
+            $container->get(\CiInbox\App\Repositories\SignatureRepositoryInterface::class),
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -459,7 +486,7 @@ return [
     // AutoDiscover Service
     \CiInbox\App\Services\AutoDiscoverService::class => function($container) {
         return new \CiInbox\App\Services\AutoDiscoverService(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -468,14 +495,15 @@ return [
         return new \CiInbox\App\Controllers\SystemSettingsController(
             $container->get(\CiInbox\App\Services\SystemSettingsService::class),
             $container->get(\CiInbox\App\Services\AutoDiscoverService::class),
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
     // CronMonitor Service
     \CiInbox\App\Services\CronMonitorService::class => function($container) {
         return new \CiInbox\App\Services\CronMonitorService(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class),
+            $container->get(\CiInbox\App\Repositories\SystemSettingRepositoryInterface::class)
         );
     },
     
@@ -483,7 +511,7 @@ return [
     \CiInbox\App\Controllers\CronMonitorController::class => function($container) {
         return new \CiInbox\App\Controllers\CronMonitorController(
             $container->get(\CiInbox\App\Services\CronMonitorService::class),
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -492,8 +520,8 @@ return [
     // Backup Service
     \CiInbox\App\Services\BackupService::class => function($container) {
         return new \CiInbox\App\Services\BackupService(
-            $container->get(LoggerService::class),
-            $container->get(ConfigService::class)
+            $container->get(LoggerInterface::class),
+            $container->get(ConfigInterface::class)
         );
     },
     
@@ -502,7 +530,7 @@ return [
     // Database Admin Service
     \CiInbox\App\Services\DatabaseAdminService::class => function($container) {
         return new \CiInbox\App\Services\DatabaseAdminService(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -510,7 +538,7 @@ return [
     \CiInbox\App\Controllers\DatabaseAdminController::class => function($container) {
         return new \CiInbox\App\Controllers\DatabaseAdminController(
             $container->get(\CiInbox\App\Services\DatabaseAdminService::class),
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -519,8 +547,8 @@ return [
     // Logger Admin Service
     \CiInbox\App\Services\LoggerAdminService::class => function($container) {
         return new \CiInbox\App\Services\LoggerAdminService(
-            $container->get(LoggerService::class),
-            $container->get(\CiInbox\App\Repositories\SystemSettingRepository::class)
+            $container->get(LoggerInterface::class),
+            $container->get(\CiInbox\App\Repositories\SystemSettingRepositoryInterface::class)
         );
     },
     
@@ -528,7 +556,7 @@ return [
     \CiInbox\App\Controllers\LoggerAdminController::class => function($container) {
         return new \CiInbox\App\Controllers\LoggerAdminController(
             $container->get(\CiInbox\App\Services\LoggerAdminService::class),
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -537,7 +565,8 @@ return [
     // OAuth Admin Service
     \CiInbox\App\Services\OAuthAdminService::class => function($container) {
         return new \CiInbox\App\Services\OAuthAdminService(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class),
+            $container->get(\CiInbox\App\Repositories\SystemSettingRepositoryInterface::class)
         );
     },
     
@@ -545,7 +574,7 @@ return [
     \CiInbox\App\Controllers\OAuthAdminController::class => function($container) {
         return new \CiInbox\App\Controllers\OAuthAdminController(
             $container->get(\CiInbox\App\Services\OAuthAdminService::class),
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -554,8 +583,8 @@ return [
     // Health Admin Service
     \CiInbox\App\Services\HealthAdminService::class => function($container) {
         return new \CiInbox\App\Services\HealthAdminService(
-            $container->get(LoggerService::class),
-            $container->get(ConfigService::class)
+            $container->get(LoggerInterface::class),
+            $container->get(ConfigInterface::class)
         );
     },
     
@@ -571,8 +600,8 @@ return [
     // Theme Service
     ThemeServiceInterface::class => function($container) {
         return new ThemeService(
-            $container->get(LoggerService::class),
-            $container->get(ConfigService::class)
+            $container->get(LoggerInterface::class),
+            $container->get(ConfigInterface::class)
         );
     },
     
@@ -585,21 +614,21 @@ return [
     // Auth Middleware
     \CiInbox\App\Middleware\AuthMiddleware::class => function($container) {
         return new \CiInbox\App\Middleware\AuthMiddleware(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
     // Admin Middleware
     \CiInbox\App\Middleware\AdminMiddleware::class => function($container) {
         return new \CiInbox\App\Middleware\AdminMiddleware(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
     // Rate Limit Middleware
     \CiInbox\App\Middleware\RateLimitMiddleware::class => function($container) {
         return new \CiInbox\App\Middleware\RateLimitMiddleware(
-            $container->get(LoggerService::class),
+            $container->get(LoggerInterface::class),
             100,  // 100 requests per minute
             60    // 60 second window
         );
@@ -608,7 +637,7 @@ return [
     // CSRF Middleware
     \CiInbox\App\Middleware\CsrfMiddleware::class => function($container) {
         return new \CiInbox\App\Middleware\CsrfMiddleware(
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
@@ -622,7 +651,7 @@ return [
     // OAuth Service
     \CiInbox\App\Services\OAuthService::class => function($container) {
         return new \CiInbox\App\Services\OAuthService(
-            $container->get(LoggerService::class),
+            $container->get(LoggerInterface::class),
             $container->get(EncryptionInterface::class)
         );
     },
@@ -631,14 +660,14 @@ return [
     \CiInbox\App\Controllers\OAuthController::class => function($container) {
         return new \CiInbox\App\Controllers\OAuthController(
             $container->get(\CiInbox\App\Services\OAuthService::class),
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
     
     // Password Reset Service
     \CiInbox\App\Services\PasswordResetService::class => function($container) {
         return new \CiInbox\App\Services\PasswordResetService(
-            $container->get(LoggerService::class),
+            $container->get(LoggerInterface::class),
             $container->get(SmtpClientInterface::class),
             $container->get('smtp.config')
         );
@@ -649,7 +678,7 @@ return [
     // 2FA Service
     \CiInbox\App\Services\TwoFactorAuthService::class => function($container) {
         return new \CiInbox\App\Services\TwoFactorAuthService(
-            $container->get(LoggerService::class),
+            $container->get(LoggerInterface::class),
             $container->get(EncryptionInterface::class)
         );
     },
@@ -658,7 +687,7 @@ return [
     \CiInbox\App\Controllers\TwoFactorController::class => function($container) {
         return new \CiInbox\App\Controllers\TwoFactorController(
             $container->get(\CiInbox\App\Services\TwoFactorAuthService::class),
-            $container->get(LoggerService::class)
+            $container->get(LoggerInterface::class)
         );
     },
 ];

@@ -1,15 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 namespace CiInbox\App\Repositories;
 
 use CiInbox\App\Models\Signature;
-use Illuminate\Database\Eloquent\Collection;
-use CiInbox\Modules\Logger\LoggerService;
+use Illuminate\Support\Collection;
+use CiInbox\Modules\Logger\LoggerInterface;
 
-class SignatureRepository
+/**
+ * Signature Repository
+ * 
+ * Handles data access for email signatures (personal and global).
+ */
+class SignatureRepository implements SignatureRepositoryInterface
 {
     public function __construct(
-        private LoggerService $logger
+        private LoggerInterface $logger
     ) {}
     
     /**

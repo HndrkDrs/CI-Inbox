@@ -6,7 +6,7 @@ namespace CiInbox\App\Controllers;
 
 use CiInbox\App\Services\TwoFactorAuthService;
 use CiInbox\App\Models\User;
-use CiInbox\Modules\Logger\LoggerService;
+use Psr\Log\LoggerInterface;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -18,11 +18,11 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 class TwoFactorController
 {
     private TwoFactorAuthService $twoFactorService;
-    private LoggerService $logger;
+    private LoggerInterface $logger;
 
     public function __construct(
         TwoFactorAuthService $twoFactorService,
-        LoggerService $logger
+        LoggerInterface $logger
     ) {
         $this->twoFactorService = $twoFactorService;
         $this->logger = $logger;

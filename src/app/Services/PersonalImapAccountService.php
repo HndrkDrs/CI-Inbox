@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace CiInbox\App\Services;
 
-use CiInbox\App\Repositories\ImapAccountRepository;
+use CiInbox\App\Repositories\ImapAccountRepositoryInterface;
 use CiInbox\Modules\Encryption\EncryptionInterface;
 use CiInbox\Modules\Logger\LoggerInterface;
 use CiInbox\App\Models\ImapAccount;
@@ -22,7 +22,7 @@ use CiInbox\App\Models\ImapAccount;
 class PersonalImapAccountService
 {
     public function __construct(
-        private ImapAccountRepository $repository,
+        private ImapAccountRepositoryInterface $repository,
         private EncryptionInterface $encryption,
         private LoggerInterface $logger
     ) {}

@@ -2,7 +2,7 @@
 
 namespace CiInbox\App\Services;
 
-use CiInbox\App\Repositories\SystemSettingRepository;
+use CiInbox\App\Repositories\SystemSettingRepositoryInterface;
 use CiInbox\Modules\Imap\ImapClient;
 use CiInbox\Modules\Smtp\PHPMailerSmtpClient;
 use CiInbox\Modules\Smtp\SmtpConfig;
@@ -16,7 +16,7 @@ use CiInbox\Modules\Logger\LoggerInterface;
 class SystemSettingsService
 {
     public function __construct(
-        private SystemSettingRepository $repository,
+        private SystemSettingRepositoryInterface $repository,
         private LoggerInterface $logger
     ) {}
     

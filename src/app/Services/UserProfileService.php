@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace CiInbox\App\Services;
 
 use CiInbox\App\Models\User;
-use CiInbox\Modules\Encryption\EncryptionService;
-use CiInbox\Modules\Logger\LoggerService;
+use CiInbox\Modules\Encryption\EncryptionInterface;
+use Psr\Log\LoggerInterface;
 use Exception;
 
 /**
@@ -17,8 +17,8 @@ use Exception;
 class UserProfileService
 {
     public function __construct(
-        private LoggerService $logger,
-        private EncryptionService $encryption
+        private LoggerInterface $logger,
+        private EncryptionInterface $encryption
     ) {}
     
     /**

@@ -10,7 +10,7 @@ use CiInbox\App\Models\InternalNote;
 use CiInbox\App\Repositories\ThreadRepositoryInterface;
 use CiInbox\App\Repositories\EmailRepositoryInterface;
 use CiInbox\App\Repositories\NoteRepositoryInterface;
-use CiInbox\Modules\Logger\LoggerService;
+use Psr\Log\LoggerInterface;
 use Illuminate\Database\Capsule\Manager as DB;
 use Carbon\Carbon;
 
@@ -30,7 +30,7 @@ class ThreadApiService
         private ThreadRepositoryInterface $threadRepository,
         private EmailRepositoryInterface $emailRepository,
         private NoteRepositoryInterface $noteRepository,
-        private LoggerService $logger,
+        private LoggerInterface $logger,
         private ?WebhookService $webhookService = null
     ) {}
 

@@ -6,7 +6,7 @@ namespace CiInbox\App\Services;
 
 use CiInbox\App\Models\Webhook;
 use CiInbox\App\Models\WebhookDelivery;
-use CiInbox\Modules\Logger\LoggerService;
+use Psr\Log\LoggerInterface;
 use Illuminate\Support\Collection;
 
 /**
@@ -16,9 +16,9 @@ use Illuminate\Support\Collection;
  */
 class WebhookService
 {
-    private LoggerService $logger;
+    private LoggerInterface $logger;
     
-    public function __construct(LoggerService $logger)
+    public function __construct(LoggerInterface $logger)
     {
         $this->logger = $logger;
     }

@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace CiInbox\App\Services;
 
 use CiInbox\Modules\Logger\LoggerInterface;
-use CiInbox\Modules\Config\ConfigService;
+use CiInbox\Modules\Config\ConfigInterface;
 
 class HealthAdminService
 {
@@ -43,7 +43,7 @@ class HealthAdminService
     
     public function __construct(
         private LoggerInterface $logger,
-        private ?ConfigService $config = null
+        private ?ConfigInterface $config = null
     ) {
         $this->dataDir = __DIR__ . '/../../../data';
         

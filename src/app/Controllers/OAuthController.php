@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace CiInbox\App\Controllers;
 
 use CiInbox\App\Services\OAuthService;
-use CiInbox\Modules\Logger\LoggerService;
+use Psr\Log\LoggerInterface;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -18,7 +18,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 class OAuthController
 {
     private OAuthService $oauthService;
-    private LoggerService $logger;
+    private LoggerInterface $logger;
     
     /**
      * Allowed hosts for OAuth callbacks (whitelist)
@@ -32,7 +32,7 @@ class OAuthController
 
     public function __construct(
         OAuthService $oauthService,
-        LoggerService $logger
+        LoggerInterface $logger
     ) {
         $this->oauthService = $oauthService;
         $this->logger = $logger;

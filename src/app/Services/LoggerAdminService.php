@@ -11,7 +11,7 @@ declare(strict_types=1);
 namespace CiInbox\App\Services;
 
 use CiInbox\Modules\Logger\LoggerInterface;
-use CiInbox\App\Repositories\SystemSettingRepository;
+use CiInbox\App\Repositories\SystemSettingRepositoryInterface;
 
 class LoggerAdminService
 {
@@ -19,7 +19,7 @@ class LoggerAdminService
     
     public function __construct(
         private LoggerInterface $logger,
-        private SystemSettingRepository $settingsRepository
+        private SystemSettingRepositoryInterface $settingsRepository
     ) {
         $this->logDir = __DIR__ . '/../../../logs';
     }

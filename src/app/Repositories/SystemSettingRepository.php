@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace CiInbox\App\Repositories;
 
 use CiInbox\App\Models\SystemSetting;
@@ -11,7 +13,7 @@ use CiInbox\Modules\Logger\LoggerInterface;
  * 
  * Handles data access for system settings with encryption support.
  */
-class SystemSettingRepository
+class SystemSettingRepository implements SystemSettingRepositoryInterface
 {
     public function __construct(
         private EncryptionService $encryption,

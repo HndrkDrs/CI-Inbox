@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace CiInbox\App\Services;
 
 use CiInbox\Modules\Logger\LoggerInterface;
-use CiInbox\Modules\Config\ConfigService;
+use CiInbox\Modules\Config\ConfigInterface;
 
 /**
  * Backup Service
@@ -15,12 +15,12 @@ use CiInbox\Modules\Config\ConfigService;
 class BackupService
 {
     private LoggerInterface $logger;
-    private ConfigService $config;
+    private ConfigInterface $config;
     private string $backupDir;
 
     public function __construct(
         LoggerInterface $logger,
-        ConfigService $config
+        ConfigInterface $config
     ) {
         $this->logger = $logger;
         $this->config = $config;

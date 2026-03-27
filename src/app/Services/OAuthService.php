@@ -7,7 +7,7 @@ namespace CiInbox\App\Services;
 use Carbon\Carbon;
 use CiInbox\App\Models\OAuthProvider;
 use CiInbox\App\Models\User;
-use CiInbox\Modules\Logger\LoggerService;
+use Psr\Log\LoggerInterface;
 use CiInbox\Modules\Encryption\EncryptionInterface;
 
 /**
@@ -18,11 +18,11 @@ use CiInbox\Modules\Encryption\EncryptionInterface;
  */
 class OAuthService
 {
-    private LoggerService $logger;
+    private LoggerInterface $logger;
     private EncryptionInterface $encryption;
 
     public function __construct(
-        LoggerService $logger,
+        LoggerInterface $logger,
         EncryptionInterface $encryption
     ) {
         $this->logger = $logger;

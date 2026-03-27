@@ -2,11 +2,11 @@
 
 namespace CiInbox\App\Services;
 
-use CiInbox\Modules\Label\LabelManager;
+use CiInbox\Modules\Label\LabelManagerInterface;
 use CiInbox\Modules\Label\Exceptions\LabelException;
-use CiInbox\App\Repositories\LabelRepository;
-use CiInbox\App\Repositories\ThreadRepository;
-use CiInbox\Modules\Logger\LoggerService;
+use CiInbox\App\Repositories\LabelRepositoryInterface;
+use CiInbox\App\Repositories\ThreadRepositoryInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * Class LabelService
@@ -24,10 +24,10 @@ use CiInbox\Modules\Logger\LoggerService;
 class LabelService
 {
     public function __construct(
-        private LabelManager $labelManager,
-        private LabelRepository $labelRepository,
-        private ThreadRepository $threadRepository,
-        private LoggerService $logger
+        private LabelManagerInterface $labelManager,
+        private LabelRepositoryInterface $labelRepository,
+        private ThreadRepositoryInterface $threadRepository,
+        private LoggerInterface $logger
     ) {}
     
     /**

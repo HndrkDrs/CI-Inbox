@@ -11,7 +11,7 @@ declare(strict_types=1);
 namespace CiInbox\App\Services;
 
 use CiInbox\App\Models\CronExecution;
-use CiInbox\App\Repositories\SystemSettingRepository;
+use CiInbox\App\Repositories\SystemSettingRepositoryInterface;
 use CiInbox\Modules\Logger\LoggerInterface;
 use Carbon\Carbon;
 
@@ -22,23 +22,13 @@ class CronMonitorService
     private const THRESHOLD_DELAYED = 30;   // <30 executions/hour = delayed
     private const THRESHOLD_STALE = 1;      // <1 execution/hour = stale
     
-    private ?SystemSettingRepository $settingsRepository = null;
+    private ?SystemSettingRepositoryInterface $settingsRepository = null;
     
     public function __construct(
-        private LoggerInterface $logger
+        private LoggerInterface $logger,
+        ?SystemSettingRepositoryInterface $settingsRepository = null
     ) {
-        // Try to get settings repository if available
-        try {
-            $container = \CiInbox\Core\Container::getInstance();
-            if ($container->has(SystemSettingRepository::class)) {
-                $this->settingsRepository = $container->get(SystemSettingRepository::class);
-            }
-        } catch (\Exception $e) {
-            // Log that settings repository is unavailable
-            $this->logger->debug('[CronMonitor] Settings repository unavailable, using defaults', [
-                'reason' => $e->getMessage()
-            ]);
-        }
+        $this->settingsRepository = $settingsRepository;
     }
     
     /**

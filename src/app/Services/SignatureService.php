@@ -2,17 +2,17 @@
 
 namespace CiInbox\App\Services;
 
-use CiInbox\App\Repositories\SignatureRepository;
+use CiInbox\App\Repositories\SignatureRepositoryInterface;
 use CiInbox\App\Models\Signature;
 use Psr\Log\LoggerInterface;
 
 class SignatureService
 {
-    private SignatureRepository $repository;
+    private SignatureRepositoryInterface $repository;
     private LoggerInterface $logger;
     
     public function __construct(
-        SignatureRepository $repository,
+        SignatureRepositoryInterface $repository,
         LoggerInterface $logger
     ) {
         $this->repository = $repository;

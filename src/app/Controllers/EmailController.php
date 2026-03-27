@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace CiInbox\App\Controllers;
 
 use CiInbox\App\Services\EmailSendService;
-use CiInbox\Modules\Logger\LoggerService;
+use Psr\Log\LoggerInterface;
 use CiInbox\App\Repositories\EmailRepositoryInterface;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -17,7 +17,7 @@ class EmailController
 {
     public function __construct(
         private EmailSendService $emailSendService,
-        private LoggerService $logger,
+        private LoggerInterface $logger,
         private EmailRepositoryInterface $emailRepository
     ) {}
 

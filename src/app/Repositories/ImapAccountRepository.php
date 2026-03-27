@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace CiInbox\App\Repositories;
 
+use Carbon\Carbon;
 use CiInbox\App\Models\ImapAccount;
 use CiInbox\Modules\Logger\LoggerInterface;
 use Illuminate\Support\Facades\DB;
@@ -12,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  * 
  * Datenbank-Operationen für IMAP-Accounts
  */
-class ImapAccountRepository
+class ImapAccountRepository implements ImapAccountRepositoryInterface
 {
     public function __construct(
         private LoggerInterface $logger
@@ -284,7 +285,7 @@ class ImapAccountRepository
      */
     public function getStaleAccounts(int $minutesThreshold = 60): array
     {
-        $threshold = now()->subMinutes($minutesThreshold);
+        $threshold = Carbon::now()->subMinutes($minutesThreshold);
         
         return ImapAccount::where('is_active', true)
             ->where(function($query) use ($threshold) {

@@ -10,7 +10,6 @@ declare(strict_types=1);
 
 namespace CiInbox\App\Services;
 
-use CiInbox\Modules\Imap\ImapClient;
 use CiInbox\Modules\Logger\LoggerInterface;
 use Exception;
 

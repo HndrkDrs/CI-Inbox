@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace CiInbox\App\Services;
 
 use CiInbox\App\Models\User;
-use CiInbox\Modules\Logger\LoggerService;
+use Psr\Log\LoggerInterface;
 use CiInbox\Modules\Smtp\SmtpClientInterface;
 use CiInbox\Modules\Smtp\SmtpConfig;
 
@@ -17,12 +17,12 @@ use CiInbox\Modules\Smtp\SmtpConfig;
  */
 class PasswordResetService
 {
-    private LoggerService $logger;
+    private LoggerInterface $logger;
     private SmtpClientInterface $smtpClient;
     private SmtpConfig $smtpConfig;
 
     public function __construct(
-        LoggerService $logger,
+        LoggerInterface $logger,
         SmtpClientInterface $smtpClient,
         SmtpConfig $smtpConfig
     ) {

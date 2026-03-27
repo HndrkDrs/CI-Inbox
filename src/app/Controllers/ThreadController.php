@@ -6,7 +6,7 @@ namespace CiInbox\App\Controllers;
 
 use CiInbox\App\Services\ThreadApiService;
 use CiInbox\App\Services\ThreadBulkService;
-use CiInbox\Modules\Logger\LoggerService;
+use Psr\Log\LoggerInterface;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -20,7 +20,7 @@ class ThreadController
     public function __construct(
         private ThreadApiService $threadService,
         private ThreadBulkService $bulkService,
-        private LoggerService $logger
+        private LoggerInterface $logger
     ) {}
 
     /**
@@ -688,7 +688,7 @@ class ThreadController
             
         } catch (\Exception $e) {
             $this->logger->error('Failed to mark thread as read', [
-                'thread_id' => $id,
+                'thread_id' => $args['id'] ?? null,
                 'error' => $e->getMessage()
             ]);
             return $this->jsonResponse($response, [
@@ -715,7 +715,7 @@ class ThreadController
             
         } catch (\Exception $e) {
             $this->logger->error('Failed to mark thread as unread', [
-                'thread_id' => $id,
+                'thread_id' => $args['id'] ?? null,
                 'error' => $e->getMessage()
             ]);
             return $this->jsonResponse($response, [
@@ -746,7 +746,7 @@ class ThreadController
             $userIds = array_filter($userIds, function($id) { return $id > 0; });
             
             // Load thread via repository (avoiding direct model access)
-            $thread = $this->threadApiService->getThread($id);
+            $thread = $this->threadService->getThread($id);
             if (!$thread || !isset($thread['thread'])) {
                 return $this->jsonResponse($response, [
                     'error' => 'Thread not found'

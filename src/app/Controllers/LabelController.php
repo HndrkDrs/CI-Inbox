@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace CiInbox\App\Controllers;
 
 use CiInbox\App\Services\LabelService;
-use CiInbox\Modules\Logger\LoggerService;
+use Psr\Log\LoggerInterface;
 use CiInbox\Modules\Label\Exceptions\LabelException;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -19,7 +19,7 @@ class LabelController
 {
     public function __construct(
         private LabelService $labelService,
-        private LoggerService $logger
+        private LoggerInterface $logger
     ) {}
 
     /**

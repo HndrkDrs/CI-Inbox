@@ -11,7 +11,7 @@ declare(strict_types=1);
 namespace CiInbox\App\Services;
 
 use CiInbox\Modules\Logger\LoggerInterface;
-use CiInbox\App\Repositories\SystemSettingRepository;
+use CiInbox\App\Repositories\SystemSettingRepositoryInterface;
 
 class OAuthAdminService
 {
@@ -47,7 +47,7 @@ class OAuthAdminService
     
     public function __construct(
         private LoggerInterface $logger,
-        private ?SystemSettingRepository $settingsRepository = null
+        private ?SystemSettingRepositoryInterface $settingsRepository = null
     ) {
         $this->configDir = __DIR__ . '/../../../data';
         

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace CiInbox\App\Controllers;
 
 use CiInbox\App\Services\WebhookService;
-use CiInbox\Modules\Logger\LoggerService;
-use CiInbox\Modules\Webcron\WebcronManager;
+use Psr\Log\LoggerInterface;
+use CiInbox\Modules\Webcron\WebcronManagerInterface;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -18,8 +18,8 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 class WebhookController
 {
     private WebhookService $webhookService;
-    private LoggerService $logger;
-    private WebcronManager $webcronManager;
+    private LoggerInterface $logger;
+    private WebcronManagerInterface $webcronManager;
     
     // Valid event types
     private const VALID_EVENTS = [
@@ -33,8 +33,8 @@ class WebhookController
     
     public function __construct(
         WebhookService $webhookService, 
-        LoggerService $logger,
-        WebcronManager $webcronManager
+        LoggerInterface $logger,
+        WebcronManagerInterface $webcronManager
     ) {
         $this->webhookService = $webhookService;
         $this->logger = $logger;

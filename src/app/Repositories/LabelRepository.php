@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace CiInbox\App\Repositories;
 
 use CiInbox\App\Models\Label;
@@ -18,7 +20,7 @@ use Illuminate\Database\Capsule\Manager as DB;
  * 
  * @package CiInbox\App\Repositories
  */
-class LabelRepository
+class LabelRepository implements LabelRepositoryInterface
 {
     public function __construct(
         private LoggerInterface $logger
