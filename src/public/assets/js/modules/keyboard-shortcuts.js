@@ -64,56 +64,56 @@ const KeyboardShortcuts = (function() {
     // Shortcut definitions for help modal
     const shortcutGroups = [
         {
-            name: 'Navigation',
+            name: _t('keyboard.nav'),
             icon: '🧭',
             shortcuts: [
-                { keys: ['j', '↓'], description: 'Nächster Thread' },
-                { keys: ['k', '↑'], description: 'Vorheriger Thread' },
-                { keys: ['Enter', 'o'], description: 'Thread öffnen' },
-                { keys: ['Esc', 'u'], description: 'Zurück zur Liste' },
-                { keys: ['g i'], description: 'Zum Posteingang' },
-                { keys: ['g a'], description: 'Zum Archiv' },
+                { keys: ['j', '↓'], description: _t('keyboard.next_thread') },
+                { keys: ['k', '↑'], description: _t('keyboard.prev_thread') },
+                { keys: ['Enter', 'o'], description: _t('keyboard.open_thread') },
+                { keys: ['Esc', 'u'], description: _t('keyboard.back_to_list') },
+                { keys: ['g i'], description: _t('keyboard.go_inbox') },
+                { keys: ['g a'], description: _t('keyboard.go_archive') },
             ]
         },
         {
-            name: 'Aktionen',
+            name: _t('keyboard.actions'),
             icon: '⚡',
             shortcuts: [
-                { keys: ['r'], description: 'Antworten' },
-                { keys: ['a'], description: 'Allen antworten' },
-                { keys: ['f'], description: 'Weiterleiten' },
-                { keys: ['e'], description: 'Archivieren' },
-                { keys: ['#'], description: 'Löschen' },
-                { keys: ['l'], description: 'Labels verwalten' },
-                { keys: ['g'], description: 'Zuweisen' },
+                { keys: ['r'], description: _t('keyboard.reply') },
+                { keys: ['a'], description: _t('keyboard.reply_all') },
+                { keys: ['f'], description: _t('keyboard.forward') },
+                { keys: ['e'], description: _t('keyboard.archive') },
+                { keys: ['#'], description: _t('keyboard.delete') },
+                { keys: ['l'], description: _t('keyboard.manage_labels') },
+                { keys: ['g'], description: _t('keyboard.assign') },
             ]
         },
         {
-            name: 'Status',
+            name: _t('keyboard.status_section'),
             icon: '📊',
             shortcuts: [
-                { keys: ['1'], description: 'Status: Offen' },
-                { keys: ['2'], description: 'Status: In Arbeit' },
-                { keys: ['3'], description: 'Status: Erledigt' },
-                { keys: ['s'], description: 'Favorisieren' },
+                { keys: ['1'], description: _t('keyboard.status_open') },
+                { keys: ['2'], description: _t('keyboard.status_assigned') },
+                { keys: ['3'], description: _t('keyboard.status_closed') },
+                { keys: ['s'], description: _t('keyboard.favorite') },
             ]
         },
         {
-            name: 'Verfassen',
+            name: _t('keyboard.compose_section'),
             icon: '✏️',
             shortcuts: [
-                { keys: ['c'], description: 'Neue E-Mail' },
-                { keys: ['Ctrl+Enter'], description: 'Senden' },
-                { keys: ['Esc'], description: 'Verwerfen' },
+                { keys: ['c'], description: _t('keyboard.new_email') },
+                { keys: ['Ctrl+Enter'], description: _t('keyboard.send') },
+                { keys: ['Esc'], description: _t('keyboard.discard') },
             ]
         },
         {
-            name: 'Global',
+            name: _t('keyboard.global'),
             icon: '🌐',
             shortcuts: [
-                { keys: ['/', 'Ctrl+E'], description: 'Suche fokussieren' },
-                { keys: ['Shift+N'], description: 'Aktualisieren' },
-                { keys: ['?'], description: 'Diese Hilfe' },
+                { keys: ['/', 'Ctrl+E'], description: _t('keyboard.focus_search') },
+                { keys: ['Shift+N'], description: _t('keyboard.refresh') },
+                { keys: ['?'], description: _t('keyboard.this_help') },
             ]
         }
     ];
@@ -388,8 +388,8 @@ const KeyboardShortcuts = (function() {
                     <svg width="80" height="80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
                     </svg>
-                    <h3>Keine E-Mail ausgewählt</h3>
-                    <p>Wähle einen Thread aus der Liste oder drücke <kbd>j</kbd>/<kbd>k</kbd> zum Navigieren.</p>
+                    <h3>${_t('keyboard.no_email_selected')}</h3>
+                    <p>${_t('keyboard.navigate_hint')}</p>
                 </div>
             `;
         }
@@ -412,7 +412,7 @@ const KeyboardShortcuts = (function() {
     function replyToThread() {
         const threadId = getActiveThreadId();
         if (!threadId) {
-            showToast('Kein Thread ausgewählt', 'warning');
+            showToast(_t('action.no_thread_selected'), 'warning');
             return;
         }
         
@@ -425,7 +425,7 @@ const KeyboardShortcuts = (function() {
     function replyAllToThread() {
         const threadId = getActiveThreadId();
         if (!threadId) {
-            showToast('Kein Thread ausgewählt', 'warning');
+            showToast(_t('action.no_thread_selected'), 'warning');
             return;
         }
         
@@ -437,7 +437,7 @@ const KeyboardShortcuts = (function() {
     function forwardThread() {
         const threadId = getActiveThreadId();
         if (!threadId) {
-            showToast('Kein Thread ausgewählt', 'warning');
+            showToast(_t('action.no_thread_selected'), 'warning');
             return;
         }
         
@@ -449,7 +449,7 @@ const KeyboardShortcuts = (function() {
     async function archiveThread() {
         const threadId = getActiveThreadId();
         if (!threadId) {
-            showToast('Kein Thread ausgewählt', 'warning');
+            showToast(_t('action.no_thread_selected'), 'warning');
             return;
         }
         
@@ -461,8 +461,8 @@ const KeyboardShortcuts = (function() {
             });
             
             if (response.ok) {
-                showToast('Thread archiviert', 'success', 5000, {
-                    action: 'Rückgängig',
+                showToast(_t('action.thread_archived'), 'success', 5000, {
+                    action: _t('action.archive_undo'),
                     onAction: () => unarchiveThread(threadId)
                 });
                 
@@ -474,7 +474,7 @@ const KeyboardShortcuts = (function() {
                 if (threadEl) threadEl.style.display = 'none';
             }
         } catch (error) {
-            showToast('Fehler beim Archivieren', 'error');
+            showToast(_t('action.archive_error'), 'error');
         }
     }
 
@@ -490,16 +490,16 @@ const KeyboardShortcuts = (function() {
             const threadEl = document.querySelector(`[data-thread-id="${threadId}"]`);
             if (threadEl) threadEl.style.display = 'flex';
             
-            showToast('Archivierung rückgängig gemacht', 'success');
+            showToast(_t('action.archive_undone'), 'success');
         } catch (error) {
-            showToast('Fehler', 'error');
+            showToast(_t('common.error'), 'error');
         }
     }
 
     async function deleteThread() {
         const threadId = getActiveThreadId();
         if (!threadId) {
-            showToast('Kein Thread ausgewählt', 'warning');
+            showToast(_t('action.no_thread_selected'), 'warning');
             return;
         }
         
@@ -513,7 +513,7 @@ const KeyboardShortcuts = (function() {
             });
             
             if (response.ok) {
-                showToast('Thread gelöscht', 'success', 5000);
+                showToast(_t('action.thread_deleted'), 'success', 5000);
                 
                 // Remove from list
                 if (threadEl) threadEl.remove();
@@ -522,21 +522,21 @@ const KeyboardShortcuts = (function() {
                 selectNextThread();
             }
         } catch (error) {
-            showToast('Fehler beim Löschen', 'error');
+            showToast(_t('action.delete_error'), 'error');
         }
     }
 
     async function setThreadStatus(status) {
         const threadId = getActiveThreadId();
         if (!threadId) {
-            showToast('Kein Thread ausgewählt', 'warning');
+            showToast(_t('action.no_thread_selected'), 'warning');
             return;
         }
         
         const statusLabels = {
-            'open': 'Offen',
-            'assigned': 'In Arbeit',
-            'closed': 'Erledigt'
+            'open': _t('inbox.status.open'),
+            'assigned': _t('inbox.status.assigned'),
+            'closed': _t('inbox.status.closed')
         };
         
         try {
@@ -559,7 +559,7 @@ const KeyboardShortcuts = (function() {
                 }
             }
         } catch (error) {
-            showToast('Fehler beim Ändern des Status', 'error');
+            showToast(_t('action.status_error'), 'error');
         }
     }
 
@@ -569,13 +569,13 @@ const KeyboardShortcuts = (function() {
         
         // Favoriten/Pin-Feature ist noch nicht implementiert
         // Geplant für eine zukünftige Version
-        showToast('Favoriten-Feature wird in einem zukünftigen Update verfügbar sein', 'info');
+        showToast(_t('keyboard.favorites_future'), 'info');
     }
 
     function openLabelPicker() {
         const threadId = getActiveThreadId();
         if (!threadId) {
-            showToast('Kein Thread ausgewählt', 'warning');
+            showToast(_t('action.no_thread_selected'), 'warning');
             return;
         }
         
@@ -583,14 +583,14 @@ const KeyboardShortcuts = (function() {
         if (typeof window.toggleLabelPicker === 'function') {
             window.toggleLabelPicker(threadId);
         } else {
-            showToast('Label-Picker nicht verfügbar', 'error');
+            showToast(_t('action.label_picker_unavailable'), 'error');
         }
     }
 
     function openAssignmentPicker() {
         const threadId = getActiveThreadId();
         if (!threadId) {
-            showToast('Kein Thread ausgewählt', 'warning');
+            showToast(_t('action.no_thread_selected'), 'warning');
             return;
         }
         
@@ -598,7 +598,7 @@ const KeyboardShortcuts = (function() {
         if (typeof window.toggleAssignmentPicker === 'function') {
             window.toggleAssignmentPicker(threadId);
         } else {
-            showToast('Zuweisung nicht verfügbar', 'error');
+            showToast(_t('action.assignment_unavailable'), 'error');
         }
     }
 
@@ -623,7 +623,7 @@ const KeyboardShortcuts = (function() {
     function refreshThreads() {
         if (typeof refreshThreadList === 'function') {
             refreshThreadList();
-            showToast('Liste wird aktualisiert...', 'info', 2000);
+            showToast(_t('action.list_refreshing'), 'info', 2000);
         } else {
             const refreshBtn = document.getElementById('refresh-threads-btn');
             if (refreshBtn) refreshBtn.click();
@@ -645,8 +645,8 @@ const KeyboardShortcuts = (function() {
             <div class="c-shortcuts-modal__overlay"></div>
             <div class="c-shortcuts-modal__content">
                 <div class="c-shortcuts-modal__header">
-                    <h2>⌨️ Tastenkürzel</h2>
-                    <button class="c-shortcuts-modal__close" aria-label="Schließen">&times;</button>
+                    <h2>⌨️ ${_t('keyboard.keyboard_shortcuts')}</h2>
+                    <button class="c-shortcuts-modal__close" aria-label="${_t('common.close')}">&times;</button>
                 </div>
                 <div class="c-shortcuts-modal__body">
                     ${shortcutGroups.map(group => `
@@ -666,7 +666,7 @@ const KeyboardShortcuts = (function() {
                     `).join('')}
                 </div>
                 <div class="c-shortcuts-modal__footer">
-                    Drücke <kbd>?</kbd> um diese Hilfe zu öffnen/schließen
+                    ${_t('keyboard.help_hint')}
                 </div>
             </div>
         `;
@@ -739,7 +739,7 @@ const KeyboardShortcuts = (function() {
             <span class="c-toast__icon">${icons[type] || 'ℹ'}</span>
             <span class="c-toast__message">${message}</span>
             ${options.action ? `<button class="c-toast__action">${options.action}</button>` : ''}
-            <button class="c-toast__close" aria-label="Schließen">&times;</button>
+            <button class="c-toast__close" aria-label="${_t('common.close')}">&times;</button>
         `;
         
         // Event listeners

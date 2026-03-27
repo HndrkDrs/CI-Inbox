@@ -393,8 +393,8 @@ const Accessibility = (function() {
         const skipLinks = document.createElement('div');
         skipLinks.className = 'skip-links';
         skipLinks.innerHTML = `
-            <a href="#main-content" class="skip-link">Zum Hauptinhalt springen</a>
-            <a href="#sidebar" class="skip-link">Zur Navigation springen</a>
+            <a href="#main-content" class="skip-link">${_t('a11y.skip_to_content')}</a>
+            <a href="#sidebar" class="skip-link">${_t('a11y.skip_to_nav')}</a>
         `;
 
         document.body.insertBefore(skipLinks, document.body.firstChild);

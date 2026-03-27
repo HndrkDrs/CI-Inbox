@@ -17,10 +17,17 @@ declare(strict_types=1);
  * Step 7: Installation Complete
  */
 
-// Enable error display for debugging
-ini_set('display_errors', '1');
-ini_set('display_startup_errors', '1');
-error_reporting(E_ALL);
+// Enable error display only in development (never in production)
+$appEnv = getenv('APP_ENV') ?: ($_ENV['APP_ENV'] ?? '');
+if ($appEnv === 'development') {
+    ini_set('display_errors', '1');
+    ini_set('display_startup_errors', '1');
+    error_reporting(E_ALL);
+} else {
+    ini_set('display_errors', '0');
+    ini_set('display_startup_errors', '0');
+    error_reporting(E_ALL);
+}
 
 // Force OPcache to reload this script (avoid stale code on Plesk)
 if (function_exists('opcache_invalidate')) {

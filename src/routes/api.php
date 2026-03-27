@@ -29,6 +29,7 @@ use CiInbox\Modules\Theme\ThemeService;
 use CiInbox\App\Middleware\AuthMiddleware;
 use CiInbox\App\Middleware\AdminMiddleware;
 use CiInbox\App\Middleware\RateLimitMiddleware;
+use CiInbox\App\Middleware\CsrfMiddleware;
 
 return function (App $app) {
     
@@ -37,6 +38,7 @@ return function (App $app) {
     $authMiddleware = $container->get(AuthMiddleware::class);
     $adminMiddleware = $container->get(AdminMiddleware::class);
     $rateLimitMiddleware = $container->get(RateLimitMiddleware::class);
+    $csrfMiddleware = $container->get(CsrfMiddleware::class);
     
     // Thread Bulk Operations (MUST be before /api/threads to avoid routing conflicts!)
     $app->group('/api/threads/bulk', function ($app) {
@@ -81,7 +83,7 @@ return function (App $app) {
             $controller = $container->get(ThreadController::class);
             return $controller->bulkRemoveLabel($request, $response);
         });
-    });
+    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // Thread API Routes
     $app->group('/api/threads', function ($app) {
@@ -193,7 +195,7 @@ return function (App $app) {
             $controller = $container->get(EmailController::class);
             return $controller->forward($request, $response, $args);
         });
-    });
+    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // Email API Routes
     $app->group('/api/emails', function ($app) {
@@ -222,7 +224,7 @@ return function (App $app) {
             $controller = $container->get(ThreadController::class);
             return $controller->moveEmailToThread($request, $response, $args);
         });
-    });
+    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // IMAP API Routes
     $app->group('/api/imap', function ($app) {
@@ -232,7 +234,7 @@ return function (App $app) {
             $controller = $container->get(ImapController::class);
             return $controller->syncAccount($request, $response, $args);
         });
-    });
+    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // Label API Routes
     $app->group('/api/labels', function ($app) {
@@ -273,7 +275,7 @@ return function (App $app) {
             $controller = $container->get(LabelController::class);
             return $controller->delete($request, $response, $args);
         });
-    });
+    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // User API Routes
     $app->group('/api/users', function ($app) {
@@ -318,7 +320,7 @@ return function (App $app) {
             $controller = $container->get(UserController::class);
             return $controller->changePassword($request, $response, $args);
         });
-    });
+    })->add($csrfMiddleware)->add($adminMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // Personal IMAP Account API Routes (for user's personal email accounts)
     // Protected by AuthMiddleware - user_id is set automatically from session
@@ -364,7 +366,7 @@ return function (App $app) {
             $controller = $container->get(PersonalImapAccountController::class);
             return $controller->testConnection($request, $response, $args);
         });
-    })->add($authMiddleware);
+    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // User Profile API Routes (for current user's profile settings)
     // Protected by AuthMiddleware - user_id is set automatically from session
@@ -403,7 +405,7 @@ return function (App $app) {
             $controller = $container->get(UserProfileController::class);
             return $controller->changePassword($request, $response);
         });
-    })->add($authMiddleware);
+    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // User Theme API Routes (Theme Module) - Separate group
     // Protected by AuthMiddleware - user_id is set automatically from session
@@ -507,7 +509,7 @@ return function (App $app) {
                     ->withStatus(500);
             }
         });
-    })->add($authMiddleware);
+    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // ========== TWO-FACTOR AUTHENTICATION ROUTES ==========
     
@@ -553,7 +555,7 @@ return function (App $app) {
             $controller = $container->get(\CiInbox\App\Controllers\TwoFactorController::class);
             return $controller->regenerateBackupCodes($request, $response);
         });
-    })->add($authMiddleware);
+    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // ========== ONBOARDING ROUTES ==========
     
@@ -635,7 +637,7 @@ return function (App $app) {
                 return $response->withHeader('Content-Type', 'application/json');
             }
         });
-    })->add($authMiddleware);
+    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // System Health API Routes
     $app->group('/api/system', function ($app) {
@@ -798,7 +800,7 @@ return function (App $app) {
                     ->withStatus(500);
             }
         });
-    });
+    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // System Settings API Routes (Admin only)
     $app->group('/api/admin/settings', function ($app) {
@@ -858,7 +860,7 @@ return function (App $app) {
             $controller = $container->get(\CiInbox\App\Controllers\SystemSettingsController::class);
             return $controller->getAllSettings($request, $response);
         });
-    });
+    })->add($csrfMiddleware)->add($adminMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // Cron Monitor API Routes
     $app->group('/api/admin/cron', function ($app) {
@@ -896,7 +898,7 @@ return function (App $app) {
             $controller = $container->get(\CiInbox\App\Controllers\CronMonitorController::class);
             return $controller->regenerateWebhook($request, $response);
         });
-    });
+    })->add($csrfMiddleware)->add($adminMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // Database Admin API Routes
     $app->group('/api/admin/database', function ($app) {
@@ -941,7 +943,7 @@ return function (App $app) {
             $controller = $container->get(\CiInbox\App\Controllers\DatabaseAdminController::class);
             return $controller->getMigrations($request, $response);
         });
-    });
+    })->add($csrfMiddleware)->add($adminMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // Logger Admin API Routes
     $app->group('/api/admin/logger', function ($app) {
@@ -986,7 +988,7 @@ return function (App $app) {
             $controller = $container->get(\CiInbox\App\Controllers\LoggerAdminController::class);
             return $controller->downloadLogs($request, $response);
         });
-    });
+    })->add($csrfMiddleware)->add($adminMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // OAuth Admin API Routes
     $app->group('/api/admin/oauth', function ($app) {
@@ -1024,7 +1026,7 @@ return function (App $app) {
             $controller = $container->get(\CiInbox\App\Controllers\OAuthAdminController::class);
             return $controller->getUsers($request, $response);
         });
-    });
+    })->add($csrfMiddleware)->add($adminMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // Backup API Routes (Admin only)
     $app->group('/api/admin/backup', function ($app) {
@@ -1384,7 +1386,7 @@ return function (App $app) {
                     ->withStatus(500);
             }
         });
-    });
+    })->add($csrfMiddleware)->add($adminMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // Health Admin API Routes
     $app->group('/api/admin/health', function ($app) {
@@ -1457,7 +1459,7 @@ return function (App $app) {
             $controller = $container->get(\CiInbox\App\Controllers\HealthAdminController::class);
             return $controller->exportReport($request, $response);
         });
-    });
+    })->add($csrfMiddleware)->add($adminMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // Admin Users API Routes
     $app->group('/api/admin/users', function ($app) {
@@ -1490,7 +1492,7 @@ return function (App $app) {
                     ->withStatus(500);
             }
         });
-    });
+    })->add($csrfMiddleware)->add($adminMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // Webhook API Routes
     $app->group('/api/webhooks', function ($app) {
@@ -1538,7 +1540,7 @@ return function (App $app) {
             $controller = $container->get(WebhookController::class);
             return $controller->retry($request, $response, $args);
         });
-    });
+    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // ========== SIGNATURE ROUTES ==========
     
@@ -1585,7 +1587,7 @@ return function (App $app) {
             $controller = $container->get(\CiInbox\App\Controllers\SignatureController::class);
             return $controller->setAsDefault($request, $response, $args);
         });
-    });
+    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // Global Signatures (Admin)
     $app->group('/api/admin/signatures', function ($app) {
@@ -1618,7 +1620,7 @@ return function (App $app) {
             $controller = $container->get(\CiInbox\App\Controllers\SignatureController::class);
             return $controller->setGlobalAsDefault($request, $response, $args);
         });
-    });
+    })->add($csrfMiddleware)->add($adminMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // ========== OAUTH ROUTES ==========
     
@@ -1662,7 +1664,7 @@ return function (App $app) {
             $controller = $container->get(\CiInbox\App\Controllers\OAuthController::class);
             return $controller->deleteProvider($request, $response, $args);
         });
-    })->add($adminMiddleware)->add($authMiddleware);
+    })->add($csrfMiddleware)->add($adminMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // API info endpoint
     $app->get('/api', function (Request $request, Response $response) {

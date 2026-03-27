@@ -259,7 +259,7 @@ function showAlert(message, type = 'info') {
     alert.className = `alert alert-${type} alert-dismissible fade show`;
     alert.role = 'alert';
     alert.innerHTML = `
-        ${message}
+        ${escapeHtml(message)}
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     `;
     
@@ -274,11 +274,7 @@ function showAlert(message, type = 'info') {
     }, 5000);
 }
 
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
+// escapeHtml() provided by utils.js
 
 function formatDate(isoString) {
     const date = new Date(isoString);

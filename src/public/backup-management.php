@@ -7,6 +7,11 @@
 
 session_start();
 
+// Generate CSRF token if not exists
+if (!isset($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
 // Check if user is logged in and is admin
 if (!isset($_SESSION['user_id']) || !isset($_SESSION['user_role']) || $_SESSION['user_role'] !== 'admin') {
     header('Location: /login.php');
@@ -19,6 +24,8 @@ $userEmail = $_SESSION['user_email'] ?? 'Unknown';
 $themeMode = 'auto';
 try {
     require_once __DIR__ . '/../../vendor/autoload.php';
+    require_once __DIR__ . '/../config/version.php';
+    require_once __DIR__ . '/../config/i18n.php';
     require_once __DIR__ . '/../bootstrap/database.php';
     $config = new \CiInbox\Modules\Config\ConfigService(__DIR__ . '/../../');
     initDatabase($config);
@@ -26,6 +33,8 @@ try {
     if ($user && isset($user->theme_mode)) {
         $themeMode = $user->theme_mode;
     }
+    $_SESSION['user_lang'] = $user->language ?? 'de';
+    i18n_init();
 } catch (Exception $e) {
     // Fallback
 }
@@ -53,15 +62,19 @@ if (is_dir($backupDir)) {
 }
 ?>
 <!DOCTYPE html>
-<html lang="de" data-user-theme="<?= htmlspecialchars($themeMode) ?>">
+<html lang="<?= i18n_lang() ?>" data-user-theme="<?= htmlspecialchars($themeMode) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+    <script src="/assets/js/csrf-protection.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/utils.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/utils.js<?= asset_version() ?>"></script>
     <title>Backup Management - CI-Inbox</title>
-    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="stylesheet" href="/assets/css/main.css<?= asset_version() ?>">
     
     <!-- Theme Module -->
-    <script src="/modules/theme/assets/theme-switcher.js"></script>
+    <script src="/assets/js/theme-switcher.js<?= asset_version() ?>"></script>
     
     <style>
         .backup-table {
@@ -206,26 +219,26 @@ if (is_dir($backupDir)) {
             <div style="margin-bottom: var(--spacing-6); display: flex; justify-content: space-between; align-items: center;">
                 <div>
                     <h1 style="font-size: var(--font-size-2xl); font-weight: var(--font-weight-bold); margin-bottom: var(--spacing-2);">Backup Management</h1>
-                    <p style="color: var(--color-neutral-500);">Datenbank-Backups erstellen und verwalten</p>
+                    <p style="color: var(--color-neutral-500);"><?= __('backup.subtitle') ?></p>
                 </div>
                 
                 <button class="c-button c-button--primary" id="create-backup-btn">
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                     </svg>
-                    Backup erstellen
+                    <?= __('backup.create') ?>
                 </button>
             </div>
 
             <!-- Info Box -->
             <div class="backup-info-box">
-                <h3>💡 Backup-Strategie</h3>
+                <h3><?= __('backup.strategy_title') ?></h3>
                 <ul>
-                    <li>Backups werden als komprimierte SQL-Dumps (.sql.gz) gespeichert</li>
-                    <li>Empfohlen: Wöchentliches Backup + vor wichtigen Updates</li>
-                    <li>Backups enthalten: Threads, E-Mails, Labels, Notizen, User-Daten</li>
-                    <li>Nicht enthalten: Anhänge (separat sichern: <code>data/attachments/</code>)</li>
-                    <li>Backups automatisch nach 30 Tagen löschen (konfigurierbar)</li>
+                    <li><?= __('backup.info_compressed') ?></li>
+                    <li><?= __('backup.info_recommended') ?></li>
+                    <li><?= __('backup.info_includes') ?></li>
+                    <li><?= __('backup.info_excludes') ?></li>
+                    <li><?= __('backup.info_auto_delete') ?></li>
                 </ul>
             </div>
 
@@ -236,17 +249,17 @@ if (is_dir($backupDir)) {
                     <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
                     </svg>
-                    <h3 style="margin-bottom: var(--spacing-2);">Keine Backups vorhanden</h3>
-                    <p>Erstelle dein erstes Backup, um deine Daten zu sichern.</p>
+                    <h3 style="margin-bottom: var(--spacing-2);"><?= __('backup.empty_title') ?></h3>
+                    <p><?= __('backup.empty_desc') ?></p>
                 </div>
                 <?php else: ?>
                 <table class="backup-table">
                     <thead>
                         <tr>
-                            <th>Dateiname</th>
-                            <th>Größe</th>
-                            <th>Erstellt am</th>
-                            <th>Aktionen</th>
+                            <th><?= __('backup.col_filename') ?></th>
+                            <th><?= __('backup.col_size') ?></th>
+                            <th><?= __('backup.col_created') ?></th>
+                            <th><?= __('backup.col_actions') ?></th>
                         </tr>
                     </thead>
                     <tbody id="backups-table">
@@ -271,7 +284,7 @@ if (is_dir($backupDir)) {
                                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                                         </svg>
-                                        Löschen
+                                        <?= __('backup.delete') ?>
                                     </button>
                                 </div>
                             </td>
@@ -287,6 +300,17 @@ if (is_dir($backupDir)) {
 
     <script>
         const API_BASE = '/api/admin';
+        const _i18n = {
+            confirm_create: <?= json_encode(__('backup.confirm_create')) ?>,
+            creating: <?= json_encode(__('backup.creating')) ?>,
+            created_success: <?= json_encode(__('backup.created_success')) ?>,
+            create_failed: <?= json_encode(__('backup.create_failed')) ?>,
+            unknown_error: <?= json_encode(__('backup.unknown_error')) ?>,
+            confirm_delete: <?= json_encode(__('backup.confirm_delete')) ?>,
+            deleted_success: <?= json_encode(__('backup.deleted_success')) ?>,
+            delete_failed: <?= json_encode(__('backup.delete_failed')) ?>,
+            create_btn: <?= json_encode(__('backup.create')) ?>
+        };
         
         // User dropdown toggle
         document.getElementById('user-dropdown-trigger')?.addEventListener('click', function() {
@@ -303,32 +327,35 @@ if (is_dir($backupDir)) {
         async function createBackup() {
             const button = document.getElementById('create-backup-btn');
             
-            if (!confirm('Backup jetzt erstellen? Dies kann einige Sekunden dauern.')) {
+            if (!confirm(_i18n.confirm_create)) {
                 return;
             }
             
             button.disabled = true;
-            button.innerHTML = '<span style="margin-right: 8px;">⏳</span> Erstelle Backup...';
+            button.innerHTML = '<span style="margin-right: 8px;">⏳</span> ' + _i18n.creating;
             
             try {
                 const response = await fetch(`${API_BASE}/backup/create`, {
-                    method: 'POST'
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    }
                 });
                 
                 const result = await response.json();
                 
                 if (result.success) {
-                    alert('✅ Backup erfolgreich erstellt!');
+                    alert(_i18n.created_success);
                     location.reload();
                 } else {
-                    alert('❌ Backup fehlgeschlagen: ' + (result.error || 'Unbekannter Fehler'));
+                    alert(_i18n.create_failed + (result.error || _i18n.unknown_error));
                 }
             } catch (error) {
                 console.error('Backup creation failed:', error);
-                alert('❌ Backup fehlgeschlagen: ' + error.message);
+                alert(_i18n.create_failed + error.message);
             } finally {
                 button.disabled = false;
-                button.innerHTML = '<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg> Backup erstellen';
+                button.innerHTML = '<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg> ' + _i18n.create_btn;
             }
         }
         
@@ -343,26 +370,29 @@ if (is_dir($backupDir)) {
          * Delete backup file
          */
         async function deleteBackup(filename) {
-            if (!confirm(`Backup "${filename}" wirklich löschen?`)) {
+            if (!confirm(_i18n.confirm_delete.replace('{filename}', filename))) {
                 return;
             }
             
             try {
                 const response = await fetch(`${API_BASE}/backup/delete/${filename}`, {
-                    method: 'DELETE'
+                    method: 'DELETE',
+                    headers: {
+                        'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
+                    }
                 });
                 
                 const result = await response.json();
                 
                 if (result.success) {
-                    alert('✅ Backup gelöscht!');
+                    alert(_i18n.deleted_success);
                     location.reload();
                 } else {
-                    alert('❌ Löschen fehlgeschlagen: ' + (result.error || 'Unbekannter Fehler'));
+                    alert(_i18n.delete_failed + (result.error || _i18n.unknown_error));
                 }
             } catch (error) {
                 console.error('Backup deletion failed:', error);
-                alert('❌ Löschen fehlgeschlagen: ' + error.message);
+                alert(_i18n.delete_failed + error.message);
             }
         }
     </script>

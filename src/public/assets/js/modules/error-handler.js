@@ -31,14 +31,14 @@ const ErrorHandler = (function() {
     // ============================================================================
     
     const DefaultMessages = {
-        [ErrorTypes.NETWORK]: 'Netzwerkfehler. Bitte prüfe deine Internetverbindung.',
-        [ErrorTypes.API]: 'Es ist ein Fehler aufgetreten. Bitte versuche es später erneut.',
-        [ErrorTypes.VALIDATION]: 'Ungültige Eingabe. Bitte überprüfe deine Daten.',
-        [ErrorTypes.AUTHENTICATION]: 'Sitzung abgelaufen. Bitte melde dich erneut an.',
-        [ErrorTypes.PERMISSION]: 'Keine Berechtigung für diese Aktion.',
-        [ErrorTypes.NOT_FOUND]: 'Die angeforderte Ressource wurde nicht gefunden.',
-        [ErrorTypes.SERVER]: 'Serverfehler. Bitte versuche es später erneut.',
-        [ErrorTypes.UNKNOWN]: 'Ein unbekannter Fehler ist aufgetreten.'
+        [ErrorTypes.NETWORK]: _t('error.network'),
+        [ErrorTypes.API]: _t('error.api'),
+        [ErrorTypes.VALIDATION]: _t('error.validation'),
+        [ErrorTypes.AUTHENTICATION]: _t('error.authentication'),
+        [ErrorTypes.PERMISSION]: _t('error.permission'),
+        [ErrorTypes.NOT_FOUND]: _t('error.not_found'),
+        [ErrorTypes.SERVER]: _t('error.server'),
+        [ErrorTypes.UNKNOWN]: _t('error.unknown')
     };
 
     // ============================================================================
@@ -168,7 +168,7 @@ const ErrorHandler = (function() {
                 window.showErrorMessage(fullMessage);
             } else {
                 // Fallback to alert
-                alert(`Fehler: ${fullMessage}`);
+                alert(_t('action.error_prefix') + fullMessage);
             }
         }
 

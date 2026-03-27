@@ -7,6 +7,11 @@
 
 session_start();
 
+// Generate CSRF token if not exists
+if (!isset($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
 // Check if user is logged in and is admin
 if (!isset($_SESSION['user_id']) || !isset($_SESSION['user_role']) || $_SESSION['user_role'] !== 'admin') {
     header('Location: /login.php');
@@ -19,6 +24,8 @@ $userEmail = $_SESSION['user_email'] ?? 'Unknown';
 $themeMode = 'auto';
 try {
     require_once __DIR__ . '/../../vendor/autoload.php';
+    require_once __DIR__ . '/../config/version.php';
+    require_once __DIR__ . '/../config/i18n.php';
     require_once __DIR__ . '/../bootstrap/database.php';
     $config = new \CiInbox\Modules\Config\ConfigService(__DIR__ . '/../../');
     initDatabase($config);
@@ -26,143 +33,26 @@ try {
     if ($user && isset($user->theme_mode)) {
         $themeMode = $user->theme_mode;
     }
+    $_SESSION['user_lang'] = $user->language ?? 'de';
+    i18n_init();
 } catch (Exception $e) {
     // Fallback
 }
 ?>
 <!DOCTYPE html>
-<html lang="de" data-user-theme="<?= htmlspecialchars($themeMode) ?>">
+<html lang="<?= i18n_lang() ?>" data-user-theme="<?= htmlspecialchars($themeMode) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+    <script src="/assets/js/csrf-protection.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/utils.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/utils.js<?= asset_version() ?>"></script>
     <title>System Health - CI-Inbox</title>
-    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="stylesheet" href="/assets/css/main.css<?= asset_version() ?>">
     
     <!-- Theme Module -->
-    <script src="/modules/theme/assets/theme-switcher.js"></script>
-    
-    <style>
-        /* System Health specific styles */
-        .health-card {
-            background: white;
-            border: 1px solid var(--border-color);
-            border-radius: var(--border-radius-lg);
-            padding: var(--spacing-6);
-            margin-bottom: var(--spacing-4);
-        }
-        
-        .health-card__header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: var(--spacing-4);
-        }
-        
-        .health-card__title {
-            font-size: var(--font-size-lg);
-            font-weight: var(--font-weight-semibold);
-            color: var(--color-neutral-900);
-        }
-        
-        .health-status {
-            display: inline-flex;
-            align-items: center;
-            gap: var(--spacing-2);
-            padding: var(--spacing-2) var(--spacing-3);
-            border-radius: var(--border-radius-md);
-            font-size: var(--font-size-sm);
-            font-weight: var(--font-weight-medium);
-        }
-        
-        .health-status--healthy {
-            background-color: #dcfce7;
-            color: #166534;
-        }
-        
-        .health-status--warning {
-            background-color: #fef3c7;
-            color: #92400e;
-        }
-        
-        .health-status--critical {
-            background-color: #fee2e2;
-            color: #991b1b;
-        }
-        
-        .health-status__icon {
-            width: 16px;
-            height: 16px;
-        }
-        
-        .health-metrics {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: var(--spacing-4);
-        }
-        
-        .health-metric {
-            display: flex;
-            flex-direction: column;
-            gap: var(--spacing-1);
-        }
-        
-        .health-metric__label {
-            font-size: var(--font-size-sm);
-            color: var(--color-neutral-500);
-        }
-        
-        .health-metric__value {
-            font-size: var(--font-size-2xl);
-            font-weight: var(--font-weight-bold);
-            color: var(--color-neutral-900);
-        }
-        
-        .health-metric__subtext {
-            font-size: var(--font-size-xs);
-            color: var(--color-neutral-500);
-        }
-        
-        .health-log {
-            max-height: 400px;
-            overflow-y: auto;
-            background-color: var(--color-neutral-50);
-            border-radius: var(--border-radius-md);
-            padding: var(--spacing-3);
-        }
-        
-        .health-log__entry {
-            display: flex;
-            gap: var(--spacing-3);
-            padding: var(--spacing-2) 0;
-            border-bottom: 1px solid var(--border-color);
-            font-size: var(--font-size-sm);
-        }
-        
-        .health-log__entry:last-child {
-            border-bottom: none;
-        }
-        
-        .health-log__time {
-            flex-shrink: 0;
-            color: var(--color-neutral-500);
-            font-family: var(--font-family-mono);
-        }
-        
-        .health-log__message {
-            flex: 1;
-            color: var(--color-neutral-700);
-        }
-        
-        .health-chart {
-            height: 200px;
-            background-color: var(--color-neutral-50);
-            border-radius: var(--border-radius-md);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: var(--color-neutral-500);
-        }
-    </style>
+    <script src="/assets/js/theme-switcher.js<?= asset_version() ?>"></script>
 </head>
 <body class="l-app">
     <!-- Header -->
@@ -219,7 +109,7 @@ try {
             <!-- Page Header -->
             <div style="margin-bottom: var(--spacing-6);">
                 <h1 style="font-size: var(--font-size-2xl); font-weight: var(--font-weight-bold); margin-bottom: var(--spacing-2);">System Health Monitor</h1>
-                <p style="color: var(--color-neutral-500);">Überwachung der Systemgesundheit und Performance-Metriken</p>
+                <p style="color: var(--color-neutral-500);"><?= __('health.subtitle') ?></p>
             </div>
 
             <!-- Overall Status -->
@@ -266,11 +156,8 @@ try {
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
                         </svg>
-                        Aktualisieren
+                        <?= __('health.refresh') ?>
                     </button>
-                </div>
-                
-                <div class="health-metrics" id="cron-metrics">
                     <div class="health-metric">
                         <div class="health-metric__label">Last Poll</div>
                         <div class="health-metric__value">—</div>
@@ -313,7 +200,7 @@ try {
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
                         </svg>
-                        Aktualisieren
+                        <?= __('health.refresh') ?>
                     </button>
                 </div>
                 
@@ -480,10 +367,12 @@ try {
                     } else {
                         let html = '';
                         errors.forEach(error => {
+                            const time = (error.time || '—').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+                            const msg = (error.message || 'Unknown error').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
                             html += `
                                 <div class="health-log__entry">
-                                    <div class="health-log__time">${error.time || '—'}</div>
-                                    <div class="health-log__message">${error.message || 'Unknown error'}</div>
+                                    <div class="health-log__time">${time}</div>
+                                    <div class="health-log__message">${msg}</div>
                                 </div>
                             `;
                         });

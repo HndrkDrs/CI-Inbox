@@ -29,6 +29,11 @@ $userName = $_SESSION['user_name'] ?? 'User';
 $userRole = $_SESSION['user_role'] ?? 'user';
 $userInitials = strtoupper(substr($userEmail, 0, 2));
 
+// Load i18n if not already loaded
+if (!function_exists('__')) {
+    require_once __DIR__ . '/../../config/i18n.php';
+}
+
 // Calculate proper initials from name
 if (!empty($userName) && strpos($userName, ' ') !== false) {
     $parts = explode(' ', trim($userName));
@@ -48,14 +53,14 @@ $menuItems[] = [
     'href' => '/inbox.php',
     'id' => 'inbox',
     'icon' => '<path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z"/><path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z"/>',
-    'label' => 'Inbox'
+    'label' => __('nav.inbox')
 ];
 
 $menuItems[] = [
     'href' => '/settings.php',
     'id' => 'settings',
     'icon' => '<path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/>',
-    'label' => 'Profile'
+    'label' => __('nav.profile')
 ];
 
 // Admin-only items
@@ -64,7 +69,7 @@ if ($userRole === 'admin') {
         'href' => '/admin-settings.php',
         'id' => 'admin-settings',
         'icon' => '<path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"/>',
-        'label' => 'System Settings'
+        'label' => __('nav.admin_settings')
     ];
 }
 
@@ -122,7 +127,7 @@ if (isset($dropdownItems) && is_array($dropdownItems)) {
                 <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                     <path fill-rule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 102 0V4a1 1 0 00-1-1zm10.293 9.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L14.586 9H7a1 1 0 100 2h7.586l-1.293 1.293z" clip-rule="evenodd"/>
                 </svg>
-                <span>Logout</span>
+                <span><?= __('nav.logout') ?></span>
             </button>
         </form>
     </div>

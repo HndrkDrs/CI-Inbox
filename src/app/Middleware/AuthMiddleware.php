@@ -21,9 +21,15 @@ class AuthMiddleware implements MiddlewareInterface
 {
     private LoggerInterface $logger;
     
-    public function __construct(LoggerInterface $logger)
+    /**
+     * Session timeout in seconds (default: 8 hours)
+     */
+    private int $sessionTimeout;
+    
+    public function __construct(LoggerInterface $logger, int $sessionTimeout = 28800)
     {
         $this->logger = $logger;
+        $this->sessionTimeout = $sessionTimeout;
     }
     
     /**
@@ -40,6 +46,20 @@ class AuthMiddleware implements MiddlewareInterface
         if (!$this->isAuthenticated()) {
             return $this->unauthorizedResponse();
         }
+        
+        // Check session timeout
+        if ($this->isSessionExpired()) {
+            $this->logger->info('Session expired due to inactivity', [
+                'user_id' => $_SESSION['user_id'] ?? null,
+                'last_activity' => $_SESSION['last_activity'] ?? null
+            ]);
+            session_unset();
+            session_destroy();
+            return $this->unauthorizedResponse('Session expired');
+        }
+        
+        // Update last activity timestamp
+        $_SESSION['last_activity'] = time();
         
         // Get user data from session
         $userId = (int) ($_SESSION['user_id'] ?? 0);
@@ -87,15 +107,29 @@ class AuthMiddleware implements MiddlewareInterface
     }
     
     /**
+     * Check if the session has expired due to inactivity
+     */
+    private function isSessionExpired(): bool
+    {
+        if (!isset($_SESSION['last_activity'])) {
+            // First request after login - set initial timestamp
+            $_SESSION['last_activity'] = time();
+            return false;
+        }
+        
+        return (time() - $_SESSION['last_activity']) > $this->sessionTimeout;
+    }
+    
+    /**
      * Generate unauthorized response
      */
-    private function unauthorizedResponse(): Response
+    private function unauthorizedResponse(string $message = 'Authentication required'): Response
     {
         $response = new SlimResponse();
         $response->getBody()->write(json_encode([
             'success' => false,
             'error' => 'Unauthorized',
-            'message' => 'Authentication required'
+            'message' => $message
         ]));
         
         return $response

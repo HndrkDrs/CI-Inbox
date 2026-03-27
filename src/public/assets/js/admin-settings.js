@@ -625,7 +625,11 @@ async function loadCronStatus() {
             };
             
             badge.className = `c-status-badge ${statusColors[data.color] || 'c-status-badge--warning'}`;
-            badge.innerHTML = `<span class="status-dot"></span>${data.status}`;
+            badge.textContent = '';
+            const dot = document.createElement('span');
+            dot.className = 'status-dot';
+            badge.appendChild(dot);
+            badge.appendChild(document.createTextNode(data.status || ''));
             
             // Update last execution
             const lastExec = document.getElementById('cron-last-execution');
@@ -1011,12 +1015,7 @@ function formatRelativeDate(isoString) {
     });
 }
 
-// Escape HTML
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
+// escapeHtml() provided by utils.js
 
 // ============================================================================
 // INITIALIZATION

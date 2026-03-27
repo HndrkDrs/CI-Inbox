@@ -1,0 +1,146 @@
+/**
+ * System Health Page Components
+ * 
+ * Styles for the system health monitoring dashboard.
+ * Cards, metrics, status indicators, log viewer, and charts.
+ */
+
+/* ==========================================================================
+   Health Card
+   ========================================================================== */
+
+.health-card {
+    background: white;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-lg);
+    padding: var(--spacing-6);
+    margin-bottom: var(--spacing-4);
+}
+
+.health-card__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--spacing-4);
+}
+
+.health-card__title {
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-neutral-900);
+}
+
+/* ==========================================================================
+   Health Status Badges
+   ========================================================================== */
+
+.health-status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    padding: var(--spacing-2) var(--spacing-3);
+    border-radius: var(--border-radius-md);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+}
+
+.health-status--healthy {
+    background-color: #dcfce7;
+    color: #166534;
+}
+
+.health-status--warning {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+.health-status--critical {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.health-status__icon {
+    width: 16px;
+    height: 16px;
+}
+
+/* ==========================================================================
+   Health Metrics Grid
+   ========================================================================== */
+
+.health-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--spacing-4);
+}
+
+.health-metric {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-1);
+}
+
+.health-metric__label {
+    font-size: var(--font-size-sm);
+    color: var(--color-neutral-500);
+}
+
+.health-metric__value {
+    font-size: var(--font-size-2xl);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-neutral-900);
+}
+
+.health-metric__subtext {
+    font-size: var(--font-size-xs);
+    color: var(--color-neutral-500);
+}
+
+/* ==========================================================================
+   Health Log Viewer
+   ========================================================================== */
+
+.health-log {
+    max-height: 400px;
+    overflow-y: auto;
+    background-color: var(--color-neutral-50);
+    border-radius: var(--border-radius-md);
+    padding: var(--spacing-3);
+}
+
+.health-log__entry {
+    display: flex;
+    gap: var(--spacing-3);
+    padding: var(--spacing-2) 0;
+    border-bottom: 1px solid var(--border-color);
+    font-size: var(--font-size-sm);
+}
+
+.health-log__entry:last-child {
+    border-bottom: none;
+}
+
+.health-log__time {
+    flex-shrink: 0;
+    color: var(--color-neutral-500);
+    font-family: var(--font-family-mono);
+}
+
+.health-log__message {
+    flex: 1;
+    color: var(--color-neutral-700);
+}
+
+/* ==========================================================================
+   Health Chart Placeholder
+   ========================================================================== */
+
+.health-chart {
+    height: 200px;
+    background-color: var(--color-neutral-50);
+    border-radius: var(--border-radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-neutral-500);
+}

@@ -100,7 +100,7 @@ const InboxManager = (function() {
                 UiComponents.showStatusPicker(threadId);
                 break;
             case 'move':
-                UiComponents.showErrorMessage('Verschieben - noch nicht implementiert');
+                UiComponents.showErrorMessage(_t('action.move_not_implemented'));
                 break;
             default:
                 console.warn('Unknown action:', action);
@@ -139,10 +139,10 @@ const InboxManager = (function() {
                 threadItem.classList.remove('is-unread');
             }
             
-            UiComponents.showSuccessMessage('Thread als gelesen markiert');
+            UiComponents.showSuccessMessage(_t('action.thread_marked_read'));
         } catch (error) {
             console.error('Error marking thread as read:', error);
-            UiComponents.showErrorMessage('Fehler: ' + error.message);
+            UiComponents.showErrorMessage(_t('action.error_prefix') + error.message);
         }
     }
     
@@ -159,10 +159,10 @@ const InboxManager = (function() {
                 threadItem.classList.add('is-unread');
             }
             
-            UiComponents.showSuccessMessage('Thread als ungelesen markiert');
+            UiComponents.showSuccessMessage(_t('action.thread_marked_unread'));
         } catch (error) {
             console.error('Error marking thread as unread:', error);
-            UiComponents.showErrorMessage('Fehler: ' + error.message);
+            UiComponents.showErrorMessage(_t('action.error_prefix') + error.message);
         }
     }
     
@@ -187,10 +187,10 @@ const InboxManager = (function() {
                 }, 300);
             }
             
-            UiComponents.showSuccessMessage('Thread archiviert');
+            UiComponents.showSuccessMessage(_t('action.thread_archived'));
         } catch (error) {
             console.error('Error archiving thread:', error);
-            UiComponents.showErrorMessage('Fehler: ' + error.message);
+            UiComponents.showErrorMessage(_t('action.error_prefix') + error.message);
         }
     }
     
@@ -200,7 +200,7 @@ const InboxManager = (function() {
      */
     function confirmDeleteThread(threadId) {
         const threadItem = document.querySelector(`.c-thread-item[data-thread-id="${threadId}"]`);
-        let subject = 'diesem Thread';
+        let subject = _t('action.this_thread');
         if (threadItem) {
             const subjectEl = threadItem.querySelector('.c-thread-item__subject');
             if (subjectEl) {
@@ -209,11 +209,11 @@ const InboxManager = (function() {
         }
         
         UiComponents.showConfirmDialog({
-            title: 'Thread löschen?',
-            message: 'Möchten Sie den Thread wirklich löschen?',
+            title: _t('action.confirm_delete_title'),
+            message: _t('action.confirm_delete_message'),
             details: subject,
-            confirmText: 'Löschen',
-            cancelText: 'Abbrechen',
+            confirmText: _t('common.delete'),
+            cancelText: _t('common.cancel'),
             danger: true,
             onConfirm: () => deleteThread(threadId)
         });
@@ -247,10 +247,10 @@ const InboxManager = (function() {
                 }, 300);
             }
             
-            UiComponents.showSuccessMessage('Thread gelöscht');
+            UiComponents.showSuccessMessage(_t('action.thread_deleted'));
         } catch (error) {
             console.error('Error deleting thread:', error);
-            UiComponents.showErrorMessage('Fehler: ' + error.message);
+            UiComponents.showErrorMessage(_t('action.error_prefix') + error.message);
         }
     }
     
@@ -262,7 +262,7 @@ const InboxManager = (function() {
         const detailActions = document.getElementById('detail-actions');
         const detailContent = document.querySelector('.c-inbox__thread-detail');
         
-        if (detailTitle) detailTitle.textContent = 'Wähle einen Thread';
+        if (detailTitle) detailTitle.textContent = _t('action.select_thread');
         if (detailActions) detailActions.style.display = 'none';
         if (detailContent) detailContent.innerHTML = '';
     }
@@ -280,7 +280,7 @@ const InboxManager = (function() {
             showEmailComposer('reply', { threadId });
         } else {
             console.error('Email composer not loaded');
-            UiComponents.showErrorMessage('E-Mail Composer nicht geladen');
+            UiComponents.showErrorMessage(_t('action.composer_not_loaded'));
         }
     }
     
@@ -293,7 +293,7 @@ const InboxManager = (function() {
             showEmailComposer('reply-private', { threadId });
         } else {
             console.error('Email composer not loaded');
-            UiComponents.showErrorMessage('E-Mail Composer nicht geladen');
+            UiComponents.showErrorMessage(_t('action.composer_not_loaded'));
         }
     }
     
@@ -306,7 +306,7 @@ const InboxManager = (function() {
             showEmailComposer('forward', { threadId });
         } else {
             console.error('Email composer not loaded');
-            UiComponents.showErrorMessage('E-Mail Composer nicht geladen');
+            UiComponents.showErrorMessage(_t('action.composer_not_loaded'));
         }
     }
     
@@ -364,10 +364,10 @@ const InboxManager = (function() {
                 threadItem.classList.remove('is-selected');
             });
             
-            UiComponents.showSuccessMessage(`${threadIds.length} Threads als gelesen markiert`);
+            UiComponents.showSuccessMessage(_t('action.threads_marked_read', {count: threadIds.length}));
         } catch (error) {
             console.error('Error in bulk mark as read:', error);
-            UiComponents.showErrorMessage('Fehler: ' + error.message);
+            UiComponents.showErrorMessage(_t('action.error_prefix') + error.message);
         }
     }
     
@@ -383,10 +383,10 @@ const InboxManager = (function() {
                 threadItem.classList.remove('is-selected');
             });
             
-            UiComponents.showSuccessMessage(`${threadIds.length} Threads als ungelesen markiert`);
+            UiComponents.showSuccessMessage(_t('action.threads_marked_unread', {count: threadIds.length}));
         } catch (error) {
             console.error('Error in bulk mark as unread:', error);
-            UiComponents.showErrorMessage('Fehler: ' + error.message);
+            UiComponents.showErrorMessage(_t('action.error_prefix') + error.message);
         }
     }
     
@@ -417,10 +417,10 @@ const InboxManager = (function() {
                 }, threadElements.length * 50 + 300);
             }
             
-            UiComponents.showSuccessMessage(`${threadIds.length} Threads archiviert`);
+            UiComponents.showSuccessMessage(_t('action.threads_archived', {count: threadIds.length}));
         } catch (error) {
             console.error('Error in bulk archive:', error);
-            UiComponents.showErrorMessage('Fehler: ' + error.message);
+            UiComponents.showErrorMessage(_t('action.error_prefix') + error.message);
         }
     }
     
@@ -430,15 +430,15 @@ const InboxManager = (function() {
     function confirmBulkDelete(threadIds, threadElements) {
         const count = threadIds.length;
         const message = count === 1 
-            ? 'Möchten Sie diesen Thread wirklich löschen?'
-            : `Möchten Sie ${count} Threads wirklich löschen?`;
+            ? _t('action.confirm_delete_single')
+            : _t('action.confirm_delete_count', {count: count});
         
         UiComponents.showConfirmDialog({
-            title: 'Threads löschen?',
+            title: _t('action.bulk_delete_title'),
             message: message,
-            details: 'Diese Aktion kann nicht rückgängig gemacht werden.',
-            confirmText: count === 1 ? 'Löschen' : `Alle ${count} löschen`,
-            cancelText: 'Abbrechen',
+            details: _t('action.action_irreversible'),
+            confirmText: count === 1 ? _t('common.delete') : _t('action.delete_all_count', {count: count}),
+            cancelText: _t('common.cancel'),
             danger: true,
             onConfirm: () => bulkDelete(threadIds, threadElements)
         });
@@ -471,10 +471,10 @@ const InboxManager = (function() {
                 }, threadElements.length * 50 + 300);
             }
             
-            UiComponents.showSuccessMessage(`${threadIds.length} Threads gelöscht`);
+            UiComponents.showSuccessMessage(_t('action.threads_deleted', {count: threadIds.length}));
         } catch (error) {
             console.error('Error in bulk delete:', error);
-            UiComponents.showErrorMessage('Fehler: ' + error.message);
+            UiComponents.showErrorMessage(_t('action.error_prefix') + error.message);
         }
     }
     
@@ -553,45 +553,45 @@ const InboxManager = (function() {
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
                 </svg>
-                Label zuweisen
+                ${_t('context.assign_label')}
             </button>
             <button class="c-context-menu__item" data-action="assign">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
                 </svg>
-                Nutzer zuweisen
+                ${_t('context.assign_user')}
             </button>
             <button class="c-context-menu__item" data-action="status">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                 </svg>
-                Status ändern
+                ${_t('context.change_status')}
             </button>
             <button class="c-context-menu__item" data-action="mark-read">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 19v-8.93a2 2 0 01.89-1.664l7-4.666a2 2 0 012.22 0l7 4.666A2 2 0 0121 10.07V19M3 19a2 2 0 002 2h14a2 2 0 002-2M3 19l6.75-4.5M21 19l-6.75-4.5M3 10l6.75 4.5M21 10l-6.75 4.5m0 0l-1.14.76a2 2 0 01-2.22 0l-1.14-.76"/>
                 </svg>
-                Als gelesen markieren
+                ${_t('context.mark_read')}
             </button>
             <button class="c-context-menu__item" data-action="mark-unread">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
                 </svg>
-                Als ungelesen markieren
+                ${_t('context.mark_unread')}
             </button>
             <div class="c-context-menu__separator"></div>
             <button class="c-context-menu__item" data-action="archive">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
                 </svg>
-                Archivieren
+                ${_t('context.archive')}
             </button>
             <div class="c-context-menu__separator"></div>
             <button class="c-context-menu__item c-context-menu__item--danger" data-action="delete">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                 </svg>
-                Löschen
+                ${_t('context.delete')}
             </button>
         `;
         document.body.appendChild(contextMenu);
@@ -772,7 +772,7 @@ const InboxManager = (function() {
                 
                 const toggleBtn = emailMessage.querySelector('.c-email-message__toggle');
                 const isCollapsed = emailMessage.classList.contains('is-collapsed');
-                toggleBtn.setAttribute('title', isCollapsed ? 'Details anzeigen' : 'Details verbergen');
+                toggleBtn.setAttribute('title', isCollapsed ? _t('email.show_details') : _t('email.hide_details'));
             }
         });
     }
@@ -792,7 +792,7 @@ const InboxManager = (function() {
                 threadDetail.classList.toggle('note-mode-active');
                 
                 const button = e.target.closest('#toggle-note-mode');
-                button.textContent = isActive ? 'Notiz' : 'Abbrechen';
+                button.textContent = isActive ? _t('thread.note') : _t('common.cancel');
                 
                 document.querySelectorAll('.c-note-dropzone').forEach(zone => {
                     zone.style.display = isActive ? 'none' : 'block';
@@ -812,16 +812,16 @@ const InboxManager = (function() {
                 form.innerHTML = `
                     <textarea 
                         class="c-note-form__input" 
-                        placeholder="Notiz hinzufügen..."
+                        placeholder="${_t('note.add_placeholder')}"
                         rows="3"
                         autofocus
                     ></textarea>
                     <div style="display: flex; gap: 8px; margin-top: 8px;">
                         <button class="c-button c-button--primary c-button--sm" data-action="save-note" data-position="${position}">
-                            Speichern
+                            ${_t('common.save')}
                         </button>
                         <button class="c-button c-button--secondary c-button--sm" data-action="cancel-note">
-                            Abbrechen
+                            ${_t('common.cancel')}
                         </button>
                     </div>
                 `;
@@ -841,18 +841,18 @@ const InboxManager = (function() {
                 const content = textarea.value.trim();
                 
                 if (!content) {
-                    UiComponents.showErrorMessage('Bitte gib einen Notiztext ein.');
+                    UiComponents.showErrorMessage(_t('note.enter_text'));
                     return;
                 }
                 
                 const threadId = getCurrentThreadId();
                 if (!threadId) {
-                    UiComponents.showErrorMessage('Thread ID nicht gefunden.');
+                    UiComponents.showErrorMessage(_t('note.thread_id_not_found'));
                     return;
                 }
                 
                 button.disabled = true;
-                button.textContent = 'Speichert...';
+                button.textContent = _t('common.saving');
                 
                 saveNote(threadId, content, position)
                     .then(() => {
@@ -861,9 +861,9 @@ const InboxManager = (function() {
                         }
                     })
                     .catch(error => {
-                        UiComponents.showErrorMessage('Fehler beim Speichern: ' + error.message);
+                        UiComponents.showErrorMessage(_t('note.save_error') + error.message);
                         button.disabled = false;
-                        button.textContent = 'Speichern';
+                        button.textContent = _t('common.save');
                     });
                 return;
             }
@@ -881,7 +881,7 @@ const InboxManager = (function() {
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                         </svg>
-                        Notiz hier einfügen
+                        ${_t('thread.note_insert')}
                     </button>
                 `;
                 
@@ -895,13 +895,13 @@ const InboxManager = (function() {
                 const button = e.target.closest('[data-action="delete-note"]');
                 const noteId = button.dataset.noteId;
                 
-                if (!confirm('Möchtest du diese Notiz wirklich löschen?')) {
+                if (!confirm(_t('note.confirm_delete'))) {
                     return;
                 }
                 
                 const threadId = getCurrentThreadId();
                 if (!threadId) {
-                    UiComponents.showErrorMessage('Thread ID nicht gefunden.');
+                    UiComponents.showErrorMessage(_t('note.thread_id_not_found'));
                     return;
                 }
                 
@@ -912,7 +912,7 @@ const InboxManager = (function() {
                         }
                     })
                     .catch(error => {
-                        UiComponents.showErrorMessage('Fehler: ' + error.message);
+                        UiComponents.showErrorMessage(_t('action.error_prefix') + error.message);
                     });
                 return;
             }
@@ -937,8 +937,8 @@ const InboxManager = (function() {
                 editForm.innerHTML = `
                     <textarea class="c-note-form__input" rows="3" required>${ThreadRenderer.escapeHtml(currentContent)}</textarea>
                     <div style="display: flex; gap: var(--spacing-2);">
-                        <button type="button" class="c-button c-button--primary c-button--sm" data-action="save-note-edit" data-note-id="${noteId}">Speichern</button>
-                        <button type="button" class="c-button c-button--secondary c-button--sm" data-action="cancel-note-edit">Abbrechen</button>
+                        <button type="button" class="c-button c-button--primary c-button--sm" data-action="save-note-edit" data-note-id="${noteId}">${_t('common.save')}</button>
+                        <button type="button" class="c-button c-button--secondary c-button--sm" data-action="cancel-note-edit">${_t('common.cancel')}</button>
                     </div>
                 `;
                 
@@ -957,7 +957,7 @@ const InboxManager = (function() {
                 const newContent = textarea.value;
                 
                 if (!newContent || !newContent.trim()) {
-                    UiComponents.showErrorMessage('Notiz darf nicht leer sein.');
+                    UiComponents.showErrorMessage(_t('note.empty_error'));
                     return;
                 }
                 
@@ -966,7 +966,7 @@ const InboxManager = (function() {
                 const threadId = getCurrentThreadId();
                 
                 if (!threadId) {
-                    UiComponents.showErrorMessage('Thread ID nicht gefunden.');
+                    UiComponents.showErrorMessage(_t('note.thread_id_not_found'));
                     return;
                 }
                 
@@ -977,7 +977,7 @@ const InboxManager = (function() {
                         }
                     })
                     .catch(error => {
-                        UiComponents.showErrorMessage('Fehler: ' + error.message);
+                        UiComponents.showErrorMessage(_t('action.error_prefix') + error.message);
                     });
                 
                 return;
@@ -1006,11 +1006,11 @@ const InboxManager = (function() {
                 if (fullContentDiv.style.display === 'none') {
                     if (contentDiv) contentDiv.style.display = 'none';
                     fullContentDiv.style.display = 'block';
-                    button.textContent = 'Gekürzte Nachricht anzeigen';
+                    button.textContent = _t('action.show_trimmed');
                 } else {
                     if (contentDiv) contentDiv.style.display = 'block';
                     fullContentDiv.style.display = 'none';
-                    button.textContent = 'Vollständige Nachricht anzeigen';
+                    button.textContent = _t('thread.show_full_message');
                 }
             }
         });

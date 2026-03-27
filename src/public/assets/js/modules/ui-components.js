@@ -28,11 +28,11 @@ const UiComponents = (function() {
      */
     function showConfirmDialog(options) {
         const {
-            title = 'Bestätigen',
-            message = 'Sind Sie sicher?',
+            title = _t('common.confirm'),
+            message = _t('common.are_you_sure'),
             details = null,
             confirmText = 'OK',
-            cancelText = 'Abbrechen',
+            cancelText = _t('common.cancel'),
             danger = false,
             isHtml = false,
             onConfirm = () => {},
@@ -238,35 +238,35 @@ const UiComponents = (function() {
                     <svg class="c-label-picker__empty-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
                     </svg>
-                    <p>Keine Labels vorhanden</p>
+                    <p>${_t('label.no_labels')}</p>
                 </div>
             ` : '';
             
             showConfirmDialog({
-                title: 'Labels verwalten',
+                title: _t('label.manage_title'),
                 message: `
                     <div class="c-label-picker">
-                        <input type="text" class="c-label-picker__search" placeholder="Labels durchsuchen..." id="label-search">
+                        <input type="text" class="c-label-picker__search" placeholder="${_t('label.search_placeholder')}" id="label-search">
                         ${emptyState || `<ul class="c-label-picker__list" id="label-list">${labelsHtml}</ul>`}
                     </div>
                 `,
                 isHtml: true,
-                confirmText: 'Speichern',
-                cancelText: 'Abbrechen',
+                confirmText: _t('common.save'),
+                cancelText: _t('common.cancel'),
                 onConfirm: async () => {
                     const selectedIds = Array.from(document.querySelectorAll('.c-label-picker__item.is-selected'))
                         .map(item => parseInt(item.dataset.labelId));
                     
                     try {
                         await ApiClient.updateThreadLabels(threadId, selectedIds);
-                        showSuccessMessage('Labels aktualisiert');
+                        showSuccessMessage(_t('label.updated'));
                         
                         // Reload thread details if active
                         if (typeof loadThreadDetail === 'function') {
                             loadThreadDetail(threadId);
                         }
                     } catch (error) {
-                        showErrorMessage('Fehler: ' + error.message);
+                        showErrorMessage(_t('label.update_error') + error.message);
                     }
                 }
             });
@@ -294,14 +294,7 @@ const UiComponents = (function() {
             
         } catch (error) {
             console.error('Error showing label picker:', error);
-            showErrorMessage('Fehler beim Laden der Labels: ' + error.message);
-        }
-    }
-    
-    /**
-     * Show bulk label picker for multiple threads
-     * @param {number[]} threadIds - Array of thread IDs
-     */
+            showErrorMessage(_t('label.load_error') + error.message);
     async function showBulkLabelPicker(threadIds) {
         const escapeHtml = ApiClient.escapeHtml;
         
@@ -323,30 +316,30 @@ const UiComponents = (function() {
             `).join('');
             
             showConfirmDialog({
-                title: `Labels für ${threadIds.length} Threads`,
+                title: _t('label.title_bulk', {count: threadIds.length}),
                 message: `
                     <div class="c-label-picker">
-                        <input type="text" class="c-label-picker__search" placeholder="Labels durchsuchen..." id="label-search">
+                        <input type="text" class="c-label-picker__search" placeholder="${_t('label.search_placeholder')}" id="label-search">
                         <ul class="c-label-picker__list" id="label-list">${labelsHtml}</ul>
                     </div>
                 `,
                 isHtml: true,
-                confirmText: 'Hinzufügen',
-                cancelText: 'Abbrechen',
+                confirmText: _t('common.add'),
+                cancelText: _t('common.cancel'),
                 onConfirm: async () => {
                     const selectedIds = Array.from(document.querySelectorAll('.c-label-picker__item.is-selected'))
                         .map(item => parseInt(item.dataset.labelId));
                     
                     if (selectedIds.length === 0) {
-                        showErrorMessage('Bitte wähle mindestens ein Label aus');
+                        showErrorMessage(_t('label.select_at_least_one'));
                         return;
                     }
                     
                     try {
                         await ApiClient.bulkAddLabels(threadIds, selectedIds);
-                        showSuccessMessage(`Labels für ${threadIds.length} Threads aktualisiert`);
+                        showSuccessMessage(_t('label.updated_count', {count: threadIds.length}));
                     } catch (error) {
-                        showErrorMessage('Fehler: ' + error.message);
+                        showErrorMessage(_t('label.update_error') + error.message);
                     }
                 }
             });
@@ -372,7 +365,7 @@ const UiComponents = (function() {
             
         } catch (error) {
             console.error('Error showing bulk label picker:', error);
-            showErrorMessage('Fehler beim Laden der Labels: ' + error.message);
+            showErrorMessage(_t('label.load_error') + error.message);
         }
     }
     
@@ -429,31 +422,31 @@ const UiComponents = (function() {
             }).join('');
             
             showConfirmDialog({
-                title: 'Thread zuweisen',
+                title: _t('assign.title'),
                 message: `
                     <div class="c-user-picker">
                         ${users.length === 0 ? 
-                            '<div class="c-user-picker__empty">Keine Benutzer verfügbar</div>' :
+                            '<div class="c-user-picker__empty">' + _t('assign.no_users') + '</div>' :
                             `<ul class="c-user-picker__list">${usersHtml}</ul>`
                         }
                     </div>
                 `,
                 isHtml: true,
-                confirmText: 'Speichern',
-                cancelText: 'Abbrechen',
+                confirmText: _t('common.save'),
+                cancelText: _t('common.cancel'),
                 onConfirm: async () => {
                     const selectedIds = Array.from(document.querySelectorAll('.c-user-picker__item.is-selected'))
                         .map(item => parseInt(item.dataset.userId));
                     
                     try {
                         await ApiClient.assignThread(threadId, selectedIds);
-                        showSuccessMessage('Zuweisung aktualisiert');
+                        showSuccessMessage(_t('assign.updated'));
                         
                         if (typeof loadThreadDetail === 'function') {
                             loadThreadDetail(threadId);
                         }
                     } catch (error) {
-                        showErrorMessage('Fehler: ' + error.message);
+                        showErrorMessage(_t('assign.error') + error.message);
                     }
                 }
             });
@@ -468,7 +461,7 @@ const UiComponents = (function() {
             
         } catch (error) {
             console.error('Error showing assignment picker:', error);
-            showErrorMessage('Fehler beim Laden der Benutzer: ' + error.message);
+            showErrorMessage(_t('assign.load_error') + error.message);
         }
     }
     
@@ -481,36 +474,36 @@ const UiComponents = (function() {
      */
     const STATUS_CONFIG = {
         'open': { 
-            label: 'Offen', 
+            label: _t('inbox.status.open'), 
             class: 'c-badge--primary',
             icon: `<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
             </svg>`,
-            description: 'Thread ist offen und wartet auf Bearbeitung'
+            description: _t('status.open_desc')
         },
         'assigned': { 
-            label: 'In Arbeit', 
+            label: _t('inbox.status.assigned'), 
             class: 'c-badge--warning',
             icon: `<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
             </svg>`,
-            description: 'Thread wird aktiv bearbeitet'
+            description: _t('status.assigned_desc')
         },
         'closed': { 
-            label: 'Erledigt', 
+            label: _t('inbox.status.closed'), 
             class: 'c-badge--success',
             icon: `<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
             </svg>`,
-            description: 'Thread wurde erfolgreich abgeschlossen'
+            description: _t('status.closed_desc')
         },
         'archived': { 
-            label: 'Archiviert', 
+            label: _t('inbox.status.archived'), 
             class: 'c-badge--neutral',
             icon: `<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
             </svg>`,
-            description: 'Thread ist im Archiv und nicht mehr aktiv'
+            description: _t('status.archived_desc')
         }
     };
     
@@ -545,7 +538,7 @@ const UiComponents = (function() {
                         <div class="c-status-picker__info">
                             <div class="c-status-picker__label">
                                 ${config.label}
-                                ${isCurrent ? '<span class="c-status-picker__current-badge">aktuell</span>' : ''}
+                                ${isCurrent ? '<span class="c-status-picker__current-badge">' + _t('status.current_badge') + '</span>' : ''}
                             </div>
                             <div class="c-status-picker__description">${config.description}</div>
                         </div>
@@ -561,8 +554,8 @@ const UiComponents = (function() {
                 <div class="c-modal__backdrop"></div>
                 <div class="c-modal__container c-modal__container--sm">
                     <div class="c-modal__header">
-                        <h3 class="c-modal__title">Status ändern</h3>
-                        <button class="c-modal__close" aria-label="Schließen">
+                        <h3 class="c-modal__title">${_t('context.change_status')}</h3>
+                        <button class="c-modal__close" aria-label="${_t('common.close')}">
                             <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                             </svg>
@@ -574,7 +567,7 @@ const UiComponents = (function() {
                         </div>
                     </div>
                     <div class="c-modal__footer c-modal__footer--hint">
-                        <span class="c-modal__hint">Klicke auf einen Status, um ihn zu setzen</span>
+                        <span class="c-modal__hint">${_t('status.click_to_set')}</span>
                     </div>
                 </div>
             `;
@@ -622,7 +615,7 @@ const UiComponents = (function() {
                     // Can't be "assigned" without users - redirect to assignment picker
                     if (newStatus === 'assigned' && !hasAssignments) {
                         closeModal();
-                        showErrorMessage('Status "In Arbeit" erfordert zugewiesene Benutzer. Bitte weise zuerst einen Benutzer zu.');
+                        showErrorMessage(_t('status.assigned_requires_users'));
                         // Optionally open assignment picker
                         if (typeof showAssignmentPicker === 'function') {
                             setTimeout(() => showAssignmentPicker(threadId), 500);
@@ -634,7 +627,7 @@ const UiComponents = (function() {
                     try {
                         await ApiClient.updateThreadStatus(threadId, newStatus);
                         closeModal();
-                        showSuccessMessage(`Status auf "${STATUS_CONFIG[newStatus].label}" geändert`);
+                        showSuccessMessage(_t('status.changed_to', {status: STATUS_CONFIG[newStatus].label}));
                         
                         // Update thread list item
                         updateThreadListStatus(threadId, newStatus);
@@ -645,14 +638,14 @@ const UiComponents = (function() {
                         }
                     } catch (error) {
                         closeModal();
-                        showErrorMessage('Fehler: ' + error.message);
+                        showErrorMessage(_t('action.error_prefix') + error.message);
                     }
                 });
             });
             
         } catch (error) {
             console.error('Error showing status picker:', error);
-            showErrorMessage('Fehler beim Laden des Status: ' + error.message);
+            showErrorMessage(_t('status.load_error') + error.message);
         }
     }
     
@@ -665,22 +658,22 @@ const UiComponents = (function() {
         const userNames = assignedUsers.map(u => u.name || u.email).join(', ');
         
         showConfirmDialog({
-            title: 'Zuweisungen entfernen?',
+            title: _t('status.remove_assignments_title'),
             message: `
-                <p>Der Thread ist aktuell zugewiesen an:</p>
+                <p>${_t('status.currently_assigned_to')}</p>
                 <p><strong>${escapeHtml(userNames)}</strong></p>
-                <p>Sollen die Zuweisungen entfernt werden, um den Status auf "Offen" zu setzen?</p>
+                <p>${_t('status.should_remove_assignments')}</p>
             `,
             isHtml: true,
-            confirmText: 'Ja, Zuweisungen entfernen',
-            cancelText: 'Abbrechen',
+            confirmText: _t('status.yes_remove'),
+            cancelText: _t('common.cancel'),
             danger: true,
             onConfirm: async () => {
                 try {
                     // First remove all assignments
                     await ApiClient.assignThread(threadId, []);
                     // Status will automatically change to "open" via Observer
-                    showSuccessMessage('Zuweisungen entfernt - Status auf "Offen" geändert');
+                    showSuccessMessage(_t('status.assignments_removed'));
                     
                     // Update UI - status and remove avatars
                     updateThreadListStatus(threadId, 'open');
@@ -691,7 +684,7 @@ const UiComponents = (function() {
                         loadThreadDetail(threadId);
                     }
                 } catch (error) {
-                    showErrorMessage('Fehler: ' + error.message);
+                    showErrorMessage(_t('action.error_prefix') + error.message);
                 }
             }
         });
@@ -794,8 +787,8 @@ const UiComponents = (function() {
             <div class="c-modal__backdrop"></div>
             <div class="c-modal__container c-modal__container--sm">
                 <div class="c-modal__header">
-                    <h3 class="c-modal__title">Status für ${threadIds.length} Threads ändern</h3>
-                    <button class="c-modal__close" aria-label="Schließen">
+                    <h3 class="c-modal__title">${_t('status.change_title_bulk', {count: threadIds.length})}</h3>
+                    <button class="c-modal__close" aria-label="${_t('common.close')}">
                         <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                         </svg>
@@ -807,7 +800,7 @@ const UiComponents = (function() {
                     </div>
                 </div>
                 <div class="c-modal__footer c-modal__footer--hint">
-                    <span class="c-modal__hint">Klicke auf einen Status, um ihn für alle ${threadIds.length} Threads zu setzen</span>
+                    <span class="c-modal__hint">${_t('status.click_to_set_all', {count: threadIds.length})}</span>
                 </div>
             </div>
         `;
@@ -840,7 +833,7 @@ const UiComponents = (function() {
                 try {
                     await ApiClient.bulkUpdateStatus(threadIds, { status: newStatus });
                     closeModal();
-                    showSuccessMessage(`${threadIds.length} Threads auf "${STATUS_CONFIG[newStatus].label}" geändert`);
+                    showSuccessMessage(_t('status.changed_count', {count: threadIds.length, status: STATUS_CONFIG[newStatus].label}));
                     
                     // Update UI
                     threadElements.forEach(threadItem => {
@@ -860,7 +853,7 @@ const UiComponents = (function() {
                     });
                 } catch (error) {
                     closeModal();
-                    showErrorMessage('Fehler: ' + error.message);
+                    showErrorMessage(_t('action.error_prefix') + error.message);
                 }
             });
         });

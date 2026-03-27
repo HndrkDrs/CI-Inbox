@@ -92,6 +92,10 @@ class Application
         // Add body parsing middleware (required for JSON requests)
         $this->app->addBodyParsingMiddleware();
         
+        // Add security headers middleware (applies to all responses)
+        $securityHeaders = Container::getInstance()->get(\CiInbox\App\Middleware\SecurityHeadersMiddleware::class);
+        $this->app->add($securityHeaders);
+        
         // Add error middleware
         $this->app->addErrorMiddleware(
             $this->config->getBool('app.debug', false),

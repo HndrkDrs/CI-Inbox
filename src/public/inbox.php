@@ -5,8 +5,13 @@
 
 session_start();
 
+// Generate CSRF token if not exists
+if (!isset($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
 // Check authentication
-if (!isset($_SESSION['user_email'])) {
+if (!isset($_SESSION['user_id']) || !isset($_SESSION['user_email'])) {
     header('Location: /login.php');
     exit;
 }
@@ -14,6 +19,7 @@ if (!isset($_SESSION['user_email'])) {
 // Load dependencies
 require_once __DIR__ . '/../../vendor/autoload.php';
 require_once __DIR__ . '/../config/version.php';
+require_once __DIR__ . '/../config/i18n.php';
 
 use CiInbox\Core\Container;
 use CiInbox\App\Models\Thread;
@@ -30,6 +36,10 @@ $userSettings = [
     'signature' => $currentUser->signature ?? null,
     'auto_archive_hours' => $currentUser->auto_archive_hours ?? 72
 ];
+
+// Initialize i18n with user's language preference
+$_SESSION['user_lang'] = $currentUser->language ?? 'de';
+i18n_init();
 
 // Check if user has personal IMAP account configured
 $hasPersonalImap = ImapAccount::where('user_id', $currentUser->id ?? null)
@@ -66,49 +76,19 @@ foreach ($threads as $thread) {
 
 ?>
 <!DOCTYPE html>
-<html lang="de" data-user-theme="<?= htmlspecialchars($themeMode) ?>">
+<html lang="<?= i18n_lang() ?>" data-user-theme="<?= htmlspecialchars($themeMode) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inbox - CI-Inbox</title>
-    <!-- CSS in ITCSS order - cache busting via asset_version() from config/version.php -->
-    <link rel="stylesheet" href="/assets/css/1-settings/_variables.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/3-generic/_reset.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/4-elements/_typography.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/4-elements/_forms.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/5-objects/_layout.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_auth.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_avatar.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_header.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_sidebar.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_button.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_dropdown.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_context-menu.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_modal.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_badge.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_input.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_label-tag.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_label-picker.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_label-filter.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_status-filter.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_status-picker.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_user-picker.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_assigned-users.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_assignment-picker.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_thread-list.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_thread-detail.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_email-unread.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_email-composer.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_inbox-view.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_skeleton.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_keyboard-shortcuts.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_onboarding.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/6-components/_toast.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/7-utilities/_utilities.css<?= asset_version() ?>">
-    <link rel="stylesheet" href="/assets/css/7-utilities/_accessibility.css<?= asset_version() ?>">
+    <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+    <script src="/assets/js/csrf-protection.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/utils.js<?= asset_version() ?>"></script>
+    <title><?= __('inbox.title') ?></title>
+    <!-- Main CSS with all components (ITCSS architecture) -->
+    <link rel="stylesheet" href="/assets/css/main.css<?= asset_version() ?>">
     
     <!-- Theme Module -->
-    <script src="/modules/theme/assets/theme-switcher.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/theme-switcher.js<?= asset_version() ?>"></script>
     
     <!-- User session data for JavaScript -->
     <script>
@@ -144,16 +124,16 @@ foreach ($threads as $thread) {
         </div>
         
         <div class="c-header__center">
-            <input type="search" class="c-header__search" id="global-search" placeholder="Suche in E-Mails...">
+            <input type="search" class="c-header__search" id="global-search" placeholder="<?= __('inbox.search_placeholder') ?>">
         </div>
         
         <div class="c-header__right">
             <!-- New Email Button -->
-            <button class="c-button c-button--primary c-button--sm" id="new-email-btn" title="Neue E-Mail">
+            <button class="c-button c-button--primary c-button--sm" id="new-email-btn" title="<?= __('inbox.new_email') ?>">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                 </svg>
-                <span>Neue E-Mail</span>
+                <span><?= __('inbox.new_email') ?></span>
             </button>
             
             <!-- User Dropdown -->
@@ -190,14 +170,14 @@ foreach ($threads as $thread) {
                             <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z"/>
                             <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z"/>
                         </svg>
-                        <span>Inbox</span>
+                        <span><?= __('nav.inbox') ?></span>
                     </a>
                     
                     <a href="/settings.php" class="c-user-dropdown__item">
                         <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
                             <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/>
                         </svg>
-                        <span>Profile</span>
+                        <span><?= __('nav.profile') ?></span>
                     </a>
                     
                     <?php if (isset($_SESSION['user_role']) && $_SESSION['user_role'] === 'admin'): ?>
@@ -205,7 +185,7 @@ foreach ($threads as $thread) {
                         <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
                             <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"/>
                         </svg>
-                        <span>Settings</span>
+                        <span><?= __('nav.admin_settings') ?></span>
                     </a>
                     <?php endif; ?>                    <div class="c-user-dropdown__divider"></div>
                     
@@ -214,7 +194,7 @@ foreach ($threads as $thread) {
                             <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
                                 <path fill-rule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 001 1h12a1 1 0 001-1V4a1 1 0 00-1-1H3zm11 4.414l-4.293 4.293a1 1 0 01-1.414 0L4 7.414 5.414 6l3.293 3.293L13.586 6 15 7.414z" clip-rule="evenodd"/>
                             </svg>
-                            <span>Logout</span>
+                            <span><?= __('nav.logout') ?></span>
                         </button>
                     </form>
                 </div>
@@ -228,7 +208,7 @@ foreach ($threads as $thread) {
                 <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                 </svg>
-                Neue E-Mail
+                <?= __('inbox.new_email') ?>
             </button>
             
             <nav class="c-sidebar__nav">
@@ -237,7 +217,7 @@ foreach ($threads as $thread) {
                     <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
                     </svg>
-                    <span>Posteingang</span>
+                    <span><?= __('nav.inbox') ?></span>
                     <span class="c-badge"><?= count($threads) ?></span>
                 </a>
                 
@@ -245,7 +225,7 @@ foreach ($threads as $thread) {
                     <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
                     </svg>
-                    <span>Archiv</span>
+                    <span><?= __('inbox.sidebar_archive') ?></span>
                 </a>
                 
                 <!-- Divider -->
@@ -256,7 +236,7 @@ foreach ($threads as $thread) {
                     <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
                     </svg>
-                    <span>Status</span>
+                    <span><?= __('inbox.sidebar_status') ?></span>
                     <svg class="c-sidebar__dropdown-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin-left: auto;">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                     </svg>
@@ -264,13 +244,13 @@ foreach ($threads as $thread) {
                 
                 <div class="c-status-filter" id="status-filter-dropdown" style="display: none;">
                     <div class="c-status-filter__item" data-status="open">
-                        <span class="c-badge c-badge--primary">Offen</span>
+                        <span class="c-badge c-badge--primary"><?= __('inbox.status.open') ?></span>
                     </div>
                     <div class="c-status-filter__item" data-status="assigned">
-                        <span class="c-badge c-badge--warning">In Arbeit</span>
+                        <span class="c-badge c-badge--warning"><?= __('inbox.status.assigned') ?></span>
                     </div>
                     <div class="c-status-filter__item" data-status="closed">
-                        <span class="c-badge c-badge--success">Erledigt</span>
+                        <span class="c-badge c-badge--success"><?= __('inbox.status.closed') ?></span>
                     </div>
                 </div>
                 
@@ -278,28 +258,28 @@ foreach ($threads as $thread) {
                     <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
                     </svg>
-                    <span>Labels</span>
+                    <span><?= __('inbox.sidebar_labels') ?></span>
                     <svg class="c-sidebar__dropdown-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin-left: auto;">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                     </svg>
                 </a>
                 
                 <div class="c-label-filter" id="label-filter-dropdown" style="display: none;">
-                    <div class="c-label-filter__loading">Lade Labels...</div>
+                    <div class="c-label-filter__loading"><?= __('inbox.loading_labels') ?></div>
                 </div>
                 
                 <a href="#" class="c-sidebar__link" id="users-filter-toggle">
                     <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
                     </svg>
-                    <span>Zugewiesen</span>
+                    <span><?= __('inbox.sidebar_assigned') ?></span>
                     <svg class="c-sidebar__dropdown-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin-left: auto;">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                     </svg>
                 </a>
                 
                 <div class="c-label-filter" id="user-filter-dropdown" style="display: none;">
-                    <div class="c-label-filter__loading">Lade Benutzer...</div>
+                    <div class="c-label-filter__loading"><?= __('inbox.loading_users') ?></div>
                 </div>
             </nav>
         </aside>
@@ -309,9 +289,9 @@ foreach ($threads as $thread) {
             <div class="c-inbox">
                 <!-- Toolbar: Split into List and Detail sections -->
                 <div class="c-inbox__toolbar-list">
-                    <h2 class="c-inbox__title">Posteingang</h2>
+                    <h2 class="c-inbox__title"><?= __('nav.inbox') ?></h2>
                     <div class="c-inbox__actions">
-                        <button class="c-button c-button--secondary c-button--sm c-button--icon" id="toggle-sort" title="Sortierung umkehren">
+                        <button class="c-button c-button--secondary c-button--sm c-button--icon" id="toggle-sort" title="<?= __('inbox.sort_reverse') ?>">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" class="sort-icon-desc">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h9m5-4v12m0 0l-4-4m4 4l4-4"/>
                             </svg>
@@ -319,12 +299,12 @@ foreach ($threads as $thread) {
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12"/>
                             </svg>
                         </button>
-                        <button class="c-button c-button--secondary c-button--sm c-button--icon" id="toggle-multiselect" title="Mehrfachauswahl">
+                        <button class="c-button c-button--secondary c-button--sm c-button--icon" id="toggle-multiselect" title="<?= __('inbox.multiselect') ?>">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
                             </svg>
                         </button>
-                        <button class="c-button c-button--secondary c-button--sm c-button--icon" id="refresh-threads-btn" title="Aktualisieren">
+                        <button class="c-button c-button--secondary c-button--sm c-button--icon" id="refresh-threads-btn" title="<?= __('inbox.refresh') ?>">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
                             </svg>
@@ -333,7 +313,7 @@ foreach ($threads as $thread) {
                 </div>
                 
                 <div class="c-inbox__toolbar-detail">
-                    <h2 class="c-inbox__title" id="detail-title">Wähle einen Thread</h2>
+                    <h2 class="c-inbox__title" id="detail-title"><?= __('inbox.select_thread') ?></h2>
                     <div class="c-inbox__actions" id="detail-actions" style="display: none;">
                         <!-- Will be populated when thread is selected -->
                     </div>
@@ -347,8 +327,8 @@ foreach ($threads as $thread) {
                             <svg width="64" height="64" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
                             </svg>
-                            <h3>Keine E-Mails</h3>
-                            <p>Dein Posteingang ist leer. 🎉</p>
+                            <h3><?= __('inbox.no_emails') ?></h3>
+                            <p><?= __('inbox.inbox_empty') ?></p>
                         </div>
                     <?php else: ?>
                         <?php foreach ($threads as $thread): ?>
@@ -369,7 +349,7 @@ foreach ($threads as $thread) {
                                         </div>
                                     <?php endforeach; ?>
                                     <?php if ($senderCount > $maxAvatars): ?>
-                                        <div class="c-avatar c-avatar--sm c-avatar--more" title="+<?= $senderCount - $maxAvatars ?> weitere">
+                                        <div class="c-avatar c-avatar--sm c-avatar--more" title="<?= __('inbox.more_senders', ['count' => $senderCount - $maxAvatars]) ?>">
                                             +<?= $senderCount - $maxAvatars ?>
                                         </div>
                                     <?php endif; ?>
@@ -385,7 +365,7 @@ foreach ($threads as $thread) {
                                         <?php if ($thread->message_count > 1): ?>
                                             <span class="c-badge c-badge--primary"><?= $thread->message_count ?></span>
                                         <?php endif; ?>
-                                        <?= htmlspecialchars($thread->subject ?: '(Kein Betreff)') ?>
+                                        <?= htmlspecialchars($thread->subject ?: __('inbox.no_subject')) ?>
                                     </div>
                                     
                                     <div class="c-thread-item__preview">
@@ -404,11 +384,11 @@ foreach ($threads as $thread) {
                                             'archived' => 'neutral'
                                         ];
                                         $statusLabels = [
-                                            'open' => 'Offen',
-                                            'assigned' => 'In Arbeit',
-                                            'pending' => 'Ausstehend',
-                                            'closed' => 'Erledigt',
-                                            'archived' => 'Archiviert'
+                                            'open' => __('inbox.status.open'),
+                                            'assigned' => __('inbox.status.assigned'),
+                                            'pending' => __('inbox.status.pending'),
+                                            'closed' => __('inbox.status.closed'),
+                                            'archived' => __('inbox.status.archived')
                                         ];
                                         $statusColor = $statusColors[$thread->status] ?? 'neutral';
                                         $statusLabel = $statusLabels[$thread->status] ?? ucfirst($thread->status);
@@ -459,8 +439,8 @@ foreach ($threads as $thread) {
                         <svg width="80" height="80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
                         </svg>
-                        <h3>Keine E-Mail ausgewählt</h3>
-                        <p>Wähle einen Thread aus der Liste, um die E-Mails anzuzeigen.</p>
+                        <h3><?= __('inbox.no_email_selected') ?></h3>
+                        <p><?= __('inbox.no_email_selected_desc') ?></p>
                     </div>
                 </div>
                 </div>
@@ -471,969 +451,291 @@ foreach ($threads as $thread) {
 // Initialize global user settings for JavaScript
 window.currentUserSettings = <?= json_encode($userSettings) ?>;
 
+// i18n translations for JavaScript
+window.i18n = <?= json_encode([
+    // Inbox page
+    'inbox.loading_thread' => __('inbox.loading_thread'),
+    'common.loading' => __('common.loading'),
+    'inbox.load_error' => __('inbox.load_error'),
+    'inbox.load_error_desc' => __('inbox.load_error_desc'),
+    'common.error' => __('common.error'),
+    'inbox.note_add_error' => __('inbox.note_add_error'),
+    'inbox.search_no_results' => __('inbox.search_no_results'),
+    'inbox.search_no_threads' => __('inbox.search_no_threads'),
+    'inbox.search_error' => __('inbox.search_error'),
+    'inbox.no_labels' => __('inbox.no_labels'),
+    'inbox.load_error_short' => __('inbox.load_error_short'),
+    'inbox.no_users' => __('inbox.no_users'),
+    'inbox.no_subject' => __('inbox.no_subject'),
+    // Status labels
+    'inbox.status.open' => __('inbox.status.open'),
+    'inbox.status.assigned' => __('inbox.status.assigned'),
+    'inbox.status.pending' => __('inbox.status.pending'),
+    'inbox.status.closed' => __('inbox.status.closed'),
+    'inbox.status.archived' => __('inbox.status.archived'),
+    // Thread detail (for thread-renderer.js)
+    'thread.note_insert' => __('thread.note_insert'),
+    'thread.no_personal_imap' => __('thread.no_personal_imap'),
+    'thread.reply' => __('thread.reply'),
+    'thread.reply_options' => __('thread.reply_options'),
+    'thread.forward' => __('thread.forward'),
+    'thread.reply_private' => __('thread.reply_private'),
+    'thread.note' => __('thread.note'),
+    'thread.more' => __('thread.more'),
+    'thread.assign_user' => __('thread.assign_user'),
+    'thread.edit_labels' => __('thread.edit_labels'),
+    'thread.archive' => __('thread.archive'),
+    'thread.mark_unread' => __('thread.mark_unread'),
+    'thread.move' => __('thread.move'),
+    'thread.delete' => __('thread.delete'),
+    'thread.unread' => __('thread.unread'),
+    'thread.to_prefix' => __('thread.to_prefix'),
+    'thread.show_details' => __('thread.show_details'),
+    'thread.hide_details' => __('thread.hide_details'),
+    'thread.show_full_message' => __('thread.show_full_message'),
+    'thread.attachments' => __('thread.attachments'),
+    'thread.download' => __('thread.download'),
+    'thread.unknown' => __('thread.unknown'),
+    'thread.edited' => __('thread.edited'),
+    'thread.edited_by' => __('thread.edited_by'),
+    'thread.edit_note' => __('thread.edit_note'),
+    'thread.delete_note' => __('thread.delete_note'),
+    'thread.change_assignment' => __('thread.change_assignment'),
+    'thread.change_status' => __('thread.change_status'),
+    'thread.assigned_label' => __('thread.assigned_label'),
+    'thread.not_assigned' => __('thread.not_assigned'),
+    'thread.no_subject' => __('thread.no_subject'),
+    // Common
+    'common.save' => __('common.save'),
+    'common.cancel' => __('common.cancel'),
+    'common.delete' => __('common.delete'),
+    'common.close' => __('common.close'),
+    'common.confirm' => __('common.confirm'),
+    'common.saving' => __('common.saving'),
+    'common.are_you_sure' => __('common.are_you_sure'),
+    'common.add' => __('common.add'),
+    // Actions
+    'action.move_not_implemented' => __('action.move_not_implemented'),
+    'action.thread_marked_read' => __('action.thread_marked_read'),
+    'action.thread_marked_unread' => __('action.thread_marked_unread'),
+    'action.thread_archived' => __('action.thread_archived'),
+    'action.thread_deleted' => __('action.thread_deleted'),
+    'action.error_prefix' => __('action.error_prefix'),
+    'action.select_thread' => __('action.select_thread'),
+    'action.composer_not_loaded' => __('action.composer_not_loaded'),
+    'action.confirm_delete_title' => __('action.confirm_delete_title'),
+    'action.confirm_delete_message' => __('action.confirm_delete_message'),
+    'action.this_thread' => __('action.this_thread'),
+    'action.bulk_delete_title' => __('action.bulk_delete_title'),
+    'action.confirm_delete_single' => __('action.confirm_delete_single'),
+    'action.confirm_delete_count' => __('action.confirm_delete_count'),
+    'action.action_irreversible' => __('action.action_irreversible'),
+    'action.delete_all_count' => __('action.delete_all_count'),
+    'action.threads_marked_read' => __('action.threads_marked_read'),
+    'action.threads_marked_unread' => __('action.threads_marked_unread'),
+    'action.threads_archived' => __('action.threads_archived'),
+    'action.threads_deleted' => __('action.threads_deleted'),
+    'action.show_trimmed' => __('action.show_trimmed'),
+    'action.thread_select_list' => __('action.thread_select_list'),
+    'action.archive_undo' => __('action.archive_undo'),
+    'action.archive_undone' => __('action.archive_undone'),
+    'action.archive_error' => __('action.archive_error'),
+    'action.delete_error' => __('action.delete_error'),
+    'action.status_error' => __('action.status_error'),
+    'action.no_thread_selected' => __('action.no_thread_selected'),
+    'action.label_picker_unavailable' => __('action.label_picker_unavailable'),
+    'action.assignment_unavailable' => __('action.assignment_unavailable'),
+    'action.list_refreshing' => __('action.list_refreshing'),
+    // Context menu
+    'context.assign_label' => __('context.assign_label'),
+    'context.assign_user' => __('context.assign_user'),
+    'context.change_status' => __('context.change_status'),
+    'context.mark_read' => __('context.mark_read'),
+    'context.mark_unread' => __('context.mark_unread'),
+    'context.archive' => __('context.archive'),
+    'context.delete' => __('context.delete'),
+    // Notes
+    'note.enter_text' => __('note.enter_text'),
+    'note.thread_id_not_found' => __('note.thread_id_not_found'),
+    'note.save_error' => __('note.save_error'),
+    'note.confirm_delete' => __('note.confirm_delete'),
+    'note.empty_error' => __('note.empty_error'),
+    'note.add_placeholder' => __('note.add_placeholder'),
+    // Email
+    'email.show_details' => __('email.show_details'),
+    'email.hide_details' => __('email.hide_details'),
+    // Labels
+    'label.no_labels' => __('label.no_labels'),
+    'label.search_placeholder' => __('label.search_placeholder'),
+    'label.updated' => __('label.updated'),
+    'label.load_error' => __('label.load_error'),
+    'label.updated_count' => __('label.updated_count'),
+    'label.select_at_least_one' => __('label.select_at_least_one'),
+    'label.update_error' => __('label.update_error'),
+    'label.manage_title' => __('label.manage_title'),
+    'label.title_bulk' => __('label.title_bulk'),
+    // Assignment
+    'assign.title' => __('assign.title'),
+    'assign.no_users' => __('assign.no_users'),
+    'assign.updated' => __('assign.updated'),
+    'assign.load_error' => __('assign.load_error'),
+    'assign.error' => __('assign.error'),
+    // Status
+    'status.open_desc' => __('status.open_desc'),
+    'status.assigned_desc' => __('status.assigned_desc'),
+    'status.closed_desc' => __('status.closed_desc'),
+    'status.archived_desc' => __('status.archived_desc'),
+    'status.click_to_set' => __('status.click_to_set'),
+    'status.assigned_requires_users' => __('status.assigned_requires_users'),
+    'status.changed_to' => __('status.changed_to'),
+    'status.load_error' => __('status.load_error'),
+    'status.remove_assignments_title' => __('status.remove_assignments_title'),
+    'status.currently_assigned_to' => __('status.currently_assigned_to'),
+    'status.should_remove_assignments' => __('status.should_remove_assignments'),
+    'status.yes_remove' => __('status.yes_remove'),
+    'status.assignments_removed' => __('status.assignments_removed'),
+    'status.click_to_set_all' => __('status.click_to_set_all'),
+    'status.changed_count' => __('status.changed_count'),
+    'status.current_badge' => __('status.current_badge'),
+    'status.change_title_bulk' => __('status.change_title_bulk'),
+    // Composer
+    'composer.send' => __('composer.send'),
+    'composer.reply_title' => __('composer.reply_title'),
+    'composer.forward_title' => __('composer.forward_title'),
+    'composer.new_email_title' => __('composer.new_email_title'),
+    'composer.private_reply_title' => __('composer.private_reply_title'),
+    'composer.from_select' => __('composer.from_select'),
+    'composer.from_prefix' => __('composer.from_prefix'),
+    'composer.subject' => __('composer.subject'),
+    'composer.message' => __('composer.message'),
+    'composer.message_placeholder' => __('composer.message_placeholder'),
+    'composer.attach_signature' => __('composer.attach_signature'),
+    'composer.note_optional' => __('composer.note_optional'),
+    'composer.note_placeholder' => __('composer.note_placeholder'),
+    'composer.subject_placeholder' => __('composer.subject_placeholder'),
+    'composer.load_error' => __('composer.load_error'),
+    'composer.fill_required' => __('composer.fill_required'),
+    'composer.compose_default' => __('composer.compose_default'),
+    'composer.from_account' => __('composer.from_account'),
+    'composer.loading_accounts' => __('composer.loading_accounts'),
+    'composer.to' => __('composer.to'),
+    'composer.to_comma_separated' => __('composer.to_comma_separated'),
+    'composer.select_account' => __('composer.select_account'),
+    'composer.full_thread_forwarded' => __('composer.full_thread_forwarded'),
+    // Keyboard shortcuts
+    'keyboard.nav' => __('keyboard.nav'),
+    'keyboard.next_thread' => __('keyboard.next_thread'),
+    'keyboard.prev_thread' => __('keyboard.prev_thread'),
+    'keyboard.open_thread' => __('keyboard.open_thread'),
+    'keyboard.back_to_list' => __('keyboard.back_to_list'),
+    'keyboard.go_inbox' => __('keyboard.go_inbox'),
+    'keyboard.go_archive' => __('keyboard.go_archive'),
+    'keyboard.actions' => __('keyboard.actions'),
+    'keyboard.reply' => __('keyboard.reply'),
+    'keyboard.reply_all' => __('keyboard.reply_all'),
+    'keyboard.forward' => __('keyboard.forward'),
+    'keyboard.archive' => __('keyboard.archive'),
+    'keyboard.delete' => __('keyboard.delete'),
+    'keyboard.manage_labels' => __('keyboard.manage_labels'),
+    'keyboard.assign' => __('keyboard.assign'),
+    'keyboard.status_section' => __('keyboard.status_section'),
+    'keyboard.status_open' => __('keyboard.status_open'),
+    'keyboard.status_assigned' => __('keyboard.status_assigned'),
+    'keyboard.status_closed' => __('keyboard.status_closed'),
+    'keyboard.favorite' => __('keyboard.favorite'),
+    'keyboard.compose_section' => __('keyboard.compose_section'),
+    'keyboard.new_email' => __('keyboard.new_email'),
+    'keyboard.send' => __('keyboard.send'),
+    'keyboard.discard' => __('keyboard.discard'),
+    'keyboard.global' => __('keyboard.global'),
+    'keyboard.focus_search' => __('keyboard.focus_search'),
+    'keyboard.refresh' => __('keyboard.refresh'),
+    'keyboard.this_help' => __('keyboard.this_help'),
+    'keyboard.no_email_selected' => __('keyboard.no_email_selected'),
+    'keyboard.select_from_list' => __('keyboard.select_from_list'),
+    'keyboard.help_hint' => __('keyboard.help_hint'),
+    'keyboard.keyboard_shortcuts' => __('keyboard.keyboard_shortcuts'),
+    'keyboard.navigate_hint' => __('keyboard.navigate_hint'),
+    'keyboard.favorites_future' => __('keyboard.favorites_future'),
+    // Error handler
+    'error.network' => __('error.network'),
+    'error.api' => __('error.api'),
+    'error.validation' => __('error.validation'),
+    'error.authentication' => __('error.authentication'),
+    'error.permission' => __('error.permission'),
+    'error.not_found' => __('error.not_found'),
+    'error.server' => __('error.server'),
+    'error.unknown' => __('error.unknown'),
+    'error.fallback_prefix' => __('error.fallback_prefix'),
+    'error.network_check' => __('error.network_check'),
+    'error.unknown_short' => __('error.unknown_short'),
+    // Onboarding
+    'onboarding.welcome_name' => __('onboarding.welcome_name'),
+    'onboarding.welcome_title' => __('onboarding.welcome_title'),
+    'onboarding.welcome_content' => __('onboarding.welcome_content'),
+    'onboarding.inbox_title' => __('onboarding.inbox_title'),
+    'onboarding.inbox_content' => __('onboarding.inbox_content'),
+    'onboarding.thread_title' => __('onboarding.thread_title'),
+    'onboarding.thread_content' => __('onboarding.thread_content'),
+    'onboarding.new_email_title' => __('onboarding.new_email_title'),
+    'onboarding.new_email_content' => __('onboarding.new_email_content'),
+    'onboarding.search_title' => __('onboarding.search_title'),
+    'onboarding.search_content' => __('onboarding.search_content'),
+    'onboarding.filter_title' => __('onboarding.filter_title'),
+    'onboarding.filter_content' => __('onboarding.filter_content'),
+    'onboarding.shortcuts_title' => __('onboarding.shortcuts_title'),
+    'onboarding.shortcuts_content' => __('onboarding.shortcuts_content'),
+    'onboarding.ready_title' => __('onboarding.ready_title'),
+    'onboarding.ready_content' => __('onboarding.ready_content'),
+    'onboarding.compose_name' => __('onboarding.compose_name'),
+    'onboarding.compose_title' => __('onboarding.compose_title'),
+    'onboarding.compose_content' => __('onboarding.compose_content'),
+    'onboarding.recipient_title' => __('onboarding.recipient_title'),
+    'onboarding.recipient_content' => __('onboarding.recipient_content'),
+    'onboarding.subject_title' => __('onboarding.subject_title'),
+    'onboarding.subject_content' => __('onboarding.subject_content'),
+    'onboarding.send_title' => __('onboarding.send_title'),
+    'onboarding.send_content' => __('onboarding.send_content'),
+    'onboarding.labels_name' => __('onboarding.labels_name'),
+    'onboarding.labels_title' => __('onboarding.labels_title'),
+    'onboarding.labels_content' => __('onboarding.labels_content'),
+    'onboarding.add_label_title' => __('onboarding.add_label_title'),
+    'onboarding.add_label_content' => __('onboarding.add_label_content'),
+    'onboarding.filter_labels_title' => __('onboarding.filter_labels_title'),
+    'onboarding.filter_labels_content' => __('onboarding.filter_labels_content'),
+    'onboarding.close_tour' => __('onboarding.close_tour'),
+    'onboarding.skip' => __('onboarding.skip'),
+    'onboarding.back' => __('onboarding.back'),
+    'onboarding.next' => __('onboarding.next'),
+    'onboarding.done' => __('onboarding.done'),
+    'onboarding.tour_complete' => __('onboarding.tour_complete'),
+    // Accessibility
+    'a11y.skip_main' => __('a11y.skip_main'),
+    'a11y.skip_nav' => __('a11y.skip_nav'),
+    'a11y.loading' => __('a11y.loading'),
+    'a11y.loading_default' => __('a11y.loading_default'),
+    'a11y.button_loading' => __('a11y.button_loading'),
+]) ?>;
+
+// Helper: Get i18n translation in JavaScript (supports {placeholder} replacement)
+function _t(key, params) {
+    var str = (window.i18n && window.i18n[key]) ? window.i18n[key] : key;
+    if (params) {
+        Object.keys(params).forEach(function(k) {
+            str = str.replace(new RegExp('\\{' + k + '\\}', 'g'), params[k]);
+        });
+    }
+    return str;
+}
+
 // Current user data (for note authorship, etc.)
 window.currentUser = {
     id: <?= $currentUser->id ?>,
     name: <?= json_encode($currentUser->name ?? $currentUser->username ?? $currentUser->email) ?>,
     email: <?= json_encode($currentUser->email) ?>
 };
-
-// Multi-select mode
-let multiSelectMode = false;
-const selectedThreads = new Set();
-
-// Thread sort order (default: desc = newest first)
-let sortOrder = 'desc';
-
-// Toggle thread sort order
-document.getElementById('toggle-sort')?.addEventListener('click', function() {
-    sortOrder = sortOrder === 'desc' ? 'asc' : 'desc';
-    
-    // Toggle icon visibility
-    const descIcon = this.querySelector('.sort-icon-desc');
-    const ascIcon = this.querySelector('.sort-icon-asc');
-    
-    if (sortOrder === 'desc') {
-        descIcon.style.display = 'block';
-        ascIcon.style.display = 'none';
-    } else {
-        descIcon.style.display = 'none';
-        ascIcon.style.display = 'block';
-    }
-    
-    // Reverse thread list
-    const threadList = document.querySelector('.c-thread-list');
-    const threads = Array.from(threadList.querySelectorAll('.c-thread-item'));
-    threads.reverse().forEach(thread => threadList.appendChild(thread));
-});
-
-document.getElementById('toggle-multiselect')?.addEventListener('click', (e) => {
-    multiSelectMode = !multiSelectMode;
-    e.currentTarget.classList.toggle('is-active', multiSelectMode);
-    
-    if (!multiSelectMode) {
-        // Clear selections
-        selectedThreads.clear();
-        document.querySelectorAll('.c-thread-item.is-selected').forEach(item => {
-            item.classList.remove('is-selected');
-        });
-    }
-});
-
-// Thread item click
-document.querySelectorAll('.c-thread-item').forEach(item => {
-    item.addEventListener('click', (e) => {
-        // Ctrl/Cmd + Click is handled by initThreadMultiSelect() in thread-detail-renderer.js
-        if (e.ctrlKey || e.metaKey) {
-            return; // Let the other handler manage it
-        }
-        
-        const threadId = item.dataset.threadId;
-        
-        if (multiSelectMode) {
-            // Toggle selection
-            if (selectedThreads.has(threadId)) {
-                selectedThreads.delete(threadId);
-                item.classList.remove('is-selected');
-            } else {
-                selectedThreads.add(threadId);
-                item.classList.add('is-selected');
-            }
-        } else {
-            // Single select - remove previous selection and add is-active class
-            document.querySelectorAll('.c-thread-item.is-selected, .c-thread-item.is-active').forEach(i => {
-                i.classList.remove('is-selected', 'is-active');
-            });
-            item.classList.add('is-selected', 'is-active');
-            
-            // Load thread details
-            loadThreadDetail(threadId);
-        }
-    });
-});
-
-// Load thread detail via AJAX
-async function loadThreadDetail(threadId) {
-    const detailPanel = document.querySelector('.c-inbox__thread-detail');
-    const detailTitle = document.getElementById('detail-title');
-    const detailActions = document.getElementById('detail-actions');
-    
-    // Show loading state
-    detailPanel.innerHTML = `
-        <div class="c-inbox__thread-detail-empty">
-            <svg width="40" height="40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="10" stroke-width="2"/>
-            </svg>
-            <p>Lade Thread...</p>
-        </div>
-    `;
-    
-    if (detailTitle) detailTitle.textContent = 'Lädt...';
-    if (detailActions) detailActions.style.display = 'none';
-    
-    try {
-        const response = await fetch('/api/threads/' + threadId + '/details');
-        
-        if (!response.ok) {
-            throw new Error('Failed to load thread');
-        }
-        
-        const data = await response.json();
-        
-        // Render HTML using renderer module (updates toolbar automatically)
-        const html = renderThreadDetail(data);
-        detailPanel.innerHTML = html;
-        
-        // Auto-resize iframes
-        detailPanel.querySelectorAll('.c-email-message__iframe').forEach(iframe => {
-            iframe.onload = function() {
-                iframe.style.height = iframe.contentWindow.document.body.scrollHeight + 'px';
-            };
-        });
-        
-        // Attach note form handler
-        const noteForm = detailPanel.querySelector('.c-note-form');
-        if (noteForm) {
-            noteForm.addEventListener('submit', handleNoteSubmit);
-        }
-        
-    } catch (error) {
-        console.error('Error loading thread:', error);
-        detailPanel.innerHTML = `
-            <div class="c-inbox__thread-detail-empty">
-                <svg width="80" height="80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-                <h3>Fehler beim Laden</h3>
-                <p>Der Thread konnte nicht geladen werden.</p>
-            </div>
-        `;
-        if (detailTitle) detailTitle.textContent = 'Fehler';
-        if (detailActions) detailActions.style.display = 'none';
-    }
-}
-
-// Handle note form submission
-async function handleNoteSubmit(e) {
-    e.preventDefault();
-    
-    const form = e.target;
-    const threadId = form.dataset.threadId;
-    const textarea = form.querySelector('textarea');
-    const content = textarea.value.trim();
-    
-    if (!content) return;
-    
-    try {
-        const response = await fetch('/api/threads/' + threadId + '/notes', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ content })
-        });
-        
-        if (!response.ok) {
-            throw new Error('Failed to add note');
-        }
-        
-        // Reload thread details
-        textarea.value = '';
-        loadThreadDetail(threadId);
-        
-    } catch (error) {
-        console.error('Error adding note:', error);
-        alert('Fehler beim Hinzufügen der Notiz');
-    }
-}
-
-// ============================================================================
-// USER DROPDOWN
-// ============================================================================
-
-document.addEventListener('DOMContentLoaded', () => {
-    const trigger = document.getElementById('user-dropdown-trigger');
-    const menu = document.getElementById('user-dropdown-menu');
-    
-    if (!trigger || !menu) return;
-    
-    // Toggle dropdown
-    trigger.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const isOpen = menu.classList.contains('is-open');
-        
-        if (isOpen) {
-            closeDropdown();
-        } else {
-            openDropdown();
-        }
-    });
-    
-    // Close on click outside
-    document.addEventListener('click', (e) => {
-        if (!trigger.contains(e.target) && !menu.contains(e.target)) {
-            closeDropdown();
-        }
-    });
-    
-    // Close on ESC key
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && menu.classList.contains('is-open')) {
-            closeDropdown();
-            trigger.focus();
-        }
-    });
-    
-    function openDropdown() {
-        menu.classList.add('is-open');
-        trigger.setAttribute('aria-expanded', 'true');
-    }
-    
-    function closeDropdown() {
-        menu.classList.remove('is-open');
-        trigger.setAttribute('aria-expanded', 'false');
-    }
-});
-
-// ============================================================================
-// AUTO-REFRESH POLLING (15 seconds interval)
-// ============================================================================
-
-let pollingInterval = null;
-let lastRefreshTime = Date.now();
-let isRefreshing = false;
-
-async function refreshThreadList() {
-    if (isRefreshing) return; // Prevent concurrent refreshes
-    
-    isRefreshing = true;
-    const refreshBtn = document.getElementById('refresh-threads-btn');
-    
-    try {
-        // Visual feedback: rotate icon
-        if (refreshBtn) {
-            refreshBtn.classList.add('is-loading');
-        }
-        
-        // Fetch updated thread list
-        const response = await fetch('/api/threads?limit=50&sort=desc');
-        
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
-        
-        const result = await response.json();
-        
-        if (result.success && result.data) {
-            // Remember currently selected thread
-            const activeThreadId = document.querySelector('.c-thread-item.is-active')?.dataset.threadId;
-            
-            // Update thread list container
-            const threadListContainer = document.querySelector('.c-thread-list');
-            if (threadListContainer) {
-                threadListContainer.innerHTML = ''; // Clear existing
-                
-                result.data.forEach(thread => {
-                    const threadElement = createThreadElement(thread);
-                    threadListContainer.appendChild(threadElement);
-                    
-                    // Restore active state if thread still exists
-                    if (activeThreadId && thread.id == activeThreadId) {
-                        threadElement.classList.add('is-active');
-                    }
-                });
-                
-                // Re-attach click handlers
-                attachThreadClickHandlers();
-                
-                // Re-apply current filters
-                applyFilters();
-                
-                console.log('[Polling] Thread list refreshed:', result.data.length, 'threads');
-            }
-            
-            lastRefreshTime = Date.now();
-        }
-    } catch (error) {
-        console.error('[Polling] Refresh failed:', error);
-        // Silent fail - don't interrupt user workflow
-    } finally {
-        isRefreshing = false;
-        
-        // Remove loading state
-        if (refreshBtn) {
-            refreshBtn.classList.remove('is-loading');
-        }
-    }
-}
-
-// Start polling on page load
-function startPolling() {
-    if (pollingInterval) {
-        clearInterval(pollingInterval);
-    }
-    
-    pollingInterval = setInterval(() => {
-        refreshThreadList();
-    }, 15000); // 15 seconds
-    
-    console.log('[Polling] Auto-refresh started (15s interval)');
-}
-
-// Stop polling (e.g., when user is idle or tab is hidden)
-function stopPolling() {
-    if (pollingInterval) {
-        clearInterval(pollingInterval);
-        pollingInterval = null;
-        console.log('[Polling] Auto-refresh stopped');
-    }
-}
-
-// Pause polling when tab is hidden (battery saving)
-document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-        stopPolling();
-    } else {
-        startPolling();
-        refreshThreadList(); // Immediate refresh when tab becomes visible
-    }
-});
-
-// Start polling immediately
-startPolling();
-
-// Refresh Threads Button (manual trigger)
-document.getElementById('refresh-threads-btn')?.addEventListener('click', function() {
-    refreshThreadList();
-});
-
-// New Email Button
-document.getElementById('new-email-btn')?.addEventListener('click', function() {
-    if (typeof showEmailComposer === 'function') {
-        showEmailComposer('new', {
-            fromEmail: 'Shared Inbox'
-        });
-    } else {
-        console.error('[Inbox] Email composer not loaded');
-    }
-});
-
-// Sidebar "Neue E-Mail" Button
-document.getElementById('sidebar-new-email-btn')?.addEventListener('click', function() {
-    if (typeof showEmailComposer === 'function') {
-        showEmailComposer('new', {
-            fromEmail: 'Shared Inbox'
-        });
-    } else {
-        console.error('[Inbox] Email composer not loaded');
-    }
-});
-
-// ============================================================================
-// SEARCH FUNCTIONALITY
-// ============================================================================
-
-let searchTimeout;
-const searchInput = document.querySelector('.c-header__search');
-
-if (searchInput) {
-    searchInput.addEventListener('input', function(e) {
-        const query = e.target.value.trim();
-        
-        // Clear previous timeout
-        if (searchTimeout) {
-            clearTimeout(searchTimeout);
-        }
-        
-        // Debounce search (300ms)
-        searchTimeout = setTimeout(() => {
-            performSearch(query);
-        }, 300);
-    });
-    
-    // Clear search on ESC key
-    searchInput.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            this.value = '';
-            performSearch('');
-        }
-    });
-}
-
-// Global keyboard shortcut: Ctrl+E to focus search
-document.addEventListener('keydown', function(e) {
-    // Ctrl+E or Cmd+E (Mac)
-    if ((e.ctrlKey || e.metaKey) && e.key === 'e') {
-        e.preventDefault();
-        const searchInput = document.getElementById('global-search');
-        if (searchInput) {
-            searchInput.focus();
-            searchInput.select();
-        }
-    }
-});
-
-async function performSearch(query) {
-    const threadList = document.querySelector('.c-thread-list');
-    
-    if (!threadList) return;
-    
-    // Show loading state
-    threadList.style.opacity = '0.5';
-    
-    try {
-        // Build API URL with search parameter (empty query returns all with relations)
-        let url = '/api/threads?limit=100';
-        if (query && query.trim() !== '') {
-            url += '&search=' + encodeURIComponent(query);
-        }
-        
-        const response = await fetch(url);
-        
-        if (!response.ok) {
-            throw new Error('Search failed');
-        }
-        
-        const data = await response.json();
-        
-        // Clear current list
-        threadList.innerHTML = '';
-        
-        if (data.threads && data.threads.length > 0) {
-            // Render threads (simplified - you might want to use a template)
-            data.threads.forEach(thread => {
-                const threadItem = createThreadItem(thread);
-                threadList.appendChild(threadItem);
-            });
-            
-            // Re-attach click handlers
-            attachThreadClickHandlers();
-        } else {
-            // No results
-            threadList.innerHTML = `
-                <div class="c-thread-list__empty">
-                    <svg width="48" height="48" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                    </svg>
-                    <p>${query ? 'Keine Ergebnisse gefunden' : 'Keine Threads vorhanden'}</p>
-                </div>
-            `;
-        }
-        
-        console.log('[Search] Results:', data.threads.length, 'threads');
-        
-    } catch (error) {
-        console.error('[Search] Failed:', error);
-        threadList.innerHTML = `
-            <div class="c-thread-list__empty">
-                <p>Fehler beim Suchen. Bitte versuchen Sie es erneut.</p>
-            </div>
-        `;
-    } finally {
-        threadList.style.opacity = '1';
-    }
-}
-
-// Helper: Create thread list item HTML
-function createThreadItem(thread) {
-    const div = document.createElement('div');
-    div.className = 'c-thread-item';
-    if (!thread.is_read) div.classList.add('is-unread');
-    div.dataset.threadId = thread.id;
-    
-    // Get status badge
-    const statusColors = {
-        'open': 'primary',
-        'assigned': 'warning',
-        'pending': 'warning',
-        'closed': 'success',
-        'archived': 'neutral'
-    };
-    const statusLabels = {
-        'open': 'Offen',
-        'assigned': 'In Arbeit',
-        'pending': 'Ausstehend',
-        'closed': 'Erledigt',
-        'archived': 'Archiviert'
-    };
-    
-    // Build labels HTML
-    let labelsHtml = '';
-    if (thread.labels && thread.labels.length > 0) {
-        labelsHtml = thread.labels.map(label => 
-            `<span class="c-label-tag" style="--label-color: ${escapeHtml(label.color)}">${escapeHtml(label.name)}</span>`
-        ).join('');
-    }
-    
-    // Build assigned users HTML
-    let assignedHtml = '';
-    if (thread.assigned_users && thread.assigned_users.length > 0) {
-        const avatars = thread.assigned_users.map(user => {
-            const name = user.name || user.email;
-            let initials = name.charAt(0).toUpperCase();
-            if (name.includes(' ')) {
-                const parts = name.split(' ');
-                initials = parts[0].charAt(0).toUpperCase() + parts[parts.length - 1].charAt(0).toUpperCase();
-            }
-            // Use avatar_color from database (with fallback)
-            const colorNum = user.avatar_color || ((user.id % 8) + 1);
-            const colorClass = `c-avatar--color-${colorNum}`;
-            return `<div class="c-avatar c-avatar--xs ${colorClass}" title="${escapeHtml(name)}">${initials}</div>`;
-        }).join('');
-        assignedHtml = `<div class="c-thread-item__assigned">${avatars}</div>`;
-    }
-    
-    div.innerHTML = `
-        <div class="c-thread-item__content">
-            <div class="c-thread-item__header">
-                <span class="c-thread-item__sender">${escapeHtml(thread.sender_name || thread.sender_email)}</span>
-                <span class="c-thread-item__time">${formatTimestamp(thread.last_message_at)}</span>
-            </div>
-            <div class="c-thread-item__subject">
-                ${thread.message_count > 1 ? `<span class="c-badge c-badge--primary">${thread.message_count}</span>` : ''}
-                ${escapeHtml(thread.subject || '(Kein Betreff)')}
-            </div>
-            <div class="c-thread-item__meta">
-                <span class="c-badge c-badge--${statusColors[thread.status] || 'neutral'}">${statusLabels[thread.status] || thread.status}</span>
-                ${labelsHtml}
-                ${assignedHtml}
-            </div>
-        </div>
-    `;
-    
-    return div;
-}
-
-// Alias for createThreadItem (backward compatibility)
-function createThreadElement(thread) {
-    return createThreadItem(thread);
-}
-
-// Helper: Escape HTML
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
-
-// Helper: Format timestamp
-function formatTimestamp(timestamp) {
-    const date = new Date(timestamp);
-    const now = new Date();
-    const diff = now - date;
-    
-    // Less than 24 hours: show time
-    if (diff < 86400000) {
-        return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-    }
-    
-    // Same year: show date without year
-    if (date.getFullYear() === now.getFullYear()) {
-        return date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
-    }
-    
-    // Different year: show full date
-    return date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
-}
-
-// Helper: Re-attach click handlers after search
-function attachThreadClickHandlers() {
-    document.querySelectorAll('.c-thread-item').forEach(item => {
-        item.addEventListener('click', (e) => {
-            if (e.ctrlKey || e.metaKey) return;
-            
-            const threadId = item.dataset.threadId;
-            
-            if (multiSelectMode) {
-                if (selectedThreads.has(threadId)) {
-                    selectedThreads.delete(threadId);
-                    item.classList.remove('is-selected');
-                } else {
-                    selectedThreads.add(threadId);
-                    item.classList.add('is-selected');
-                }
-            } else {
-                document.querySelectorAll('.c-thread-item.is-selected, .c-thread-item.is-active').forEach(i => {
-                    i.classList.remove('is-selected', 'is-active');
-                });
-                item.classList.add('is-selected', 'is-active');
-                loadThreadDetail(threadId);
-            }
-        });
-    });
-}
-
-// Status Filter Toggle & Logic
-let activeStatusFilters = new Set();
-
-document.getElementById('status-filter-toggle')?.addEventListener('click', function(e) {
-    e.preventDefault();
-    const dropdown = document.getElementById('status-filter-dropdown');
-    const isExpanded = this.classList.contains('is-expanded');
-    
-    if (isExpanded) {
-        dropdown.style.display = 'none';
-        this.classList.remove('is-expanded');
-    } else {
-        dropdown.style.display = 'block';
-        this.classList.add('is-expanded');
-        
-        // Add click handlers if not already added
-        if (!dropdown.dataset.initialized) {
-            dropdown.querySelectorAll('.c-status-filter__item').forEach(item => {
-                item.addEventListener('click', function() {
-                    toggleStatusFilter(this.dataset.status);
-                });
-            });
-            dropdown.dataset.initialized = 'true';
-        }
-    }
-});
-
-// Posteingang - Zeigt alle nicht-archivierten Threads (Standard)
-document.getElementById('filter-inbox')?.addEventListener('click', function(e) {
-    e.preventDefault();
-    
-    // Clear all filters (shows all non-archived)
-    activeStatusFilters.clear();
-    activeLabelFilters.clear();
-    activeUserFilters.clear();
-    
-    // Update UI
-    updateStatusFilterUI();
-    
-    // Apply filters (will hide archived by default)
-    applyFilters();
-    
-    // Visual feedback: Mark link as active
-    document.querySelectorAll('.c-sidebar__link').forEach(link => {
-        link.classList.remove('is-active');
-    });
-    this.classList.add('is-active');
-});
-
-// Archiv anzeigen - Nur archivierte Threads
-document.getElementById('show-archived-filter')?.addEventListener('click', function(e) {
-    e.preventDefault();
-    
-    // Clear all other filters
-    activeStatusFilters.clear();
-    activeLabelFilters.clear();
-    activeUserFilters.clear();
-    
-    // Activate only "archived" status
-    activeStatusFilters.add('archived');
-    
-    // Update UI
-    updateStatusFilterUI();
-    
-    // Apply filters
-    applyFilters();
-    
-    // Visual feedback: Mark link as active
-    document.querySelectorAll('.c-sidebar__link').forEach(link => {
-        link.classList.remove('is-active');
-    });
-    this.classList.add('is-active');
-});
-
-function toggleStatusFilter(status) {
-    if (activeStatusFilters.has(status)) {
-        activeStatusFilters.delete(status);
-    } else {
-        activeStatusFilters.add(status);
-    }
-    
-    updateStatusFilterUI();
-    applyFilters();
-}
-
-function updateStatusFilterUI() {
-    const items = document.querySelectorAll('.c-status-filter__item');
-    
-    if (activeStatusFilters.size === 0) {
-        items.forEach(item => {
-            item.classList.remove('is-active', 'is-inactive');
-        });
-    } else {
-        items.forEach(item => {
-            const status = item.dataset.status;
-            if (activeStatusFilters.has(status)) {
-                item.classList.add('is-active');
-                item.classList.remove('is-inactive');
-            } else {
-                item.classList.remove('is-active');
-                item.classList.add('is-inactive');
-            }
-        });
-    }
-}
-
-// Label Filter Toggle & Logic
-let activeLabelFilters = new Set();
-let allLabels = [];
-
-document.getElementById('labels-filter-toggle')?.addEventListener('click', async function(e) {
-    e.preventDefault();
-    const dropdown = document.getElementById('label-filter-dropdown');
-    const isExpanded = this.classList.contains('is-expanded');
-    
-    if (isExpanded) {
-        dropdown.style.display = 'none';
-        this.classList.remove('is-expanded');
-    } else {
-        dropdown.style.display = 'block';
-        this.classList.add('is-expanded');
-        
-        // Load labels on first open
-        if (allLabels.length === 0) {
-            await loadLabelFilters();
-        }
-    }
-});
-
-// User Filter Toggle & Logic
-let activeUserFilters = new Set();
-let allUsers = [];
-
-document.getElementById('users-filter-toggle')?.addEventListener('click', async function(e) {
-    e.preventDefault();
-    const dropdown = document.getElementById('user-filter-dropdown');
-    const isExpanded = this.classList.contains('is-expanded');
-    
-    if (isExpanded) {
-        dropdown.style.display = 'none';
-        this.classList.remove('is-expanded');
-    } else {
-        dropdown.style.display = 'block';
-        this.classList.add('is-expanded');
-        
-        // Load users on first open
-        if (allUsers.length === 0) {
-            await loadUserFilters();
-        }
-    }
-});
-
-async function loadLabelFilters() {
-    const dropdown = document.getElementById('label-filter-dropdown');
-    
-    try {
-        const response = await fetch('/api/labels');
-        if (!response.ok) throw new Error('Failed to load labels');
-        const data = await response.json();
-        allLabels = Array.isArray(data) ? data : (data.labels || []);
-        
-        if (allLabels.length === 0) {
-            dropdown.innerHTML = '<div class="c-label-filter__loading">Keine Labels vorhanden</div>';
-            return;
-        }
-        
-        // Render label filter items
-        const itemsHtml = allLabels.map(label => `
-            <div class="c-label-filter__item" data-label-id="${label.id}">
-                <div class="c-label-filter__color" style="background-color: ${label.color}"></div>
-                <div class="c-label-filter__name">${label.name}</div>
-            </div>
-        `).join('');
-        
-        dropdown.innerHTML = itemsHtml;
-        
-        // Add click handlers
-        dropdown.querySelectorAll('.c-label-filter__item').forEach(item => {
-            item.addEventListener('click', function() {
-                toggleLabelFilter(parseInt(this.dataset.labelId));
-            });
-        });
-        
-    } catch (error) {
-        console.error('Error loading label filters:', error);
-        dropdown.innerHTML = '<div class="c-label-filter__loading">Fehler beim Laden</div>';
-    }
-}
-
-function toggleLabelFilter(labelId) {
-    if (activeLabelFilters.has(labelId)) {
-        activeLabelFilters.delete(labelId);
-    } else {
-        activeLabelFilters.add(labelId);
-    }
-    
-    updateFilterUI();
-    applyFilters();
-}
-
-async function loadUserFilters() {
-    const dropdown = document.getElementById('user-filter-dropdown');
-    
-    try {
-        const response = await fetch('/api/users');
-        if (!response.ok) throw new Error('Failed to load users');
-        const data = await response.json();
-        allUsers = Array.isArray(data) ? data : (data.users || []);
-        
-        if (allUsers.length === 0) {
-            dropdown.innerHTML = '<div class="c-label-filter__loading">Keine Benutzer vorhanden</div>';
-            return;
-        }
-        
-        // Render user filter items with avatars
-        let itemsHtml = allUsers.map(user => {
-            const name = user.name || user.username || user.email;
-            let initials = name.charAt(0).toUpperCase();
-            if (name.includes(' ')) {
-                const parts = name.split(' ');
-                initials = parts[0].charAt(0).toUpperCase() + parts[parts.length - 1].charAt(0).toUpperCase();
-            }
-            // Use avatar_color from database (with fallback)
-            const colorNum = user.avatar_color || ((user.id % 8) + 1);
-            const colorClass = `c-avatar--color-${colorNum}`;
-            return `
-                <div class="c-label-filter__item" data-user-id="${user.id}">
-                    <div class="c-avatar c-avatar--xs ${colorClass}">${initials}</div>
-                    <div class="c-label-filter__name">${name}</div>
-                </div>
-            `;
-        }).join('');
-        
-        dropdown.innerHTML = itemsHtml;
-        
-        // Add click handlers
-        dropdown.querySelectorAll('.c-label-filter__item').forEach(item => {
-            item.addEventListener('click', function() {
-                const userId = this.dataset.userId;
-                toggleUserFilter(userId === 'unassigned' ? 'unassigned' : parseInt(userId));
-            });
-        });
-        
-    } catch (error) {
-        console.error('Error loading user filters:', error);
-        dropdown.innerHTML = '<div class="c-label-filter__loading">Fehler beim Laden</div>';
-    }
-}
-
-function toggleUserFilter(userId) {
-    if (activeUserFilters.has(userId)) {
-        activeUserFilters.delete(userId);
-    } else {
-        activeUserFilters.add(userId);
-    }
-    
-    updateFilterUI();
-    applyFilters();
-}
-
-function updateFilterUI() {
-    // Update label filter items
-    const labelItems = document.querySelectorAll('#label-filter-dropdown .c-label-filter__item');
-    
-    if (activeLabelFilters.size === 0) {
-        labelItems.forEach(item => {
-            item.classList.remove('is-active', 'is-inactive');
-        });
-    } else {
-        labelItems.forEach(item => {
-            const labelId = parseInt(item.dataset.labelId);
-            if (activeLabelFilters.has(labelId)) {
-                item.classList.add('is-active');
-                item.classList.remove('is-inactive');
-            } else {
-                item.classList.remove('is-active');
-                item.classList.add('is-inactive');
-            }
-        });
-    }
-    
-    // Update user filter items
-    const userItems = document.querySelectorAll('#user-filter-dropdown .c-label-filter__item');
-    
-    if (activeUserFilters.size === 0) {
-        userItems.forEach(item => {
-            item.classList.remove('is-active', 'is-inactive');
-        });
-    } else {
-        userItems.forEach(item => {
-            const userId = item.dataset.userId === 'unassigned' ? 'unassigned' : parseInt(item.dataset.userId);
-            if (activeUserFilters.has(userId)) {
-                item.classList.add('is-active');
-                item.classList.remove('is-inactive');
-            } else {
-                item.classList.remove('is-active');
-                item.classList.add('is-inactive');
-            }
-        });
-    }
-}
-
-function applyFilters() {
-    const threadItems = document.querySelectorAll('.c-thread-item');
-    
-    // Special case: If no filters active, hide archived threads by default
-    const shouldHideArchived = activeStatusFilters.size === 0 || 
-                               (activeStatusFilters.size > 0 && !activeStatusFilters.has('archived'));
-    
-    // Combined filter: Status AND Labels AND Users
-    threadItems.forEach(item => {
-        let visible = true;
-        
-        const statusBadge = item.querySelector('.c-badge');
-        const threadStatus = getThreadStatus(statusBadge);
-        
-        // Always hide archived unless explicitly filtered
-        if (shouldHideArchived && threadStatus === 'archived') {
-            item.style.display = 'none';
-            return;
-        }
-        
-        // Status filter (if active)
-        if (activeStatusFilters.size > 0) {
-            visible = visible && activeStatusFilters.has(threadStatus);
-        }
-        
-        // Label filter (if active)
-        if (activeLabelFilters.size > 0) {
-            const threadLabels = Array.from(item.querySelectorAll('.c-label-tag'))
-                .map(tag => tag.textContent.trim());
-            
-            const hasActiveLabel = allLabels.some(label => 
-                activeLabelFilters.has(label.id) && threadLabels.includes(label.name)
-            );
-            
-            visible = visible && hasActiveLabel;
-        }
-        
-        // User filter (if active)
-        if (activeUserFilters.size > 0) {
-            const assignedAvatars = item.querySelectorAll('.c-thread-item__assigned .c-avatar');
-            
-            // Show threads assigned to selected users
-            const assignedUserNames = Array.from(assignedAvatars)
-                .map(avatar => avatar.getAttribute('title'));
-            
-            const hasActiveUser = allUsers.some(user => {
-                const userName = user.name || user.username || user.email;
-                return activeUserFilters.has(user.id) && assignedUserNames.includes(userName);
-            });
-            
-            visible = visible && hasActiveUser;
-        }
-        
-        item.style.display = visible ? 'flex' : 'none';
-    });
-}
-
-function getThreadStatus(badgeElement) {
-    if (!badgeElement) return 'open';
-    
-    const text = badgeElement.textContent.trim();
-    
-    if (text === 'Offen') return 'open';
-    if (text === 'In Arbeit') return 'assigned';
-    if (text === 'Erledigt') return 'closed';
-    if (text === 'Ausstehend') return 'pending';
-    if (text === 'Archiviert') return 'archived';
-    
-    return 'open';
-}
 </script>
+
+<!-- Inbox Application Logic -->
+<script src="/assets/js/inbox-app.js<?= asset_version() ?>"></script>
 </html>

@@ -29,14 +29,18 @@ if (!file_exists($vendorAutoload)) {
     exit;
 }
 
-// Optional: small debug to confirm live file if needed
+// Debug endpoint - only available in development with APP_ENV=development
 if (isset($_GET['__debug'])) {
-    header('Content-Type: text/plain; charset=utf-8');
-    echo "ROOT PUBLIC INDEX\n";
-    echo "FILE: " . __FILE__ . "\n";
-    echo "MTIME: " . @date('c', @filemtime(__FILE__)) . "\n";
-    echo "SCRIPT_NAME: " . ($_SERVER['SCRIPT_NAME'] ?? '') . "\n";
-    exit;
+    $appEnv = getenv('APP_ENV') ?: ($_ENV['APP_ENV'] ?? '');
+    if ($appEnv === 'development') {
+        header('Content-Type: text/plain; charset=utf-8');
+        echo "ROOT PUBLIC INDEX\n";
+        echo "FILE: " . __FILE__ . "\n";
+        echo "MTIME: " . @date('c', @filemtime(__FILE__)) . "\n";
+        echo "SCRIPT_NAME: " . ($_SERVER['SCRIPT_NAME'] ?? '') . "\n";
+        exit;
+    }
+    // In production, silently ignore and continue to normal app flow
 }
 
 // Autoloader

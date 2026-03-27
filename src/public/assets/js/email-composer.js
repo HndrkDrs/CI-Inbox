@@ -58,10 +58,10 @@ function createComposerElement() {
         <div class="c-modal__dialog">
             <div class="c-modal__header">
                 <div>
-                    <h2 class="c-modal__title" id="composer-title">E-Mail verfassen</h2>
+                    <h2 class="c-modal__title" id="composer-title">${_t('composer.compose_default')}</h2>
                     <div class="c-email-composer__sender" id="composer-sender"></div>
                 </div>
-                <button type="button" class="c-modal__close" id="composer-close" aria-label="Schließen">
+                <button type="button" class="c-modal__close" id="composer-close" aria-label="${_t('common.close')}">
                     <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                     </svg>
@@ -74,13 +74,13 @@ function createComposerElement() {
             
             <div class="c-modal__footer">
                 <button type="button" class="c-button c-button--secondary c-button--sm" id="composer-cancel">
-                    Abbrechen
+                    ${_t('common.cancel')}
                 </button>
                 <button type="button" class="c-button c-button--primary c-button--sm" id="composer-send">
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
                     </svg>
-                    <span id="composer-send-text">Senden</span>
+                    <span id="composer-send-text">${_t('composer.send')}</span>
                 </button>
             </div>
         </div>
@@ -133,20 +133,20 @@ async function updateComposerForMode(mode, data) {
     
     // Update title, sender info and send button text
     const titles = {
-        'reply': 'Antworten',
-        'forward': 'Weiterleiten',
-        'new': 'Neue E-Mail',
-        'private-reply': 'Privat antworten'
+        'reply': _t('composer.reply_title'),
+        'forward': _t('composer.forward_title'),
+        'new': _t('composer.new_email_title'),
+        'private-reply': _t('composer.private_reply_title')
     };
     
-    title.textContent = titles[mode] || 'E-Mail verfassen';
-    sendText.textContent = 'Senden';
+    title.textContent = titles[mode] || _t('composer.compose_default');
+    sendText.textContent = _t('composer.send');
     
     // Set sender info
     if (mode === 'private-reply') {
-        senderInfo.textContent = 'Von: (wählen Sie Ihren Account)';
+        senderInfo.textContent = _t('composer.from_select');
     } else {
-        senderInfo.textContent = 'Von: ' + (data.fromEmail || 'Shared Inbox');
+        senderInfo.textContent = _t('composer.from_prefix') + (data.fromEmail || 'Shared Inbox');
     }
     
     // Build form based on mode
@@ -175,10 +175,10 @@ async function buildReplyForm(data, isPrivate) {
         html += `
             <div class="c-email-composer__field">
                 <label class="c-email-composer__label c-email-composer__label--required" for="composer-account">
-                    Von Account
+                    ${_t('composer.from_account')}
                 </label>
                 <select class="c-email-composer__select" id="composer-account" required>
-                    <option value="">Lade Accounts...</option>
+                    <option value="">${_t('composer.loading_accounts')}</option>
                 </select>
             </div>
         `;
@@ -187,7 +187,7 @@ async function buildReplyForm(data, isPrivate) {
     html += `
         <div class="c-email-composer__field">
             <label class="c-email-composer__label" for="composer-to">
-                An
+                ${_t('composer.to')}
             </label>
             <input 
                 type="email" 
@@ -200,7 +200,7 @@ async function buildReplyForm(data, isPrivate) {
         
         <div class="c-email-composer__field">
             <label class="c-email-composer__label" for="composer-subject">
-                Betreff
+                ${_t('composer.subject')}
             </label>
             <input 
                 type="text" 
@@ -213,12 +213,12 @@ async function buildReplyForm(data, isPrivate) {
         
         <div class="c-email-composer__field">
             <label class="c-email-composer__label c-email-composer__label--required" for="composer-message">
-                Nachricht
+                ${_t('composer.message')}
             </label>
             <textarea 
                 class="c-email-composer__textarea" 
                 id="composer-message" 
-                placeholder="Ihre Nachricht..."
+                placeholder="${_t('composer.message_placeholder')}"
                 required
             ></textarea>
             
@@ -229,7 +229,7 @@ async function buildReplyForm(data, isPrivate) {
                     id="composer-include-signature"
                     checked
                 />
-                <span>Signatur anhängen</span>
+                <span>${_t('composer.attach_signature')}</span>
             </label>
         </div>
     `;
@@ -244,7 +244,7 @@ async function buildForwardForm(data) {
     return `
         <div class="c-email-composer__field">
             <label class="c-email-composer__label c-email-composer__label--required" for="composer-recipients">
-                An (durch Komma getrennt)
+                ${_t('composer.to_comma_separated')}
             </label>
             <input 
                 type="text" 
@@ -257,12 +257,12 @@ async function buildForwardForm(data) {
         
         <div class="c-email-composer__field">
             <label class="c-email-composer__label" for="composer-note">
-                Notiz (optional)
+                ${_t('composer.note_optional')}
             </label>
             <textarea 
                 class="c-email-composer__textarea" 
                 id="composer-note" 
-                placeholder="Optionale Notiz für die Empfänger..."
+                placeholder="${_t('composer.note_placeholder')}"
                 style="min-height: 120px;"
             ></textarea>
         </div>
@@ -271,7 +271,7 @@ async function buildForwardForm(data) {
             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" class="c-email-composer__account-icon">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
             </svg>
-            <span>Der gesamte Thread wird weitergeleitet</span>
+            <span>${_t('composer.full_thread_forwarded')}</span>
         </div>
     `;
 }
@@ -283,7 +283,7 @@ async function buildNewEmailForm(data) {
     return `
         <div class="c-email-composer__field">
             <label class="c-email-composer__label c-email-composer__label--required" for="composer-to">
-                An
+                ${_t('composer.to')}
             </label>
             <input 
                 type="email" 
@@ -297,25 +297,25 @@ async function buildNewEmailForm(data) {
         
         <div class="c-email-composer__field">
             <label class="c-email-composer__label c-email-composer__label--required" for="composer-subject">
-                Betreff
+                ${_t('composer.subject')}
             </label>
             <input 
                 type="text" 
                 class="c-email-composer__input" 
                 id="composer-subject" 
-                placeholder="Betreff der E-Mail"
+                placeholder="${_t('composer.subject_placeholder')}"
                 required
             />
         </div>
         
         <div class="c-email-composer__field">
             <label class="c-email-composer__label c-email-composer__label--required" for="composer-message">
-                Nachricht
+                ${_t('composer.message')}
             </label>
             <textarea 
                 class="c-email-composer__textarea" 
                 id="composer-message" 
-                placeholder="Ihre Nachricht..."
+                placeholder="${_t('composer.message_placeholder')}"
                 required
             ></textarea>
             
@@ -326,7 +326,7 @@ async function buildNewEmailForm(data) {
                     id="composer-include-signature"
                     checked
                 />
-                <span>Signatur anhängen</span>
+                <span>${_t('composer.attach_signature')}</span>
             </label>
         </div>
     `;
@@ -349,7 +349,7 @@ async function loadImapAccounts() {
         const data = await response.json();
         const accounts = data.accounts || [];
         
-        select.innerHTML = '<option value="">Account auswählen...</option>';
+        select.innerHTML = '<option value="">' + _t('composer.select_account') + '</option>';
         accounts.forEach(account => {
             const option = document.createElement('option');
             option.value = account.id;
@@ -364,9 +364,9 @@ async function loadImapAccounts() {
             const senderInfo = composerElement.querySelector('#composer-sender');
             
             if (selectedOption.dataset.email) {
-                senderInfo.textContent = 'Von: ' + selectedOption.dataset.email;
+                senderInfo.textContent = _t('composer.from_prefix') + selectedOption.dataset.email;
             } else {
-                senderInfo.textContent = 'Von: (wählen Sie Ihren Account)';
+                senderInfo.textContent = _t('composer.from_select');
             }
         });
         
@@ -374,7 +374,7 @@ async function loadImapAccounts() {
         
     } catch (error) {
         console.error('[EmailComposer] Failed to load accounts:', error);
-        select.innerHTML = '<option value="">Fehler beim Laden</option>';
+        select.innerHTML = '<option value="">' + _t('composer.load_error') + '</option>';
     }
 }
 
@@ -393,7 +393,7 @@ async function sendEmail() {
     const emailData = gatherEmailData();
     
     if (!emailData) {
-        showComposerError('Bitte füllen Sie alle Pflichtfelder aus.');
+        showComposerError(_t('composer.fill_required'));
         return;
     }
     
@@ -580,15 +580,7 @@ function closeEmailComposer() {
     console.log('[EmailComposer] Closed');
 }
 
-/**
- * Escape HTML
- */
-function escapeHtml(text) {
-    if (!text) return '';
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
+// escapeHtml() provided by utils.js
 
 // Export for global access
 window.showEmailComposer = showEmailComposer;

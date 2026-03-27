@@ -35,7 +35,7 @@ return function (App $app) {
         }
     });
     
-    // GET /auth/login - Show login form
+    // GET /auth/login - Redirect to full-featured login page
     $app->get('/auth/login', function (Request $request, Response $response) use ($container) {
         $authController = $container->get(AuthController::class);
         
@@ -46,31 +46,31 @@ return function (App $app) {
                 ->withStatus(302);
         }
         
-        // Render login view
-        ob_start();
-        $authController->showLogin();
-        $html = ob_get_clean();
-        
-        $response->getBody()->write($html);
-        return $response->withHeader('Content-Type', 'text/html');
+        // Redirect to standalone login page (has CSRF, rate limiting, OAuth, honeypot, i18n)
+        return $response
+            ->withHeader('Location', '/login.php')
+            ->withStatus(302);
     });
     
-    // POST /auth/login - Process login
-    $app->post('/auth/login', function (Request $request, Response $response) use ($container) {
-        $authController = $container->get(AuthController::class);
-        $authController->login();
-        
-        // Login method handles redirect
-        return $response;
+    // POST /auth/login - Redirect to login page (form submits directly to /login.php)
+    $app->post('/auth/login', function (Request $request, Response $response) {
+        return $response
+            ->withHeader('Location', '/login.php')
+            ->withStatus(302);
     });
     
-    // POST /auth/logout - Logout
-    $app->post('/auth/logout', function (Request $request, Response $response) use ($container) {
-        $authController = $container->get(AuthController::class);
-        $authController->logout();
-        
-        // Logout method handles redirect
-        return $response;
+    // GET /auth/logout - Redirect to standalone logout
+    $app->get('/auth/logout', function (Request $request, Response $response) {
+        return $response
+            ->withHeader('Location', '/logout.php')
+            ->withStatus(302);
+    });
+    
+    // POST /auth/logout - Redirect to standalone logout
+    $app->post('/auth/logout', function (Request $request, Response $response) {
+        return $response
+            ->withHeader('Location', '/logout.php')
+            ->withStatus(302);
     });
     
     // ============================================

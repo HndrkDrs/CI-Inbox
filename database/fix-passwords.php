@@ -1,21 +1,23 @@
 <?php
 /**
  * Fix User Passwords
+ * 
+ * WARNING: Development utility only!
+ * Uses known passwords for debugging. Do NOT use in production.
  */
 
 require_once __DIR__ . '/../vendor/autoload.php';
+
+use CiInbox\Core\Container;
+use CiInbox\App\Models\User;
 
 echo "Fixing User Passwords\n";
 echo "=====================\n\n";
 
 try {
-    // Database connection
-    $pdo = new PDO(
-        'mysql:host=localhost;dbname=ci_inbox;charset=utf8mb4',
-        'root',
-        '',
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-    );
+    // Database connection via Container (uses .env credentials)
+    $container = Container::getInstance();
+    $container->get('database');
     
     // Generate proper password hashes
     $demoHash = password_hash('demo123', PASSWORD_BCRYPT);
@@ -26,24 +28,23 @@ try {
     echo "Admin Hash: $adminHash\n\n";
     
     // Update demo user
-    $stmt = $pdo->prepare('UPDATE users SET password_hash = ? WHERE email = ?');
-    $stmt->execute([$demoHash, 'demo@ci-inbox.local']);
-    echo "✓ Updated demo@ci-inbox.local\n";
+    $demoUser = User::where('email', 'demo@ci-inbox.local')->first();
+    if ($demoUser) {
+        $demoUser->password_hash = $demoHash;
+        $demoUser->save();
+        echo "✓ Updated demo@ci-inbox.local\n";
+    } else {
+        echo "⚠ demo@ci-inbox.local not found\n";
+    }
     
     // Update admin user
-    $stmt->execute([$adminHash, 'admin@ci-inbox.local']);
-    echo "✓ Updated admin@ci-inbox.local\n\n";
-    
-    // Verify
-    echo "Verification:\n";
-    $stmt = $pdo->prepare('SELECT email, password_hash FROM users WHERE email IN (?, ?)');
-    $stmt->execute(['demo@ci-inbox.local', 'admin@ci-inbox.local']);
-    $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    
-    foreach ($users as $user) {
-        $password = ($user['email'] === 'demo@ci-inbox.local') ? 'demo123' : 'admin123';
-        $verifies = password_verify($password, $user['password_hash']);
-        echo "{$user['email']}: " . ($verifies ? '✓ VALID' : '✗ INVALID') . "\n";
+    $adminUser = User::where('email', 'admin@ci-inbox.local')->first();
+    if ($adminUser) {
+        $adminUser->password_hash = $adminHash;
+        $adminUser->save();
+        echo "✓ Updated admin@ci-inbox.local\n";
+    } else {
+        echo "⚠ admin@ci-inbox.local not found\n";
     }
     
     echo "\n=====================\n";

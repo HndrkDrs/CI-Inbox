@@ -20,54 +20,54 @@ const UserOnboarding = (function() {
     const tours = {
         inbox_welcome: {
             id: 'inbox_welcome',
-            name: 'Willkommen in CI-Inbox',
+            name: _t('onboarding.welcome_name'),
             autoStart: true, // Start on first visit
             steps: [
                 {
-                    title: 'Willkommen bei CI-Inbox! 👋',
-                    content: 'Lass uns gemeinsam die wichtigsten Funktionen entdecken.',
+                    title: _t('onboarding.welcome_title'),
+                    content: _t('onboarding.welcome_content'),
                     target: null, // No specific target = center modal
                     position: 'center'
                 },
                 {
-                    title: 'Posteingang',
-                    content: 'Hier siehst du alle eingehenden E-Mails. Klicke auf einen Thread, um ihn zu öffnen.',
+                    title: _t('onboarding.inbox_title'),
+                    content: _t('onboarding.inbox_content'),
                     target: '.c-thread-list',
                     position: 'right'
                 },
                 {
-                    title: 'Thread-Details',
-                    content: 'Wenn du einen Thread auswählst, werden hier alle E-Mails der Konversation angezeigt.',
+                    title: _t('onboarding.thread_title'),
+                    content: _t('onboarding.thread_content'),
                     target: '.c-inbox__thread-detail',
                     position: 'left'
                 },
                 {
-                    title: 'Neue E-Mail',
-                    content: 'Klicke hier, um eine neue E-Mail zu verfassen.',
+                    title: _t('onboarding.new_email_title'),
+                    content: _t('onboarding.new_email_content'),
                     target: '#new-email-btn',
                     position: 'bottom'
                 },
                 {
-                    title: 'Suche',
-                    content: 'Durchsuche alle E-Mails mit der globalen Suche. Tipp: Drücke <kbd>/</kbd> für Schnellzugriff!',
+                    title: _t('onboarding.search_title'),
+                    content: _t('onboarding.search_content'),
                     target: '#global-search',
                     position: 'bottom'
                 },
                 {
-                    title: 'Filter',
-                    content: 'Filtere Threads nach Status, Labels oder zugewiesenen Benutzern.',
+                    title: _t('onboarding.filter_title'),
+                    content: _t('onboarding.filter_content'),
                     target: '.c-sidebar__nav',
                     position: 'right'
                 },
                 {
-                    title: 'Tastenkürzel',
-                    content: 'CI-Inbox unterstützt viele Tastenkürzel. Drücke <kbd>?</kbd> für eine Übersicht!',
+                    title: _t('onboarding.shortcuts_title'),
+                    content: _t('onboarding.shortcuts_content'),
                     target: null,
                     position: 'center'
                 },
                 {
-                    title: 'Los geht\'s! 🚀',
-                    content: 'Du bist bereit! Bei Fragen findest du Hilfe unter dem <kbd>?</kbd> Menü.',
+                    title: _t('onboarding.ready_title'),
+                    content: _t('onboarding.ready_content'),
                     target: null,
                     position: 'center'
                 }
@@ -76,30 +76,30 @@ const UserOnboarding = (function() {
         
         compose_tour: {
             id: 'compose_tour',
-            name: 'E-Mail Verfassen',
+            name: _t('onboarding.compose_name'),
             autoStart: false,
             steps: [
                 {
-                    title: 'E-Mail Composer',
-                    content: 'Hier kannst du neue E-Mails verfassen, antworten oder weiterleiten.',
+                    title: _t('onboarding.compose_title'),
+                    content: _t('onboarding.compose_content'),
                     target: '.c-email-composer',
                     position: 'top'
                 },
                 {
-                    title: 'Empfänger',
-                    content: 'Gib hier die E-Mail-Adressen der Empfänger ein. Trenne mehrere mit Komma.',
+                    title: _t('onboarding.recipient_title'),
+                    content: _t('onboarding.recipient_content'),
                     target: '.c-composer__to',
                     position: 'bottom'
                 },
                 {
-                    title: 'Betreff',
-                    content: 'Ein aussagekräftiger Betreff hilft beim Organisieren.',
+                    title: _t('onboarding.subject_title'),
+                    content: _t('onboarding.subject_content'),
                     target: '.c-composer__subject',
                     position: 'bottom'
                 },
                 {
-                    title: 'Senden',
-                    content: 'Klicke hier zum Senden. Tipp: <kbd>Ctrl+Enter</kbd> sendet sofort!',
+                    title: _t('onboarding.send_title'),
+                    content: _t('onboarding.send_content'),
                     target: '.c-composer__send',
                     position: 'top'
                 }
@@ -108,24 +108,24 @@ const UserOnboarding = (function() {
         
         labels_tour: {
             id: 'labels_tour',
-            name: 'Labels verstehen',
+            name: _t('onboarding.labels_name'),
             autoStart: false,
             steps: [
                 {
-                    title: 'Labels',
-                    content: 'Labels helfen dir, Threads zu kategorisieren und wiederzufinden.',
+                    title: _t('onboarding.labels_title'),
+                    content: _t('onboarding.labels_content'),
                     target: null,
                     position: 'center'
                 },
                 {
-                    title: 'Label hinzufügen',
-                    content: 'Drücke <kbd>l</kbd> oder klicke auf das Label-Icon, um Labels zu verwalten.',
+                    title: _t('onboarding.add_label_title'),
+                    content: _t('onboarding.add_label_content'),
                     target: '.c-thread-item__meta',
                     position: 'top'
                 },
                 {
-                    title: 'Nach Labels filtern',
-                    content: 'Klicke hier, um nur Threads mit bestimmten Labels anzuzeigen.',
+                    title: _t('onboarding.filter_labels_title'),
+                    content: _t('onboarding.filter_labels_content'),
                     target: '#labels-filter-toggle',
                     position: 'right'
                 }
@@ -170,15 +170,15 @@ const UserOnboarding = (function() {
         tooltip.innerHTML = `
             <div class="c-onboarding-tooltip__header">
                 <span class="c-onboarding-tooltip__step">1/8</span>
-                <button class="c-onboarding-tooltip__close" aria-label="Tour beenden">&times;</button>
+                <button class="c-onboarding-tooltip__close" aria-label="${_t('onboarding.close_tour')}">&times;</button>
             </div>
             <h3 class="c-onboarding-tooltip__title"></h3>
             <p class="c-onboarding-tooltip__content"></p>
             <div class="c-onboarding-tooltip__footer">
-                <button class="c-onboarding-tooltip__skip">Überspringen</button>
+                <button class="c-onboarding-tooltip__skip">${_t('onboarding.skip')}</button>
                 <div class="c-onboarding-tooltip__nav">
-                    <button class="c-onboarding-tooltip__prev">Zurück</button>
-                    <button class="c-onboarding-tooltip__next">Weiter</button>
+                    <button class="c-onboarding-tooltip__prev">${_t('onboarding.back')}</button>
+                    <button class="c-onboarding-tooltip__next">${_t('onboarding.next')}</button>
                 </div>
             </div>
         `;
@@ -254,7 +254,7 @@ const UserOnboarding = (function() {
         const nextBtn = tooltip.querySelector('.c-onboarding-tooltip__next');
         
         prevBtn.style.visibility = stepIndex > 0 ? 'visible' : 'hidden';
-        nextBtn.textContent = stepIndex === currentTour.steps.length - 1 ? 'Fertig' : 'Weiter';
+        nextBtn.textContent = stepIndex === currentTour.steps.length - 1 ? _t('onboarding.done') : _t('onboarding.next');
         
         // Position tooltip
         positionTooltip(step);
@@ -420,7 +420,7 @@ const UserOnboarding = (function() {
         
         // Show completion message if completed
         if (completed && typeof KeyboardShortcuts !== 'undefined') {
-            KeyboardShortcuts.showToast('Tour abgeschlossen! 🎉', 'success');
+            KeyboardShortcuts.showToast(_t('onboarding.tour_complete'), 'success');
         }
     }
 

@@ -12,10 +12,12 @@
 
 require_once __DIR__ . '/../../vendor/autoload.php';
 require_once __DIR__ . '/../config/version.php';
+require_once __DIR__ . '/../config/i18n.php';
 
 use CiInbox\App\Middleware\CsrfMiddleware;
 
 session_start();
+i18n_init();
 
 // ============================================================================
 // RATE LIMITING
@@ -69,13 +71,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
     // Verify CSRF token
     $submittedToken = $_POST['csrf_token'] ?? '';
     if (!hash_equals($csrfToken, $submittedToken)) {
-        $error = 'Sicherheitstoken ungültig. Bitte versuchen Sie es erneut.';
+        $error = __('login.csrf_error');
     }
     // Check honeypot (should be empty)
     elseif (!empty($_POST['website'] ?? '')) {
         // Silently reject - don't reveal honeypot detection
         $honeypotTriggered = true;
-        $error = 'Ein Fehler ist aufgetreten. Bitte versuchen Sie es später erneut.';
+        $error = __('login.generic_error');
         // Log honeypot trigger for security monitoring
         error_log('Honeypot triggered from IP: ' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
     }
@@ -84,18 +86,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
         $password = $_POST['password'] ?? '';
         
         try {
-            // Database connection
-            $pdo = new PDO(
-                'mysql:host=localhost;dbname=ci_inbox;charset=utf8mb4',
-                'root',
-                '',
-                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-            );
+            // Database connection via Container (uses .env credentials)
+            $container = \CiInbox\Core\Container::getInstance();
+            $container->get('database');
             
-            // Get user from database
-            $stmt = $pdo->prepare('SELECT id, email, name, password_hash, role, is_active FROM users WHERE email = ? AND is_active = 1');
-            $stmt->execute([$email]);
-            $user = $stmt->fetch(PDO::FETCH_ASSOC);
+            // Get user from database via Eloquent
+            $user = \CiInbox\App\Models\User::where('email', $email)
+                ->where('is_active', 1)
+                ->first();
+            
+            // Convert to array format for compatibility
+            if ($user) {
+                $user = $user->toArray();
+            }
             
             if ($user && password_verify($password, $user['password_hash'])) {
                 // Authentication successful
@@ -115,7 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
                 header('Location: /inbox.php');
                 exit;
             } else {
-                $error = 'Ungültige E-Mail-Adresse oder Passwort.';
+                $error = __('login.invalid_credentials');
                 
                 // Track failed attempt for rate limiting
                 $rateLimitDir = dirname($rateLimitFile);
@@ -139,7 +142,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
                 }
             }
         } catch (Exception $e) {
-            $error = 'Ein Fehler ist aufgetreten. Bitte versuchen Sie es später erneut.';
+            $error = __('login.generic_error');
             error_log('Login error: ' . $e->getMessage());
         }
     }
@@ -152,11 +155,11 @@ if (isset($_SESSION['user_email'])) {
 }
 ?>
 <!DOCTYPE html>
-<html lang="de">
+<html lang="<?= i18n_lang() ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - CI-Inbox</title>
+    <title><?= __('login.title') ?></title>
     <link rel="stylesheet" href="/assets/css/main.css<?= asset_version() ?>">
     <!-- Honeypot CSS - hide field from users but keep it accessible to bots -->
     <style>
@@ -173,7 +176,7 @@ if (isset($_SESSION['user_email'])) {
                     <path d="M12 18L24 26L36 18M12 18V30C12 30.5304 12.2107 31.0391 12.5858 31.4142C12.9609 31.7893 13.4696 32 14 32H34C34.5304 32 35.0391 31.7893 35.4142 31.4142C35.7893 31.0391 36 30.5304 36 30V18M12 18C12 17.4696 12.2107 16.9609 12.5858 16.5858C12.9609 16.2107 13.4696 16 14 16H34C34.5304 16 35.0391 16.2107 35.4142 16.5858C35.7893 16.9609 36 17.4696 36 18Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
                 <h1 class="c-auth-card__title">CI-Inbox</h1>
-                <p class="c-auth-card__subtitle">E-Mail Management System</p>
+                <p class="c-auth-card__subtitle"><?= __('login.subtitle') ?></p>
             </div>
 
             <!-- Login Form -->
@@ -192,7 +195,7 @@ if (isset($_SESSION['user_email'])) {
                         <svg class="c-alert__icon" width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
                             <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
                         </svg>
-                        <span>Zu viele Anmeldeversuche. Bitte warten Sie <?= ceil($lockoutRemaining / 60) ?> Minute(n).</span>
+                        <span><?= __('login.rate_limited', ['minutes' => ceil($lockoutRemaining / 60)]) ?></span>
                     </div>
                 <?php elseif (isset($error)): ?>
                     <div class="c-alert c-alert--danger" role="alert">
@@ -206,14 +209,14 @@ if (isset($_SESSION['user_email'])) {
                 <!-- Email Input -->
                 <div class="c-input-group">
                     <label for="email" class="c-input-group__label">
-                        E-Mail-Adresse
+                        <?= __('login.email') ?>
                     </label>
                     <input 
                         type="email" 
                         id="email" 
                         name="email" 
                         class="c-input" 
-                        placeholder="name@beispiel.de"
+                        placeholder="<?= __('login.email_placeholder') ?>"
                         required
                         autofocus
                         autocomplete="email"
@@ -225,7 +228,7 @@ if (isset($_SESSION['user_email'])) {
                 <!-- Password Input -->
                 <div class="c-input-group">
                     <label for="password" class="c-input-group__label">
-                        Passwort
+                        <?= __('login.password') ?>
                     </label>
                     <input 
                         type="password" 
@@ -250,29 +253,23 @@ if (isset($_SESSION['user_email'])) {
                             <?= $isLocked ? 'disabled' : '' ?>
                         >
                         <label for="remember" class="c-checkbox__label">
-                            Angemeldet bleiben
+                            <?= __('login.remember_me') ?>
                         </label>
                     </div>
                     <a href="/forgot-password.php" class="c-link" style="font-size: 14px;">
-                        Passwort vergessen?
+                        <?= __('login.forgot_password') ?>
                     </a>
                 </div>
 
                 <!-- Submit Button -->
                 <button type="submit" class="c-button c-button--primary c-button--block" <?= $isLocked ? 'disabled' : '' ?>>
-                    Anmelden
+                    <?= __('login.submit') ?>
                 </button>
 
                 <!-- OAuth Providers (loaded dynamically) -->
                 <div id="oauth-providers" style="margin-top: 20px;"></div>
 
-                <!-- Demo Credentials -->
-                <div class="c-auth-card__footer">
-                    <p style="font-size: 12px; color: #6b7280; margin: 16px 0 0;">
-                        <strong>Demo:</strong> demo@ci-inbox.local / demo123<br>
-                        <strong>Admin:</strong> admin@ci-inbox.local / admin123
-                    </p>
-                </div>
+
             </form>
         </div>
 
@@ -300,7 +297,7 @@ if (isset($_SESSION['user_email'])) {
                 container.innerHTML = `
                     <div style="display: flex; align-items: center; margin: 20px 0; color: #9ca3af;">
                         <div style="flex: 1; height: 1px; background: #e5e7eb;"></div>
-                        <span style="padding: 0 16px; font-size: 13px;">oder anmelden mit</span>
+                        <span style="padding: 0 16px; font-size: 13px;"><?= htmlspecialchars(__('login.oauth_divider')) ?></span>
                         <div style="flex: 1; height: 1px; background: #e5e7eb;"></div>
                     </div>
                 `;

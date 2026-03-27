@@ -21,17 +21,8 @@ const ApiClient = (function() {
     // HELPER FUNCTIONS
     // ============================================================================
     
-    /**
-     * Escape HTML to prevent XSS
-     * @param {string} text - Text to escape
-     * @returns {string} Escaped text
-     */
-    function escapeHtml(text) {
-        if (!text) return '';
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
-    }
+    // Use shared escapeHtml from utils.js
+    const escapeHtml = window.escapeHtml;
     
     /**
      * Get current thread ID from active thread or detail view
@@ -54,6 +45,15 @@ const ApiClient = (function() {
     }
     
     /**
+     * Get CSRF token from meta tag
+     * @returns {string|null} CSRF token or null
+     */
+    function getCsrfToken() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? meta.getAttribute('content') : null;
+    }
+    
+    /**
      * Generic fetch wrapper with error handling
      * @param {string} url - API endpoint
      * @param {object} options - Fetch options
@@ -61,9 +61,11 @@ const ApiClient = (function() {
      * @throws {Error} Network or HTTP errors
      */
     async function request(url, options = {}) {
+        const csrfToken = getCsrfToken();
         const defaultOptions = {
             headers: {
-                'Content-Type': 'application/json'
+                'Content-Type': 'application/json',
+                ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {})
             }
         };
         
@@ -82,11 +84,11 @@ const ApiClient = (function() {
         } catch (networkError) {
             // Network error (offline, DNS failure, CORS, etc.)
             console.error('[ApiClient] Network error:', networkError);
-            throw new Error('Netzwerkfehler - Bitte Verbindung prüfen');
+            throw new Error(_t('error.network_check'));
         }
         
         if (!response.ok) {
-            const error = await response.json().catch(() => ({ error: 'Unbekannter Fehler' }));
+            const error = await response.json().catch(() => ({ error: _t('error.unknown') }));
             throw new Error(error.error || `HTTP ${response.status}`);
         }
         

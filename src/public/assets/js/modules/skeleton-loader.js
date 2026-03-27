@@ -185,7 +185,7 @@ const SkeletonLoader = (function() {
      * @param {HTMLElement|string} button - Button element or selector
      * @param {string} loadingText - Optional loading text
      */
-    function showButtonLoading(button, loadingText = 'Wird geladen...') {
+    function showButtonLoading(button, loadingText = _t('common.loading')) {
         const el = typeof button === 'string' 
             ? document.querySelector(button) 
             : button;

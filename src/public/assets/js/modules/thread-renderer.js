@@ -15,17 +15,8 @@ const ThreadRenderer = (function() {
     // HELPER FUNCTIONS
     // ============================================================================
     
-    /**
-     * Escape HTML to prevent XSS
-     * @param {string} text - Text to escape
-     * @returns {string} Escaped text
-     */
-    function escapeHtml(text) {
-        if (!text) return '';
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
-    }
+    // Use shared escapeHtml from utils.js
+    const escapeHtml = window.escapeHtml;
     
     /**
      * Trim email content (remove signatures and quoted text)
@@ -78,22 +69,22 @@ const ThreadRenderer = (function() {
     
     const STATUS_CONFIG = {
         'open': { 
-            label: 'Offen', 
+            label: _t('inbox.status.open'), 
             class: 'c-badge--primary',
             icon: '<svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin-right: 4px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>'
         },
         'assigned': { 
-            label: 'In Arbeit', 
+            label: _t('inbox.status.assigned'), 
             class: 'c-badge--warning',
             icon: '<svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin-right: 4px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
         },
         'closed': { 
-            label: 'Erledigt', 
+            label: _t('inbox.status.closed'), 
             class: 'c-badge--success',
             icon: '<svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin-right: 4px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'
         },
         'archived': { 
-            label: 'Archiviert', 
+            label: _t('inbox.status.archived'), 
             class: 'c-badge--neutral',
             icon: '<svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin-right: 4px;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>'
         }
@@ -127,7 +118,7 @@ const ThreadRenderer = (function() {
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                 </svg>
-                Notiz hier einfügen
+                ${_t('thread.note_insert')}
             </button>
         </div>`;
         
@@ -146,7 +137,7 @@ const ThreadRenderer = (function() {
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                         </svg>
-                        Notiz hier einfügen
+                        ${_t('thread.note_insert')}
                     </button>
                 </div>`;
             } else if (item.type === 'note') {
@@ -193,12 +184,12 @@ const ThreadRenderer = (function() {
                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="opacity: 0.6;">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
                         </svg>
-                        Zugewiesen:
+                        ${_t('thread.assigned_label')}
                     </span>
                     <div class="c-assigned-users__avatars" onclick="showAssignmentPicker(${thread.id})">
                         ${avatarsHtml}
                     </div>
-                    <button class="c-assigned-users__add" onclick="showAssignmentPicker(${thread.id})" title="Zuweisung ändern">
+                    <button class="c-assigned-users__add" onclick="showAssignmentPicker(${thread.id})" title="${_t('thread.change_assignment')}">
                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                         </svg>
@@ -212,9 +203,9 @@ const ThreadRenderer = (function() {
                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="opacity: 0.6;">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
                         </svg>
-                        Nicht zugewiesen
+                        ${_t('thread.not_assigned')}
                     </span>
-                    <button class="c-assigned-users__add" onclick="showAssignmentPicker(${thread.id})" title="Nutzer zuweisen">
+                    <button class="c-assigned-users__add" onclick="showAssignmentPicker(${thread.id})" title="${_t('thread.assign_user')}">
                         <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                         </svg>
@@ -226,13 +217,13 @@ const ThreadRenderer = (function() {
         // Build status badge with icon
         const status = STATUS_CONFIG[thread.status] || STATUS_CONFIG['open'];
         const statusBadgeHtml = `
-            <span class="c-badge ${status.class}" style="display: inline-flex; align-items: center; cursor: pointer;" onclick="showStatusPicker(${thread.id})" title="Status ändern">
+            <span class="c-badge ${status.class}" style="display: inline-flex; align-items: center; cursor: pointer;" onclick="showStatusPicker(${thread.id})" title="${_t('thread.change_status')}">
                 ${status.icon}${status.label}
             </span>
         `;
         
         // Update title with status, subject and labels
-        let titleHtml = `${statusBadgeHtml} <span style="margin-left: 8px;">${escapeHtml(thread.subject || '(Kein Betreff)')}</span>`;
+        let titleHtml = `${statusBadgeHtml} <span style="margin-left: 8px;">${escapeHtml(thread.subject || _t('thread.no_subject'))}</span>`;
         if (labels && labels.length > 0) {
             titleHtml += `
                 <div class="c-thread-detail__labels" style="display: inline-flex; gap: 6px; margin-left: 12px; align-items: center;">
@@ -250,7 +241,7 @@ const ThreadRenderer = (function() {
         // Check if user has personal IMAP account configured
         const hasPersonalImap = window.userHasPersonalImap || false;
         const personalImapDisabledClass = hasPersonalImap ? '' : 'c-dropdown__item--disabled';
-        const personalImapTitle = hasPersonalImap ? '' : 'title="Persönliche Mailadresse nicht konfiguriert"';
+        const personalImapTitle = hasPersonalImap ? '' : `title="${_t('thread.no_personal_imap')}"`;
         
         // Update actions
         actionsEl.innerHTML = `
@@ -260,10 +251,10 @@ const ThreadRenderer = (function() {
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/>
                     </svg>
-                    Antworten
+                    ${_t('thread.reply')}
                 </button>
                 <div class="c-dropdown">
-                    <button class="c-button c-button--primary c-button--sm c-dropdown__trigger" title="Antwort-Optionen">
+                    <button class="c-button c-button--primary c-button--sm c-dropdown__trigger" title="${_t('thread.reply_options')}">
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                         </svg>
@@ -273,13 +264,13 @@ const ThreadRenderer = (function() {
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
                             </svg>
-                            Weiterleiten
+                            ${_t('thread.forward')}
                         </button>
                         <button class="c-dropdown__item ${personalImapDisabledClass}" data-action="reply-private" ${personalImapTitle}>
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207"/>
                             </svg>
-                            Persönlich antworten
+                            ${_t('thread.reply_private')}
                         </button>
                     </div>
                 </div>
@@ -288,53 +279,53 @@ const ThreadRenderer = (function() {
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                 </svg>
-                Notiz
+                ${_t('thread.note')}
             </button>
             <div class="c-dropdown">
                 <button class="c-button c-button--secondary c-button--sm c-dropdown__trigger">
                     <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z"/>
                     </svg>
-                    Mehr
+                    ${_t('thread.more')}
                 </button>
                 <div class="c-dropdown__menu">
                     <button class="c-dropdown__item" data-action="assign">
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
                         </svg>
-                        Nutzer zuweisen
+                        ${_t('thread.assign_user')}
                     </button>
                     <button class="c-dropdown__item" data-action="label">
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
                         </svg>
-                        Label bearbeiten
+                        ${_t('thread.edit_labels')}
                     </button>
                     <div class="c-dropdown__separator"></div>
                     <button class="c-dropdown__item" data-action="archive">
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
                         </svg>
-                        Archivieren
+                        ${_t('thread.archive')}
                     </button>
                     <button class="c-dropdown__item" data-action="mark-unread">
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
                         </svg>
-                        Als ungelesen markieren
+                        ${_t('thread.mark_unread')}
                     </button>
                     <button class="c-dropdown__item" data-action="move">
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
                         </svg>
-                        Verschieben
+                        ${_t('thread.move')}
                     </button>
                     <div class="c-dropdown__separator"></div>
                     <button class="c-dropdown__item c-dropdown__item--danger" data-action="delete">
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                         </svg>
-                        Löschen
+                        ${_t('thread.delete')}
                     </button>
                 </div>
             </div>
@@ -368,16 +359,16 @@ const ThreadRenderer = (function() {
                         <div class="c-email-message__sender">
                             <strong>${escapeHtml(email.from_name || email.from_email)}</strong>
                             ${email.from_name ? `<span class="c-email-message__email">&lt;${escapeHtml(email.from_email)}&gt;</span>` : ''}
-                            ${isUnread ? '<span class="c-badge c-badge--primary c-badge--sm" style="margin-left: 8px;">Ungelesen</span>' : ''}
+                            ${isUnread ? `<span class="c-badge c-badge--primary c-badge--sm" style="margin-left: 8px;">${_t('thread.unread')}</span>` : ''}
                         </div>
                         <div class="c-email-message__meta">
                             <time datetime="${email.sent_at}">${email.sent_at_human}</time>
                             <span class="c-email-message__separator">•</span>
-                            <span class="c-email-message__to">an ${escapeHtml(email.to_email)}</span>
+                            <span class="c-email-message__to">${_t('thread.to_prefix')} ${escapeHtml(email.to_email)}</span>
                         </div>
                     </div>
                     
-                    <button class="c-button c-button--icon c-email-message__toggle" title="${isCollapsed ? 'Details anzeigen' : 'Details verbergen'}">
+                    <button class="c-button c-button--icon c-email-message__toggle" title="${isCollapsed ? _t('thread.show_details') : _t('thread.hide_details')}">
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                         </svg>
@@ -400,7 +391,7 @@ const ThreadRenderer = (function() {
                 html += `
                     <div class="c-email-message__show-more">
                         <button class="c-button c-button--link c-button--sm" data-action="show-full-message">
-                            Vollständige Nachricht anzeigen
+                            ${_t('thread.show_full_message')}
                         </button>
                         <div class="c-email-message__full-content" style="display: none;">
                             <iframe class="c-email-message__iframe" srcdoc="${escapeHtml(email.body_html)}" sandbox="allow-same-origin" title="Email content"></iframe>
@@ -420,7 +411,7 @@ const ThreadRenderer = (function() {
                 html += `
                     <div class="c-email-message__show-more">
                         <button class="c-button c-button--link c-button--sm" data-action="show-full-message">
-                            Vollständige Nachricht anzeigen
+                            ${_t('thread.show_full_message')}
                         </button>
                         <div class="c-email-message__full-content" style="display: none;">
                             <div class="c-email-message__text">${escapeHtml(email.body_plain).replace(/\n/g, '<br>')}</div>
@@ -450,7 +441,7 @@ const ThreadRenderer = (function() {
     function renderAttachments(attachments) {
         let html = `
             <div class="c-email-message__attachments">
-                <h4 class="c-email-message__attachments-title">Anhänge (${attachments.length})</h4>
+                <h4 class="c-email-message__attachments-title">${_t('thread.attachments')} (${attachments.length})</h4>
                 <div class="c-email-message__attachments-list">
         `;
         
@@ -465,7 +456,7 @@ const ThreadRenderer = (function() {
                         <span class="c-attachment__name">${escapeHtml(attachment.filename)}</span>
                         <span class="c-attachment__size">${sizeKB} KB</span>
                     </div>
-                    <button class="c-button c-button--icon c-attachment__download" title="Herunterladen">
+                    <button class="c-button c-button--icon c-attachment__download" title="${_t('thread.download')}">
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
                         </svg>
@@ -490,8 +481,8 @@ const ThreadRenderer = (function() {
     function renderNoteItem(note) {
         let timeDisplay = '';
         if (note.was_edited) {
-            const editorName = note.updated_by_name || 'Unbekannt';
-            timeDisplay = `<span class="c-note__edited" title="Bearbeitet von ${escapeHtml(editorName)}">bearbeitet</span> <time datetime="${note.updated_at}">${note.updated_at_human || note.created_at_human}</time>`;
+            const editorName = note.updated_by_name || _t('thread.unknown');
+            timeDisplay = `<span class="c-note__edited" title="${_t('thread.edited_by')} ${escapeHtml(editorName)}">${_t('thread.edited')}</span> <time datetime="${note.updated_at}">${note.updated_at_human || note.created_at_human}</time>`;
         } else {
             timeDisplay = `<time datetime="${note.created_at}">${note.created_at_human}</time>`;
         }
@@ -507,12 +498,12 @@ const ThreadRenderer = (function() {
                         ${timeDisplay}
                     </div>
                     <div class="c-note__actions">
-                        <button class="c-note__edit" data-action="edit-note" data-note-id="${note.id}" title="Notiz bearbeiten">
+                        <button class="c-note__edit" data-action="edit-note" data-note-id="${note.id}" title="${_t('thread.edit_note')}">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
                             </svg>
                         </button>
-                        <button class="c-note__delete" data-action="delete-note" data-note-id="${note.id}" title="Notiz löschen">
+                        <button class="c-note__delete" data-action="delete-note" data-note-id="${note.id}" title="${_t('thread.delete_note')}">
                             <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                             </svg>

@@ -1,19 +1,23 @@
 <?php
 
+declare(strict_types=1);
+
 namespace CiInbox\App\Controllers;
 
-use CiInbox\Modules\Logger\LoggerService;
+use Psr\Log\LoggerInterface;
 
 /**
  * AuthController - Authentication & Authorization
  * 
- * Handles user login, logout, and session management.
+ * Provides authentication utility methods (session checking, user info).
+ * Login/logout UI is handled by standalone pages (login.php, logout.php).
+ * Slim routes in web.php redirect to those pages for the full-featured experience.
  */
 class AuthController
 {
-    private LoggerService $logger;
+    private LoggerInterface $logger;
     
-    public function __construct(LoggerService $logger)
+    public function __construct(LoggerInterface $logger)
     {
         $this->logger = $logger;
         

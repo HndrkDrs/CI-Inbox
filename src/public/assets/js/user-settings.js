@@ -801,11 +801,7 @@ function showAlert(elementId, message, type = 'success') {
     }, 5000);
 }
 
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
-}
+// escapeHtml() provided by utils.js
 
 // ============================================================================
 // INITIALIZATION
