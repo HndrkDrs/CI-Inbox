@@ -1,11 +1,9 @@
 # Architektur-Dokumentation: CI-Inbox
 
-**Letzte Aktualisierung:** 6. Dezember 2025  
-**Autor:** Hendrik Dreis ([hendrik.dreis@feg-koblenz.de](mailto:hendrik.dreis@feg-koblenz.de))  
-**Lizenz:** MIT License  
-**Basis:** `vision.md`, `inventar.md`, `roadmap.md`, `basics.txt`
-
-Diese Dokumentation beschreibt die technische Architektur der CI-Inbox mit Fokus auf **Modularität**, **Testbarkeit** und **Layer-Abstraktion**.
+**Letzte Aktualisierung:** 15. Juli 2025  
+**Version:** 2.0 (nach Architektur-Überarbeitung)  
+**Basis:** Architektur-Audit & Refactoring (Juli 2025), `vision.md`, `basics.txt`  
+**Referenz:** Siehe `ARCHITECTURE-MAP.md` für den vollständigen Audit-Bericht
 
 ---
 
@@ -13,52 +11,74 @@ Diese Dokumentation beschreibt die technische Architektur der CI-Inbox mit Fokus
 
 1. [System-Übersicht](#1-system-übersicht)
 2. [Architektur-Prinzipien](#2-architektur-prinzipien)
-3. [Schichtenarchitektur (Layered Architecture)](#3-schichtenarchitektur-layered-architecture)
-4. [System-Architektur-Diagramm](#4-system-architektur-diagramm)
-5. [Modul-System & Plugin-Architecture](#5-modul-system--plugin-architecture)
-6. [Datenmodell (Database Schema)](#6-datenmodell-database-schema)
-7. [Komponenten-Beschreibung](#7-komponenten-beschreibung)
-8. [Sicherheits-Architektur](#8-sicherheits-architektur)
-9. [Deployment-Architektur](#9-deployment-architektur)
-10. [Skalierungsplanung](#10-skalierungsplanung)
+3. [Schichtenarchitektur](#3-schichtenarchitektur)
+4. [Request-Flow](#4-request-flow)
+5. [Dependency Injection](#5-dependency-injection)
+6. [Modul-System](#6-modul-system)
+7. [Application Layer](#7-application-layer)
+8. [Frontend-Architektur](#8-frontend-architektur)
+9. [Sicherheits-Architektur](#9-sicherheits-architektur)
+10. [Datenmodell](#10-datenmodell)
+11. [Deployment-Architektur](#11-deployment-architektur)
+12. [Bekannte Architektur-Schulden](#12-bekannte-architektur-schulden)
+13. [Konventionen & Patterns](#13-konventionen--patterns)
 
 ---
 
 ## 1. System-Übersicht
 
-### 1.1 Was ist die CI-Inbox?
+### 1.1 Was ist CI-Inbox?
 
-Die CI-Inbox ist eine **schlanke Kollaborations-Ebene über bestehenden IMAP-Postfächern**, die kleinen Teams (3-7 Personen) ermöglicht, gemeinsame E-Mail-Posteingänge transparent zu verwalten.
+CI-Inbox ist eine **schlanke Kollaborations-Ebene über bestehenden IMAP-Postfächern**, die kleinen Teams (3–7 Personen) ermöglicht, gemeinsame E-Mail-Posteingänge transparent und thread-basiert zu verwalten — ohne die E-Mail-Infrastruktur zu ersetzen.
 
-### 1.2 Architektur-Ziele
+### 1.2 Technologie-Stack
 
-1. **Modularität** - Jede Komponente ist austauschbar
-2. **Testbarkeit** - Standalone-Tests ohne Abhängigkeiten
-3. **Layer-Abstraktion** - Business Logic unabhängig von Implementation
-4. **KISS-Prinzip** - So einfach wie möglich, so komplex wie nötig
-5. **KI-freundlich** - Klare Schnittstellen für schrittweise Entwicklung
+| Schicht | Technologie | Anmerkungen |
+|---------|-------------|-------------|
+| **Backend** | PHP 8.1+ | `declare(strict_types=1)`, Constructor Property Promotion |
+| **Framework** | Slim 4 | PSR-7 HTTP, PSR-15 Middleware, PSR-11 Container |
+| **ORM** | Eloquent Standalone | Active Record, ohne Laravel-Framework |
+| **DI Container** | PHP-DI 7 | Auto-Wiring, Interface-Bindings |
+| **Datenbank** | MySQL 8.0 / MariaDB 10.6+ | 23 Migrations, utf8mb4 |
+| **IMAP** | php-imap Extension | Custom Wrapper mit Graceful Degradation |
+| **SMTP** | PHPMailer | Via SmtpClientInterface |
+| **Logging** | Monolog | PSR-3 kompatibel, JSON-formatiert |
+| **Frontend** | Vanilla ES6+ JavaScript | IIFE-Module, kein Framework |
+| **CSS** | Custom ITCSS | Unified via `main.css`, Dark/Light Theme |
+| **Rich-Text** | Quill.js | E-Mail-Editor |
 
-### 1.3 Technologie-Stack
+### 1.3 Projektstruktur
 
-#### Backend
-- **PHP:** 8.1+ (moderne Features, Property Promotion, Enums)
-- **Framework:** Slim 4 (leichtgewichtig, PSR-7 HTTP Messages)
-- **ORM:** Eloquent Standalone (Layer-Abstraktion, Active Record)
-- **IMAP:** php-imap Extension + Custom Wrapper
-- **Datenbank:** MySQL 8.0 / MariaDB 10.6+
-- **Logging:** Monolog (PSR-3 kompatibel)
-
-#### Frontend
-- **JavaScript:** Vanilla ES6+ (kein Framework, KISS)
-- **CSS:** Bootstrap 5 (Responsive, Mobile-First)
-- **Rich-Text:** Quill.js (E-Mail-Editor)
-- **AJAX:** Fetch API (natives Browser-API)
-
-#### Infrastruktur
-- **Webserver:** Apache/Nginx (Shared Hosting kompatibel)
-- **Cron:** Externer Webcron (cronjob.de, cron-job.org)
-- **Verschlüsselung:** OpenSSL (AES-256-CBC)
-- **Session:** PHP-Sessions (FileHandler oder Redis)
+```
+CI-Inbox/
+├── src/
+│   ├── core/                  # Application, Container, HookManager, ModuleLoader
+│   ├── modules/               # 8 Standalone-Module (config, encryption, imap, ...)
+│   ├── app/
+│   │   ├── Controllers/       # 19 Controller (HTTP-Handling)
+│   │   ├── Services/          # 22 Services (Business Logic)
+│   │   ├── Repositories/      # 7 Interface/Implementation-Paare
+│   │   ├── Models/            # 14 Eloquent Models
+│   │   ├── Middleware/        # 5 PSR-15 Middleware
+│   │   ├── Observers/         # 2 Model Observers
+│   │   ├── DTOs/              # Data Transfer Objects
+│   │   └── Interfaces/        # Modul-übergreifende Interfaces
+│   ├── bootstrap/             # database.php (Eloquent Capsule)
+│   ├── config/                # container.php (~680 Zeilen, ~55 Bindings)
+│   ├── routes/                # api.php, web.php, webcron.php
+│   ├── views/                 # Partials + Admin-Module (PHP Templates)
+│   └── public/                # Entry Point + 10 Standalone-Seiten
+│       └── assets/
+│           ├── css/           # ITCSS-Architektur (main.css + 31 Partials)
+│           └── js/            # 16 JS-Dateien (7 root + 9 modules/)
+├── database/
+│   └── migrations/            # 23 Sequenzielle Migrations (001_–023_)
+├── docs/                      # Projekt-Dokumentation
+├── tests/                     # manual/, unit/, integration/, e2e/
+├── data/                      # Runtime: backups/, cache/, sessions/, uploads/
+├── logs/                      # Strukturierte JSON-Logs (Rotation 30 Tage)
+└── vendor/                    # Composer Dependencies
+```
 
 ---
 
@@ -66,1569 +86,527 @@ Die CI-Inbox ist eine **schlanke Kollaborations-Ebene über bestehenden IMAP-Pos
 
 ### 2.1 SOLID-Prinzipien
 
-- **S**ingle Responsibility - Jede Klasse hat eine klare Aufgabe
-- **O**pen/Closed - Erweiterbar ohne Änderung (Plugin-System)
-- **L**iskov Substitution - Interfaces sind austauschbar
-- **I**nterface Segregation - Kleine, fokussierte Interfaces
-- **D**ependency Inversion - Abhängig von Abstraktion, nicht Implementation
+- **Single Responsibility** — Jede Klasse hat eine klare Aufgabe
+- **Open/Closed** — Erweiterbar via Plugin-System (HookManager)
+- **Liskov Substitution** — Alle Dependencies nutzen Interfaces
+- **Interface Segregation** — Fokussierte Interfaces (Repository, Client, Manager)
+- **Dependency Inversion** — Services hängen von Abstraktionen ab, nicht von Implementierungen
 
-### 2.2 Layer-Abstraktion (aus basics.txt Kap. 4)
+### 2.2 Layer-Abstraktion
 
-**Prinzip:** Business Logic NIEMALS direkt an Implementation koppeln.
+**Kernprinzip (aus `basics.txt`):** Business Logic NIEMALS direkt an Implementation koppeln.
 
-**Beispiel:**
 ```php
-// ❌ FALSCH: Business Logic direkt an MySQL gekoppelt
+// ✅ RICHTIG: Service hängt von Interface ab
+class ThreadApiService {
+    public function __construct(
+        private ThreadRepositoryInterface $threadRepo,  // Interface!
+        private EmailRepositoryInterface $emailRepo,    // Interface!
+        private LoggerInterface $logger                 // PSR-3 Interface!
+    ) {}
+}
+
+// ❌ FALSCH: Direkte Kopplung
 class ThreadService {
     public function assignThread($id, $userId) {
         $pdo->exec("UPDATE threads SET assigned_to = $userId WHERE id = $id");
     }
 }
-
-// ✅ RICHTIG: Business Logic nutzt Abstraction
-class ThreadService {
-    public function __construct(
-        private ThreadRepositoryInterface $threadRepo // Interface!
-    ) {}
-    
-    public function assignThread($id, $userId) {
-        $thread = $this->threadRepo->findById($id);
-        $thread->assigned_to = $userId;
-        $this->threadRepo->save($thread);
-    }
-}
 ```
-
-**Vorteil:** Migration MySQL → MongoDB erfordert nur neue Repository-Implementierung!
 
 ### 2.3 Dependency Injection
 
-**Prinzip:** Abhängigkeiten werden "injiziert", nicht intern erstellt.
+Alle Dependencies werden via Constructor Injection zugeführt. PHP-DI 7 resolved Interfaces automatisch über die Bindings in `src/config/container.php`.
 
 ```php
-// ❌ FALSCH: Abhängigkeit wird intern erstellt
-class ThreadService {
-    private $logger;
-    
-    public function __construct() {
-        $this->logger = new FileLogger(); // Hard-coded!
-    }
-}
+// container.php definiert Binding
+ThreadRepositoryInterface::class => DI\get(ThreadRepository::class),
 
-// ✅ RICHTIG: Abhängigkeit wird injiziert
-class ThreadService {
+// Service bekommt automatisch die richtige Implementierung
+class ThreadApiService {
     public function __construct(
-        private LoggerInterface $logger // Interface wird injiziert
+        private ThreadRepositoryInterface $threadRepo // → ThreadRepository
     ) {}
 }
-
-// Container bindet Implementation:
-$container->singleton(LoggerInterface::class, function() {
-    return new MonologLogger();
-});
 ```
 
-### 2.4 Repository Pattern
+---
 
-**Prinzip:** Data Access Layer abstrahiert Datenbankzugriff.
+## 3. Schichtenarchitektur
+
+### 3.1 Layer-Übersicht
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│                    PRESENTATION LAYER                        │
+│  Standalone-PHP-Seiten (10) │ Views/Partials │ JS │ CSS     │
+├──────────────────────────────────────────────────────────────┤
+│                    MIDDLEWARE LAYER                           │
+│  SecurityHeaders → RateLimit → Auth → [Admin] → CSRF        │
+├──────────────────────────────────────────────────────────────┤
+│                    CONTROLLER LAYER                           │
+│  19 Controller — Request-Validierung, Response-Formatierung  │
+├──────────────────────────────────────────────────────────────┤
+│                    SERVICE LAYER                              │
+│  22 Services — Business Logic, Orchestrierung                │
+├──────────────────────────────────────────────────────────────┤
+│                    REPOSITORY / DATA ACCESS LAYER            │
+│  7 Interfaces + 7 Implementierungen (Eloquent)               │
+├──────────────────────────────────────────────────────────────┤
+│                    MODEL LAYER                                │
+│  14 Eloquent Models + 2 Observers                            │
+├──────────────────────────────────────────────────────────────┤
+│                    INFRASTRUCTURE LAYER                       │
+│  8 Module (Logger, Config, Encryption, IMAP, SMTP, ...)      │
+└──────────────────────────────────────────────────────────────┘
+```
+
+### 3.2 Layer-Regeln
+
+| Regel | Beschreibung |
+|-------|--------------|
+| ✅ | Controller rufen nur Services auf |
+| ✅ | Services nutzen nur Repository-Interfaces |
+| ✅ | Repositories implementieren definierte Interfaces |
+| ✅ | Alle Dependencies werden via DI injiziert |
+| ✅ | Logging in jeder Service/Repository-Operation |
+| ❌ | Controller greifen NICHT direkt auf Models/DB zu |
+| ❌ | Services instanzieren KEINE konkreten Klassen intern |
+
+---
+
+## 4. Request-Flow
+
+### 4.1 API-Request-Flow (Slim 4 Pipeline)
+
+```
+Browser ──► POST /api/threads/123/assign
+                │
+                ▼
+        ┌─────────────────────┐
+        │  src/public/index.php│
+        │  Application->run()  │
+        └────────┬────────────┘
+                 │
+        ┌────────▼────────────┐
+        │ SecurityHeadersMiddleware │  ← Global (X-Frame-Options, CSP, etc.)
+        └────────┬────────────┘
+                 │
+        ┌────────▼────────────┐
+        │ RateLimitMiddleware  │  ← 100 req/min pro IP (file-basiert)
+        └────────┬────────────┘
+                 │
+        ┌────────▼────────────┐
+        │  AuthMiddleware      │  ← Session prüfen, 8h Timeout
+        └────────┬────────────┘
+                 │
+        ┌────────▼────────────┐
+        │  CsrfMiddleware      │  ← X-CSRF-Token Header validieren
+        └────────┬────────────┘
+                 │
+        ┌────────▼────────────┐
+        │  ThreadController    │  ← Route Handler (thin)
+        │    ↓                 │
+        │  ThreadApiService    │  ← Business Logic
+        │    ↓                 │
+        │  ThreadRepository    │  ← via ThreadRepositoryInterface
+        │    ↓                 │
+        │  Thread (Eloquent)   │  ← Active Record
+        └────────┬────────────┘
+                 │
+                 ▼
+        JSON Response: {"success": true, "data": {...}}
+```
+
+**Middleware-Reihenfolge (LIFO):** Code in `api.php` fügt Middleware bottom-up hinzu:
+```php
+$group->add($csrfMiddleware)      // 4. Ausgeführt als letztes (innermost)
+      ->add($authMiddleware)      // 3. Session prüfen
+      ->add($rateLimitMiddleware); // 2. Rate-Limit prüfen
+// 1. SecurityHeadersMiddleware (global in Application.php)
+```
+
+Für Admin-Routen wird zusätzlich `AdminMiddleware` zwischen Auth und CSRF eingefügt.
+
+### 4.2 Standalone-Seiten-Flow (Ohne Slim)
+
+```
+Browser ──► GET /inbox.php
+                │
+                ▼
+        ┌─────────────────────────┐
+        │  src/public/inbox.php    │
+        │  1. session_start()      │
+        │  2. CSRF-Token generieren│
+        │  3. Auth prüfen (manuell)│
+        │  4. HTML rendern          │
+        │  5. JS lädt (mit CSRF    │
+        │     Meta-Tag)            │
+        └─────────────────────────┘
+                 │
+                 ▼  JS-Interaktionen
+        ┌─────────────────────────┐
+        │  csrf-protection.js      │  ← Intercepted fetch() automatisch
+        │  → fügt X-CSRF-Token    │    an POST/PUT/DELETE/PATCH Requests
+        └─────────────────────────┘
+                 │
+                 ▼
+        API-Requests via fetch() ──► Slim API Pipeline (siehe 4.1)
+```
+
+**Hinweis:** Die 10 Standalone-Seiten (`login.php`, `inbox.php`, `settings.php`, etc.) bypassen den Slim-Router und führen Session-Auth manuell durch. Dies ist die größte bekannte Architektur-Schuld (siehe §12.1).
+
+### 4.3 Webcron-Flow (E-Mail-Polling)
+
+```
+Externer Cron-Dienst
+        │
+        ▼ POST /webhooks/poll-emails?token=SECRET
+        │
+  Token-Validierung (CRON_SECRET_TOKEN)
+        │
+  WebcronManager->pollAllAccounts()
+        │
+  ┌─────▼──────────────┐
+  │ Für jedes ImapAccount│
+  │  1. ImapClient->connect()
+  │  2. ImapClient->fetchEmails()
+  │  3. EmailParser->parse()
+  │  4. ThreadManager->findOrCreateThread()
+  │  5. EloquentEmailRepository->save()
+  │  6. CronExecution->log()
+  └────────────────────┘
+        │
+        ▼  JSON: {"success": true, "processed": 5}
+```
+
+---
+
+## 5. Dependency Injection
+
+### 5.1 Container-Konfiguration
+
+Definiert in `src/config/container.php` (~680 Zeilen, ~55 Bindings).
+
+### 5.2 Interface-Bindings
+
+Alle 17 Interface→Implementation-Bindings:
+
+| Interface | Implementierung | Modul |
+|-----------|----------------|-------|
+| `ConfigInterface` | `ConfigService` | config |
+| `LoggerInterface` | `LoggerService` | logger |
+| `EncryptionInterface` | `EncryptionService` | encryption |
+| `ImapClientInterface` | `ImapClient` | imap |
+| `EmailParserInterface` | `EmailParser` | imap |
+| `ThreadManagerInterface` | `ThreadManager` | imap |
+| `LabelManagerInterface` | `LabelManager` | label |
+| `SmtpClientInterface` | `PHPMailerSmtpClient` | smtp |
+| `WebcronManagerInterface` | `WebcronManager` | webcron |
+| `ThemeServiceInterface` | `ThemeService` | theme |
+| `ThreadRepositoryInterface` | `ThreadRepository` | app |
+| `EmailRepositoryInterface` | `EloquentEmailRepository` | app |
+| `NoteRepositoryInterface` | `EloquentNoteRepository` | app |
+| `LabelRepositoryInterface` | `LabelRepository` | app |
+| `ImapAccountRepositoryInterface` | `ImapAccountRepository` | app |
+| `SystemSettingRepositoryInterface` | `SystemSettingRepository` | app |
+| `SignatureRepositoryInterface` | `SignatureRepository` | app |
+
+### 5.3 Service-Registrierungen
+
+Alle Services werden mit expliziten Factory-Closures registriert. Dependencies werden via `$container->get()` aufgelöst:
 
 ```php
-// Interface (Data Access Layer)
-interface ThreadRepositoryInterface {
-    public function findById(int $id): ?Thread;
-    public function save(Thread $thread): bool;
-    public function delete(int $id): bool;
-}
-
-// Implementation: MySQL via Eloquent
-class ThreadRepository implements ThreadRepositoryInterface {
-    public function findById(int $id): ?Thread {
-        return Thread::find($id); // Eloquent
-    }
-}
-
-// Implementation 2: MongoDB (später)
-class MongoThreadRepository implements ThreadRepositoryInterface {
-    public function findById(int $id): ?Thread {
-        return $this->collection->findOne(['_id' => $id]); // MongoDB
-    }
-}
+ThreadApiService::class => function ($container) {
+    return new ThreadApiService(
+        $container->get(ThreadRepositoryInterface::class),  // Interface!
+        $container->get(EmailRepositoryInterface::class),
+        $container->get(NoteRepositoryInterface::class),
+        $container->get(LoggerService::class),
+        $container->get(WebhookService::class)
+    );
+},
 ```
 
 ---
 
-## 3. Schichtenarchitektur (Layered Architecture)
+## 6. Modul-System
 
-Gemäß `basics.txt` Kapitel 4: Geschäftslogik NIEMALS direkt an Implementation koppeln.
+### 6.1 Übersicht
 
-```
-┌─────────────────────────────────────────────────────────┐
-│           PRESENTATION LAYER (UI)                       │
-│   - Views (Twig/PHP Templates)                          │
-│   - JavaScript (UI-Interaktionen, Polling)              │
-│   - CSS (Bootstrap 5)                                   │
-├─────────────────────────────────────────────────────────┤
-│           API/CONTROLLER LAYER                          │
-│   - Slim Routes (HTTP Handling)                         │
-│   - Request Validation & Transformation                 │
-│   - Response Formatting (JSON/HTML)                     │
-│   - Middleware (Auth, CSRF, Rate-Limiting)              │
-├─────────────────────────────────────────────────────────┤
-│           SERVICE LAYER (Business Logic)                │
-│   - ThreadService, AssignmentService                    │
-│   - EmailSendService, AuthService                       │
-│   - ThreadingService (E-Mail → Thread-Matching)         │
-│   ← HIER ist die Geschäftslogik!                        │
-├─────────────────────────────────────────────────────────┤
-│           DATA ACCESS LAYER (Abstraktion!)              │
-│   - Interfaces: ThreadRepositoryInterface               │
-│   - Interfaces: UserRepositoryInterface                 │
-│   - Interfaces: ImapClientInterface                     │
-│   ← Abstrakte Schnittstellen, KEINE Implementation!     │
-├─────────────────────────────────────────────────────────┤
-│           IMPLEMENTATION LAYER (austauschbar!)          │
-│   - ThreadRepository, EloquentEmailRepository (MySQL)   │
-│   - PhpImapClient (IMAP)                                │
-│   - RedisSessionHandler (Sessions)                      │
-│   ← Konkrete Implementierungen, AUSTAUSCHBAR!           │
-└─────────────────────────────────────────────────────────┘
+8 Module in `src/modules/`, jeweils mit eigener Namespace-Isolation:
 
-         ┌─────────────────────────────────┐
-         │   INFRASTRUCTURE LAYER          │
-         │   - Logger (Monolog)            │
-         │   - Config (DotEnv)             │
-         │   - Encryption (OpenSSL)        │
-         │   - Database (Eloquent)         │
-         └─────────────────────────────────┘
-```
+| Modul | Namespace | Interface | Zweck |
+|-------|-----------|-----------|-------|
+| **config** | `CiInbox\Modules\Config\` | `ConfigInterface` | .env-Loading, Type-Safe Getters, Caching |
+| **encryption** | `CiInbox\Modules\Encryption\` | `EncryptionInterface` | AES-256-CBC, Key aus .env |
+| **imap** | `CiInbox\Modules\Imap\` | `ImapClientInterface`, `EmailParserInterface`, `ThreadManagerInterface` | IMAP-Verbindung, E-Mail-Parsing, Threading |
+| **label** | `CiInbox\Modules\Label\` | `LabelManagerInterface` | Label-Verwaltung, Thread-Label-Operationen |
+| **logger** | `CiInbox\Modules\Logger\` | `LoggerInterface` | PSR-3 Logging, JSON-Format, Rotation |
+| **smtp** | `CiInbox\Modules\Smtp\` | `SmtpClientInterface` | E-Mail-Versand via PHPMailer |
+| **theme** | `CiInbox\Modules\Theme\` | `ThemeServiceInterface` | Dark/Light Theme, User-Präferenz |
+| **webcron** | `CiInbox\Modules\Webcron\` | `WebcronManagerInterface` | IMAP-Polling, Cron-Ausführung |
 
-### Layer-Regeln:
-
-1. ✅ **Presentation Layer** darf nur **Controller Layer** nutzen
-2. ✅ **Controller Layer** darf nur **Service Layer** nutzen
-3. ✅ **Service Layer** darf nur **Data Access Layer (Interfaces!)** nutzen
-4. ✅ **Data Access Layer** definiert nur **Interfaces** (keine Implementation!)
-5. ✅ **Implementation Layer** implementiert **Data Access Interfaces**
-
-❌ **VERBOTEN:** Presentation Layer → direkt zur Datenbank!
-
----
-
-## 4. System-Architektur-Diagramm
-
-### 4.1 Komponenten-Übersicht
+### 6.2 Modul-Struktur
 
 ```
-┌──────────────────────────────────────────────────────────────────┐
-│                        BROWSER (Client)                          │
-│   - HTML/CSS/JavaScript                                          │
-│   - Polling alle 15 Sekunden (Fetch API)                         │
-└───────────────────────────┬──────────────────────────────────────┘
-                            │ HTTP/HTTPS
-┌───────────────────────────▼──────────────────────────────────────┐
-│                    WEBSERVER (Apache/Nginx)                      │
-│   - DocumentRoot: src/public/                                    │
-│   - mod_rewrite (Clean URLs)                                     │
-│   - SSL/TLS (Let's Encrypt)                                      │
-└───────────────────────────┬──────────────────────────────────────┘
-                            │ PHP-FPM
-┌───────────────────────────▼──────────────────────────────────────┐
-│                     CI-INBOX APPLICATION                         │
-│                                                                  │
-│  ┌────────────────────────────────────────────────────────┐    │
-│  │              CORE (src/core/)                          │    │
-│  │  - Application.php (Main App)                          │    │
-│  │  - Container.php (DI-Container, PSR-11)                │    │
-│  │  - HookManager.php (Plugin-Hooks)                      │    │
-│  │  - ModuleLoader.php (Auto-load Modules)                │    │
-│  └────────────────────────────────────────────────────────┘    │
-│                                                                  │
-│  ┌────────────────────────────────────────────────────────┐    │
-│  │           MODULES (src/modules/)                       │    │
-│  │  - logger/       → Zentrales Logging (Monolog)         │    │
-│  │  - config/       → .env Loading, Caching               │    │
-│  │  - encryption/   → AES-256-CBC                         │    │
-│  │  - imap/         → IMAP-Client & Parser                │    │
-│  │  - auth/         → Authentifizierung                   │    │
-│  └────────────────────────────────────────────────────────┘    │
-│                                                                  │
-│  ┌────────────────────────────────────────────────────────┐    │
-│  │         APPLICATION (src/app/)                         │    │
-│  │                                                          │    │
-│  │  Controllers/    → HTTP-Request-Handling               │    │
-│  │  Services/       → Business Logic                      │    │
-│  │  Repositories/   → Data Access (Interfaces!)           │    │
-│  │  Models/         → Eloquent Models                     │    │
-│  │  Middleware/     → Auth, CSRF, Rate-Limiting           │    │
-│  └────────────────────────────────────────────────────────┘    │
-│                                                                  │
-└──────────────────┬───────────────────────┬──────────────────────┘
-                   │                       │
-       ┌───────────▼──────────┐  ┌────────▼──────────────┐
-       │   DATABASE (MySQL)   │  │  IMAP-SERVER (extern) │
-       │   - threads          │  │  - info@example.com   │
-       │   - emails           │  │  - User-Postfächer    │
-       │   - users            │  │                       │
-       │   - internal_notes   │  │                       │
-       │   - activity_log     │  │                       │
-       └──────────────────────┘  └───────────────────────┘
-
-┌──────────────────────────────────────────────────────────────────┐
-│              WEBCRON-SERVICE (extern)                            │
-│   - cronjob.de / cron-job.org                                    │
-│   - Ruft alle 5-15 Min auf: /webhooks/poll-emails.php?token=X   │
-└───────────────────────────┬──────────────────────────────────────┘
-                            │ HTTPS
-                            └──────────► CI-Inbox (Webhook)
+src/modules/{modul}/
+├── module.json          # Manifest (5 von 8 Modulen haben eins)
+├── src/                 # PHP-Code
+│   ├── {Modul}Service.php
+│   ├── {Modul}Interface.php
+│   └── Exceptions/      # Modul-spezifische Exceptions
+├── config/              # Modul-Konfiguration
+└── README.md
 ```
 
-### 4.2 Datenfluss: E-Mail-Polling
+### 6.3 Modul-Loading
 
 ```
-1. Webcron-Service (extern)
-   │
-   ├─► GET /webhooks/poll-emails.php?token=SECRET_TOKEN
-   │
-2. CI-Inbox: Token-Validierung (5.2)
-   │
-   ├─► CronService->pollEmails()
-   │
-3. ImapClient->connect(info@example.com)
-   │
-   ├─► ImapClient->getMessages(unreadOnly=true)
-   │
-4. Für jede neue Mail:
-   │
-   ├─► EmailParser->parse($message)
-   │   └─► ParsedEmailDTO
-   │
-   ├─► ThreadingService->assignEmailToThread($parsedEmail)
-   │   ├─► Suche Thread via Message-ID / In-Reply-To
-   │   └─► Erstelle neuen Thread oder füge zu existierendem hinzu
-   │
-   ├─► EmailRepository->save($email)
-   │   └─► DB: INSERT INTO emails (...)
-   │
-   └─► Logger->info("Email processed", ['uid' => ...])
-
-5. Response: JSON {"success": true, "new_emails": 3}
+Application->boot()
+  → ModuleLoader->loadAll()
+    → Scannt src/modules/*/module.json
+    → Prüft Dependencies (Reihenfolge)
+    → Registriert Autoloading (Composer PSR-4)
+  → HookManager->execute('onAppInit', $app)
+    → Module registrieren Hooks & Services
 ```
 
-### 4.3 Datenfluss: User weist Thread zu
+### 6.4 Hook-System
 
-```
-1. User klickt in UI: "Mir zuweisen"
-   │
-   ├─► POST /api/thread/123/assign
-   │   Body: {"user_id": 5}
-   │
-2. AuthMiddleware->validate()
-   │
-3. ThreadController->assign()
-   │
-   ├─► ThreadService->assignThread($threadId, $userId)
-   │   │
-   │   ├─► ThreadRepository->findById($threadId)
-   │   │   └─► DB: SELECT * FROM threads WHERE id = 123
-   │   │
-   │   ├─► $thread->assigned_to = $userId
-   │   ├─► $thread->status = 'assigned'
-   │   ├─► $thread->assigned_at = now()
-   │   │
-   │   ├─► ThreadRepository->save($thread)
-   │   │   └─► DB: UPDATE threads SET assigned_to=5, status='assigned' ...
-   │   │
-   │   ├─► ActivityLog->create([
-   │   │       'action' => 'thread_assigned',
-   │   │       'user_id' => 5,
-   │   │       'entity_id' => 123
-   │   │   ])
-   │   │   └─► DB: INSERT INTO activity_log (...)
-   │   │
-   │   └─► Logger->info("Thread assigned", ['thread' => 123, 'user' => 5])
-   │
-4. Response: JSON {"success": true, "thread": {...}}
-   │
-5. UI: Aktualisierung (Thread-Zeile wird updated)
-```
-
----
-
-## 5. Modul-System & Plugin-Architecture
-
-### 5.1 Modul-Struktur
-
-Jedes Modul in `src/modules/` folgt dieser Struktur:
-
-```
-src/modules/<module-name>/
-├── module.json              # Manifest (Metadaten)
-├── src/                     # PHP-Code
-│   ├── <ModuleName>Service.php
-│   └── ...
-├── config/                  # Konfiguration
-│   └── <module>.config.php
-├── tests/                   # Tests
-│   └── <ModuleName>Test.php
-└── README.md                # Dokumentation
-```
-
-### 5.2 Modul-Manifest (module.json)
-
-```json
-{
-  "name": "logger",
-  "version": "1.0.0",
-  "description": "Central logging system",
-  "author": "CI-Inbox Team",
-  "hooks": ["onAppInit", "onError", "onShutdown"],
-  "dependencies": ["config"],
-  "autoload": {
-    "psr-4": {
-      "CiInbox\\Modules\\Logger\\": "src/"
-    }
-  },
-  "provides": {
-    "LoggerInterface": "CiInbox\\Modules\\Logger\\LoggerService"
-  }
-}
-```
-
-### 5.3 Hook-System
-
-**Core Hooks (Phase 1):**
+Event-Driven Architecture via `HookManager`:
 
 | Hook | Zeitpunkt | Use Case |
 |------|-----------|----------|
-| `onAppInit` | App-Initialisierung | Module registrieren |
+| `onAppInit` | App-Initialisierung | Module registrieren Services |
 | `onConfigLoad` | Config geladen | Config-Validierung |
-| `onBeforeRequest` | Vor HTTP-Request | Request-Logging |
-| `onAfterResponse` | Nach HTTP-Response | Performance-Tracking |
 | `onError` | Bei Fehler | Error-Logging |
-| `onShutdown` | Vor Beenden | Cleanup |
-
-**Verwendung:**
+| `onBeforeShutdown` | Vor Beenden | Cleanup |
 
 ```php
-// In LoggerModule.php
-class LoggerModule implements ModuleInterface {
-    public function registerHooks(HookManager $hooks): void {
-        $hooks->on('onError', [$this, 'logError']);
-        $hooks->on('onAppInit', [$this, 'initLogger']);
-    }
-    
-    public function logError(\Throwable $e): void {
-        $this->logger->exception($e);
-    }
-}
-
-// In Application.php
-$hooks->trigger('onError', $exception);
-```
-
-### 5.4 Modul-Lifecycle
-
-```
-1. Application->boot()
-2. ModuleLoader->loadModules()
-   ├─► Liest alle module.json aus src/modules/
-   ├─► Prüft Dependencies (Reihenfolge!)
-   └─► Registriert Autoloading (Composer PSR-4)
-3. Für jedes Modul:
-   ├─► HookManager->register($module)
-   ├─► Container->bind(Interfaces, Implementations)
-   └─► Trigger 'onAppInit' Hook
-4. Application->run()
-```
-
----
-
-## 6. Datenmodell (Database Schema)
-
-### 6.1 Entity-Relationship-Diagramm
-
-```
-┌─────────────────┐
-│     USERS       │
-├─────────────────┤
-│ id (PK)         │
-│ username        │◄──────────┐
-│ email           │           │
-│ password_hash   │           │
-│ role            │           │ 1:N
-│ imap_host (enc) │           │
-│ imap_user (enc) │           │
-│ smtp_host (enc) │           │
-│ created_at      │           │
-└─────────────────┘           │
-                              │
-┌─────────────────┐           │
-│    THREADS      │           │
-├─────────────────┤           │
-│ id (PK)         │           │
-│ thread_uid      │           │
-│ subject         │           │
-│ first_sender    │           │
-│ status          │           │
-│ assigned_to (FK)├───────────┘
-│ assigned_at     │
-│ created_at      │
-│ last_activity   │◄──────────┐
-└─────────────────┘           │
-        │                     │ 1:N
-        │ 1:N                 │
-        │                     │
-┌───────▼─────────┐   ┌───────┴─────────┐
-│     EMAILS      │   │ INTERNAL_NOTES  │
-├─────────────────┤   ├─────────────────┤
-│ id (PK)         │   │ id (PK)         │
-│ thread_id (FK)  │   │ thread_id (FK)  │
-│ imap_uid        │   │ user_id (FK)    │
-│ message_id      │   │ note_text       │
-│ in_reply_to     │   │ created_at      │
-│ sender_email    │   └─────────────────┘
-│ subject         │
-│ body_text       │
-│ body_html       │
-│ received_at     │
-│ created_at      │◄──────────┐
-└─────────────────┘           │
-        │                     │ 1:N
-        │ 1:N                 │
-        │                     │
-┌───────▼─────────┐   ┌───────┴─────────┐
-│  ATTACHMENTS    │   │  ACTIVITY_LOG   │
-├─────────────────┤   ├─────────────────┤
-│ id (PK)         │   │ id (PK)         │
-│ email_id (FK)   │   │ user_id (FK)    │
-│ filename        │   │ action          │
-│ mime_type       │   │ entity_type     │
-│ size            │   │ entity_id       │
-│ storage_path    │   │ details (JSON)  │
-│ created_at      │   │ created_at      │
-└─────────────────┘   └─────────────────┘
-
-┌─────────────────┐
-│ SYSTEM_CONFIG   │
-├─────────────────┤
-│ id (PK)         │
-│ key (unique)    │
-│ value (enc?)    │
-│ is_encrypted    │
-│ created_at      │
-└─────────────────┘
-```
-
-### 6.2 Tabellen-Details
-
-#### **users**
-```sql
-CREATE TABLE users (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    username VARCHAR(50) UNIQUE NOT NULL,
-    email VARCHAR(255) UNIQUE NOT NULL,
-    password_hash VARCHAR(255) NOT NULL,
-    role ENUM('user', 'admin') DEFAULT 'user',
-    
-    -- Persönliche IMAP/SMTP-Zugangsdaten (für Workflow C)
-    imap_host VARCHAR(255) NULL,
-    imap_port INT NULL,
-    imap_username TEXT NULL,      -- Verschlüsselt!
-    imap_password TEXT NULL,      -- Verschlüsselt!
-    imap_ssl BOOLEAN DEFAULT TRUE,
-    
-    smtp_host VARCHAR(255) NULL,
-    smtp_port INT NULL,
-    smtp_username TEXT NULL,      -- Verschlüsselt!
-    smtp_password TEXT NULL,      -- Verschlüsselt!
-    smtp_ssl BOOLEAN DEFAULT TRUE,
-    
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    
-    INDEX idx_username (username),
-    INDEX idx_email (email)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-```
-
-#### **threads**
-```sql
-CREATE TABLE threads (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    thread_uid VARCHAR(255) UNIQUE NOT NULL,  -- Interner Thread-Identifier
-    
-    subject VARCHAR(500) NOT NULL,
-    first_sender_email VARCHAR(255) NOT NULL,
-    first_sender_name VARCHAR(255) NULL,
-    
-    -- Status basierend auf Workflows aus vision.md
-    status ENUM(
-        'new',          -- Neu/Unzugewiesen
-        'assigned',     -- Zugewiesen (Workflow B)
-        'in_progress',  -- In Bearbeitung (Workflow A)
-        'done',         -- Erledigt
-        'transferred',  -- Persönlich übernommen (Workflow C)
-        'archived'      -- Archiviert
-    ) DEFAULT 'new',
-    
-    assigned_to INT UNSIGNED NULL,           -- FK → users.id
-    assigned_at TIMESTAMP NULL,
-    
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    last_activity_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    
-    FOREIGN KEY (assigned_to) REFERENCES users(id) ON DELETE SET NULL,
-    
-    INDEX idx_status (status),
-    INDEX idx_assigned_to (assigned_to),
-    INDEX idx_last_activity (last_activity_at),
-    INDEX idx_thread_uid (thread_uid)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-```
-
-#### **emails**
-```sql
-CREATE TABLE emails (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    thread_id INT UNSIGNED NOT NULL,         -- FK → threads.id
-    
-    imap_uid VARCHAR(255) NOT NULL,          -- IMAP UID (verhindert Duplikate)
-    message_id VARCHAR(500) NOT NULL,        -- RFC Message-ID (für Threading)
-    in_reply_to VARCHAR(500) NULL,           -- RFC In-Reply-To (für Threading)
-    references TEXT NULL,                    -- RFC References (für Threading)
-    
-    sender_email VARCHAR(255) NOT NULL,
-    sender_name VARCHAR(255) NULL,
-    recipient_email VARCHAR(255) NOT NULL,
-    recipient_name VARCHAR(255) NULL,
-    
-    subject VARCHAR(500) NULL,
-    body_text TEXT NULL,                     -- Plain-Text (sanitized)
-    body_html MEDIUMTEXT NULL,               -- HTML (XSS-safe via HTML Purifier)
-    
-    received_at TIMESTAMP NOT NULL,          -- Original E-Mail-Datum
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    
-    FOREIGN KEY (thread_id) REFERENCES threads(id) ON DELETE CASCADE,
-    
-    UNIQUE KEY unique_imap_uid (imap_uid),
-    INDEX idx_thread_id (thread_id),
-    INDEX idx_message_id (message_id),
-    INDEX idx_received_at (received_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-```
-
-#### **internal_notes**
-```sql
-CREATE TABLE internal_notes (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    thread_id INT UNSIGNED NOT NULL,         -- FK → threads.id
-    user_id INT UNSIGNED NOT NULL,           -- FK → users.id (Verfasser)
-    
-    note_text TEXT NOT NULL,
-    
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    
-    FOREIGN KEY (thread_id) REFERENCES threads(id) ON DELETE CASCADE,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-    
-    INDEX idx_thread_id (thread_id),
-    INDEX idx_user_id (user_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-```
-
-#### **email_attachments**
-```sql
-CREATE TABLE email_attachments (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    email_id INT UNSIGNED NOT NULL,          -- FK → emails.id
-    
-    filename VARCHAR(255) NOT NULL,
-    mime_type VARCHAR(100) NOT NULL,
-    size INT UNSIGNED NOT NULL,              -- Bytes
-    storage_path VARCHAR(500) NOT NULL,      -- Pfad in data/uploads/
-    
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    
-    FOREIGN KEY (email_id) REFERENCES emails(id) ON DELETE CASCADE,
-    
-    INDEX idx_email_id (email_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-```
-
-#### **activity_log** (Audit-Trail für Nachvollziehbarkeit)
-```sql
-CREATE TABLE activity_log (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    user_id INT UNSIGNED NULL,               -- FK → users.id (NULL = System)
-    
-    action ENUM(
-        'thread_assigned',
-        'thread_unassigned',
-        'status_changed',
-        'note_added',
-        'note_updated',
-        'note_deleted',
-        'email_sent',
-        'email_received',
-        'thread_transferred',
-        'thread_archived',
-        'user_login',
-        'user_logout'
-    ) NOT NULL,
-    
-    entity_type VARCHAR(50) NOT NULL,        -- 'threads', 'emails', 'users'
-    entity_id INT UNSIGNED NOT NULL,
-    
-    details JSON NULL,                       -- Zusätzliche Informationen
-    ip_address VARCHAR(45) NULL,             -- IPv4/IPv6
-    
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
-    
-    INDEX idx_user_id (user_id),
-    INDEX idx_action (action),
-    INDEX idx_entity (entity_type, entity_id),
-    INDEX idx_created_at (created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-```
-
-#### **system_config** (Admin-Settings)
-```sql
-CREATE TABLE system_config (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    `key` VARCHAR(100) UNIQUE NOT NULL,
-    `value` TEXT NULL,
-    is_encrypted BOOLEAN DEFAULT FALSE,      -- TRUE = Wert ist verschlüsselt
-    
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    
-    INDEX idx_key (`key`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- Beispiel-Einträge:
--- ('main_imap_host', 'imap.example.com', FALSE)
--- ('main_imap_password', '<encrypted>', TRUE)
--- ('webcron_secret_token', '<encrypted>', TRUE)
--- ('polling_interval', '300', FALSE) -- Sekunden
-```
-
-### 6.3 Indizes & Performance
-
-**Wichtige Indizes für Performance:**
-
-1. `threads.status` + `assigned_to` - Für Inbox-Filter
-2. `threads.last_activity_at` - Für Sortierung
-3. `emails.thread_id` + `received_at` - Für Thread-Ansicht
-4. `emails.message_id` - Für Threading-Logik
-5. `activity_log.entity_type` + `entity_id` - Für Audit-Trail
-
-**Abfrage-Optimierung:**
-
-```sql
--- Typische Abfrage: Inbox-Übersicht
-SELECT t.*, u.username as assigned_user, 
-       (SELECT COUNT(*) FROM emails WHERE thread_id = t.id) as email_count
-FROM threads t
-LEFT JOIN users u ON t.assigned_to = u.id
-WHERE t.status IN ('new', 'assigned', 'in_progress')
-ORDER BY t.last_activity_at DESC
-LIMIT 50;
-
--- Index-Hint:
--- INDEX idx_status_activity (status, last_activity_at)
-```
-
----
-
-## 7. Komponenten-Beschreibung
-
-### 7.1 Core-Module
-
-#### **Logger-Modul** (`src/modules/logger/`)
-
-**Zweck:** Zentrales Logging für gesamte Anwendung
-
-**Features:**
-- PSR-3 kompatibel (Monolog-basiert)
-- Log-Level: DEBUG, INFO, WARNING, ERROR, EXCEPTION, SUCCESS, FAILURE, ANNOUNCEMENT
-- Handler: File, Database, später: Email, Slack
-- Formatter: JSON mit Pflichtfeldern (timestamp, level, module, file, line, function, message, context)
-
-**Interface:**
-```php
-interface LoggerInterface {
-    public function debug(string $message, array $context = []): void;
-    public function info(string $message, array $context = []): void;
-    public function error(string $message, array $context = []): void;
-    // ...
-}
-```
-
----
-
-#### **Config-Modul** (`src/modules/config/`)
-
-**Zweck:** Zentrale Konfigurationsverwaltung
-
-**Features:**
-- .env-File laden (DotEnv)
-- Config-Caching (für Performance)
-- Type-safe Access
-- Validation (JSON Schema)
-
-**Interface:**
-```php
-interface ConfigInterface {
-    public function get(string $key, mixed $default = null): mixed;
-    public function set(string $key, mixed $value): void;
-    public function reload(): void;
-}
-```
-
----
-
-#### **Encryption-Modul** (`src/modules/encryption/`)
-
-**Zweck:** Verschlüsselung sensibler Daten (IMAP-Passwörter)
-
-**Features:**
-- AES-256-CBC
-- Key aus .env (außerhalb Git!)
-- IV (Initialization Vector) pro Verschlüsselung
-
-**Interface:**
-```php
-interface EncryptionInterface {
-    public function encrypt(string $data): string;
-    public function decrypt(string $encrypted): string;
-}
-```
-
----
-
-#### **IMAP-Modul** (`src/modules/imap/`)
-
-**Zweck:** IMAP-Client & E-Mail-Parser
-
-**Komponenten:**
-- `ImapClient.php` - Connection-Handling
-- `ImapMailbox.php` - Folder-Operations
-- `ImapMessage.php` - Message-Objekt
-- `Parser/EmailParser.php` - E-Mail-Parsing
-- `Sanitizer/HtmlSanitizer.php` - XSS-Protection
-
-**Interface:**
-```php
-interface ImapClientInterface {
-    public function connect(string $host, int $port, string $username, string $password, bool $ssl = true): bool;
-    public function getMessages(int $limit = 100, bool $unreadOnly = false): array;
-    public function getMessage(string $uid): ImapMessageInterface;
-}
-
-interface EmailParserInterface {
-    public function parse(ImapMessageInterface $message): ParsedEmailDTO;
-}
-```
-
----
-
-### 7.2 Application-Services
-
-#### **ThreadService** (`src/app/Services/ThreadService.php`)
-
-**Zweck:** Business Logic für Threads
-
-**Methoden:**
-```php
-class ThreadService {
-    public function createThread(CreateThreadDTO $data): Thread;
-    public function assignThread(int $threadId, int $userId): bool;
-    public function changeStatus(int $threadId, string $newStatus): bool;
-    public function addNote(int $threadId, int $userId, string $noteText): InternalNote;
-    public function getThreadWithEmails(int $threadId): ThreadDTO;
-}
-```
-
----
-
-#### **ThreadingService** (`src/app/Services/ThreadingService.php`)
-
-**Zweck:** E-Mail → Thread-Matching
-
-**Logik:**
-1. Prüfe `In-Reply-To` Header → Finde Thread via `message_id`
-2. Prüfe `References` Header → Finde Thread-Chain
-3. Fallback: Betreff-Matching (`Re: Original Betreff`)
-4. Sonst: Neuen Thread erstellen
-
-**Methoden:**
-```php
-class ThreadingService {
-    public function assignEmailToThread(ParsedEmailDTO $email): Thread;
-    public function findThreadByMessageId(string $messageId): ?Thread;
-    public function findThreadBySubject(string $subject): ?Thread;
-}
-```
-
----
-
-#### **EmailSendService** (`src/app/Services/EmailSendService.php`)
-
-**Zweck:** E-Mail-Versand via SMTP
-
-**Features:**
-- Senden über gemeinsame Adresse (info@) - Workflow A
-- Senden über persönliche Adresse - Workflow C
-- Korrekte Threading-Header (In-Reply-To, References)
-- HTML-E-Mails mit Plain-Text-Fallback
-
-**Methoden:**
-```php
-class EmailSendService {
-    public function sendReply(
-        Thread $thread,
-        User $user,
-        string $bodyHtml,
-        string $fromEmail = 'info@'
-    ): bool;
-}
-```
-
----
-
-#### **CronService** (`src/app/Services/CronService.php`)
-
-**Zweck:** Webcron-Polling-Logik
-
-**Ablauf:**
-1. IMAP-Verbindung öffnen
-2. Neue Mails abrufen (unread, nicht in DB)
-3. Jede Mail parsen
-4. Threading-Logik anwenden
-5. In DB speichern
-6. Logger & Activity-Log
-
-**Methoden:**
-```php
-class CronService {
-    public function pollEmails(): PollResultDTO;
-}
-```
-
----
-
-## 8. Sicherheits-Architektur
-
-### 8.1 Threat-Modell
-
-**Potenzielle Bedrohungen:**
-
-1. **XSS (Cross-Site Scripting)** - E-Mail-Bodies können bösartiges HTML enthalten
-2. **CSRF (Cross-Site Request Forgery)** - Unberechtigte Aktionen
-3. **SQL-Injection** - Direkte DB-Zugriffe
-4. **Session-Hijacking** - Session-Cookies abfangen
-5. **Brute-Force-Attacken** - Login-Versuche
-6. **IMAP-Password-Exposure** - Sensible Daten in DB
-
-### 8.2 Sicherheitsmaßnahmen
-
-#### **1. Datenverschlüsselung (Priority #1)**
-
-**Problem:** IMAP/SMTP-Passwörter in Datenbank
-
-**Lösung:**
-```php
-class EncryptionService {
-    private string $key; // Aus .env, 32 Bytes (AES-256)
-    
-    public function encrypt(string $data): string {
-        $iv = openssl_random_pseudo_bytes(16); // Zufälliger IV
-        $encrypted = openssl_encrypt($data, 'AES-256-CBC', $this->key, 0, $iv);
-        return base64_encode($iv . $encrypted); // IV + Encrypted Data
-    }
-    
-    public function decrypt(string $encrypted): string {
-        $data = base64_decode($encrypted);
-        $iv = substr($data, 0, 16);
-        $ciphertext = substr($data, 16);
-        return openssl_decrypt($ciphertext, 'AES-256-CBC', $this->key, 0, $iv);
-    }
-}
-```
-
-**Key-Management:**
-- Key in `.env`: `ENCRYPTION_KEY=base64:...` (32 Bytes)
-- Key NIEMALS in Git committen
-- Key-Rotation alle 6 Monate (Dokumentiert in `docs/admin/deployment.md`)
-- Backup des Keys sicher speichern (außerhalb Webserver)
-
----
-
-#### **2. XSS-Prevention**
-
-**Problem:** E-Mail-Bodies können `<script>` Tags enthalten
-
-**Lösung:**
-```php
-use HTMLPurifier;
-
-class HtmlSanitizer {
-    private HTMLPurifier $purifier;
-    
-    public function sanitize(string $html): string {
-        $config = HTMLPurifier_Config::createDefault();
-        $config->set('HTML.Allowed', 'p,br,strong,em,ul,ol,li,a[href],img[src|alt]');
-        $config->set('URI.AllowedSchemes', ['http' => true, 'https' => true, 'mailto' => true]);
-        
-        $this->purifier = new HTMLPurifier($config);
-        return $this->purifier->purify($html);
-    }
-}
-```
-
-**CSP-Header:**
-```php
-// In Middleware
-header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'");
-```
-
----
-
-#### **3. CSRF-Protection**
-
-**Lösung:** Token-basiert in allen Forms
-
-```php
-// Session: Token generieren
-$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-
-// Form:
-<input type="hidden" name="csrf_token" value="<?= $_SESSION['csrf_token'] ?>">
-
-// Middleware: Validierung
-if (!hash_equals($_SESSION['csrf_token'] ?? '', $_POST['csrf_token'] ?? '')) {
-    throw new SecurityException('CSRF token mismatch');
-}
-```
-
----
-
-#### **4. SQL-Injection Prevention**
-
-**Lösung:** Eloquent ORM (verwendet Prepared Statements)
-
-```php
-// ✅ SICHER: Eloquent
-Thread::where('id', $_GET['id'])->first();
-
-// ❌ UNSICHER: Raw Query
-DB::raw("SELECT * FROM threads WHERE id = " . $_GET['id']);
-```
-
----
-
-#### **5. Session-Management**
-
-```php
-// Session-Config
-ini_set('session.cookie_httponly', '1');    // Kein JavaScript-Zugriff
-ini_set('session.cookie_secure', '1');      // Nur über HTTPS
-ini_set('session.cookie_samesite', 'Strict'); // CSRF-Protection
-ini_set('session.gc_maxlifetime', '1800');  // 30 Min Timeout
-
-// Session-Regeneration nach Login
-session_regenerate_id(true);
-```
-
----
-
-#### **6. Rate-Limiting**
-
-```php
-class RateLimiter {
-    public function checkLoginAttempts(string $username): bool {
-        $key = "login_attempts:$username";
-        $attempts = $this->cache->get($key, 0);
-        
-        if ($attempts >= 5) {
-            return false; // Blocked
-        }
-        
-        $this->cache->set($key, $attempts + 1, 900); // 15 Min
-        return true;
-    }
-}
-```
-
----
-
-#### **7. Webcron-Authentifizierung**
-
-```php
-// .env
-WEBCRON_SECRET_TOKEN=random_64_char_token_here
-
-// webhooks/poll-emails.php
-$token = $_GET['token'] ?? '';
-if (!hash_equals($_ENV['WEBCRON_SECRET_TOKEN'], $token)) {
-    http_response_code(403);
-    die('Unauthorized');
-}
-```
-
----
-
-## 9. Deployment-Architektur
-
-### 9.1 Shared-Hosting-Setup
-
-```
-Shared Hosting (Webspace)
-├── public_html/               ← DocumentRoot
-│   └── ci-inbox/
-│       ├── index.php          ← Symlink zu ../private/src/public/index.php
-│       ├── .htaccess          ← Rewrite-Rules
-│       └── assets/            ← Symlink zu ../private/src/public/assets/
-│
-└── private/                   ← Außerhalb DocumentRoot!
-    ├── ci-inbox/
-    │   ├── src/               ← Codebase
-    │   ├── data/              ← Runtime-Daten (nicht im Web!)
-    │   ├── logs/              ← Log-Dateien
-    │   ├── .env               ← Konfiguration (NICHT im Git!)
-    │   ├── composer.json
-    │   └── vendor/
-    └── backups/               ← DB-Backups
-```
-
-### 9.2 Webserver-Konfiguration
-
-#### Apache (.htaccess)
-```apache
-# public_html/ci-inbox/.htaccess
-
-RewriteEngine On
-
-# Redirect HTTP → HTTPS
-RewriteCond %{HTTPS} off
-RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
-
-# Redirect alles zu index.php (außer existierende Dateien)
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule ^ index.php [QSA,L]
-
-# Security Headers
-<IfModule mod_headers.c>
-    Header set X-Frame-Options "SAMEORIGIN"
-    Header set X-Content-Type-Options "nosniff"
-    Header set X-XSS-Protection "1; mode=block"
-    Header set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'"
-</IfModule>
-```
-
-### 9.3 Webcron-Setup (cronjob.de)
-
-**Schritt 1:** Account bei cronjob.de / cron-job.org erstellen
-
-**Schritt 2:** Cronjob anlegen:
-- URL: `https://ci-inbox.example.com/webhooks/poll-emails.php?token=SECRET_TOKEN_HERE`
-- Interval: Alle 5-15 Minuten
-- Methode: GET oder POST
-- Timeout: 30 Sekunden
-
-**Schritt 3:** Secret Token in `.env`:
-```
-WEBCRON_SECRET_TOKEN=random_64_char_token_generate_via_openssl
-```
-
-**Token generieren:**
-```bash
-openssl rand -hex 32
-```
-
----
-
-## 10. Skalierungsplanung
-
-### 10.1 Aktuelle Skalierung (MVP - v1.0)
-
-**Zielgruppe:** 3-7 User
-
-**Hardware:**
-- Shared Hosting (1-2 CPU-Cores)
-- 512 MB - 1 GB RAM
-- 5-10 GB Speicher
-- MySQL Shared-Instanz
-
-**Traffic:**
-- ~50-100 Requests/Stunde
-- Webcron: 12 Polls/Stunde (alle 5 Min)
-- UI-Polling: 7 User × 4 Polls/Min = 28 Requests/Min
-
-**Bottlenecks:**
-- IMAP-Polling (kann bis 30s dauern)
-- HTML-Sanitization (CPU-intensiv)
-
----
-
-### 10.2 Mittlere Skalierung (v2.0 - 20-50 User)
-
-**Änderungen:**
-1. **VPS statt Shared Hosting**
-   - 2-4 CPU-Cores
-   - 2-4 GB RAM
-   - Eigener MySQL-Server
-
-2. **Caching-Layer einführen:**
-   - Redis für Sessions
-   - Redis für Config-Cache
-   - APCu für Opcode-Cache
-
-3. **Async-Polling:**
-   - Queue-System (Redis Queue)
-   - Background-Worker für E-Mail-Processing
-
-4. **CDN für Assets:**
-   - CloudFlare/Bunny CDN für CSS/JS/Images
-
-**Migration:**
-- Dank Repository-Pattern: Einfach!
-- `ThreadRepository`, `EloquentEmailRepository` bleiben gleich
-- Nur Infrastructure-Layer ändert sich
-
----
-
-### 10.3 Große Skalierung (v3.0+ - 100+ User)
-
-**Änderungen:**
-1. **Multi-Server-Setup:**
-   - Load-Balancer (Nginx)
-   - 2-4 App-Server (PHP-FPM)
-   - Dedizierter MySQL-Server (Master-Slave-Replication)
-   - Redis-Cluster (Sessions, Cache, Queues)
-
-2. **Microservices:**
-   - IMAP-Polling-Service (separater Worker)
-   - E-Mail-Send-Service (separater Worker)
-   - WebSocket-Server (für Echtzeit-Updates)
-
-3. **Datenbank-Optimierung:**
-   - Sharding nach Team/Mandant
-   - Read-Replicas für Reports
-   - Archive-Tabellen für alte Threads
-
-**Migration:**
-- Repository-Pattern erlaubt schrittweise Migration
-- Services bleiben unverändert (Layer-Abstraktion!)
-
----
-
-## Zusammenfassung
-
-### Architektur-Highlights:
-
-1. ✅ **Layer-Abstraktion** - Business Logic unabhängig von Implementation
-2. ✅ **Repository-Pattern** - Einfache DB-Migration (MySQL → MongoDB)
-3. ✅ **Modul-System** - Plugin-Architektur für Erweiterbarkeit
-4. ✅ **SOLID-Prinzipien** - Saubere, wartbare Codebase
-5. ✅ **Security-First** - Verschlüsselung, XSS-Protection, CSRF-Tokens
-6. ✅ **KI-freundlich** - Klare Interfaces, Standalone-Komponenten
-7. ✅ **Skalierbar** - Von 7 Usern bis 100+ User ohne Rewrite
-
----
-
-## 11. Implementierte Patterns (M0 Foundation) ✅
-
-**Stand:** 17. November 2025 - M0 Complete
-
-### 11.1 Dependency Injection Container (PHP-DI)
-
-**Pattern:** Service Container mit Auto-Wiring
-
-**Implementierung:**
-```
-src/core/Container.php          # Wrapper für PHP-DI
-src/config/container.php        # Service Definitions
-```
-
-**Verwendung:**
-```php
-use CiInbox\Core\Container;
-
-$container = Container::getInstance();
-$logger = $container->get(LoggerService::class);
-$config = $container->get(ConfigService::class);
-```
-
-**Registrierte Services (M0):**
-- LoggerService (Monolog-Wrapper)
-- ConfigService (ENV + PHP Configs)
-- EncryptionService (AES-256-CBC)
-- HookManager (Event System)
-- ModuleLoader (Auto-Discovery)
-
-**Siehe:** `src/config/container.php` für alle Definitions
-
----
-
-### 11.2 Hook System (Event-Driven Architecture)
-
-**Pattern:** Observer Pattern für Module-Kommunikation
-
-**Implementierung:**
-```
-src/core/HookManager.php        # 70 lines
-```
-
-**Verwendung:**
-```php
-// Register Hook
-$hookManager->register('module.loaded', function($data) {
-    $logger->info('Module loaded', $data);
+// Hook registrieren
+$hookManager->register('onError', function (\Throwable $e) {
+    $this->logger->error('Unhandled exception', ['exception' => $e->getMessage()]);
 });
 
-// Trigger Hook
-$hookManager->trigger('module.loaded', [
-    'module' => 'logger',
-    'version' => '1.0.0'
-]);
+// Hook triggern
+$hookManager->execute('onError', $exception);
 ```
-
-**Vorteile:**
-- Lose Kopplung zwischen Modulen
-- Erweiterbar ohne Core-Änderungen
-- KI kann neue Hooks hinzufügen
-
-**Geplante Hooks (M1+):**
-- `imap.email_fetched` - Wenn neue E-Mail abgeholt wurde
-- `thread.created` - Wenn neuer Thread erstellt wurde
-- `thread.assigned` - Wenn Thread zugewiesen wurde
-- `label.applied` - Wenn Label angewendet wurde
 
 ---
 
-### 11.3 Module Auto-Discovery
+## 7. Application Layer
 
-**Pattern:** Convention over Configuration
+### 7.1 Controllers (19)
 
-**Implementierung:**
-```
-src/core/ModuleLoader.php       # 95 lines
+Controller sind **dünn** — sie validieren Requests und delegieren sofort an Services:
+
+```php
+// Standard-Pattern
+$app->post('/api/threads/{id}/assign', function ($request, $response, $args) use ($container) {
+    $service = $container->get(ThreadApiService::class);
+    
+    try {
+        $result = $service->assignThread((int)$args['id'], $data['user_id']);
+        return jsonResponse($response, ['success' => true, 'data' => $result]);
+    } catch (Exception $e) {
+        return jsonResponse($response, ['error' => $e->getMessage()], 500);
+    }
+});
 ```
 
-**Modul-Struktur:**
-```
-src/modules/{module_name}/
-├── module.json                 # Manifest (Name, Version, Dependencies)
-├── src/                        # PHP Code
-├── config/                     # Config Files
-├── tests/                      # Tests
-└── README.md                   # Documentation
-```
+**Controller-Katalog:**
 
-**module.json Beispiel:**
-```json
-{
-  "name": "logger",
-  "version": "1.0.0",
-  "description": "Logging System (PSR-3)",
-  "dependencies": [],
-  "hooks": ["app.boot"],
-  "services": ["LoggerService"]
+| Controller | Service | API-Gruppe |
+|-----------|---------|------------|
+| `ThreadController` | `ThreadApiService`, `ThreadBulkService` | `/api/threads` |
+| `EmailController` | `EmailSendService` | `/api/emails` |
+| `LabelController` | `LabelService` | `/api/labels` |
+| `UserController` | `UserService` | `/api/users` (Admin) |
+| `UserProfileController` | `UserProfileService` | `/api/user/profile` |
+| `PersonalImapAccountController` | `PersonalImapAccountService` | `/api/user/imap-accounts` |
+| `SignatureController` | `SignatureService` | `/api/user/signatures` |
+| `TwoFactorController` | `TwoFactorAuthService` | `/api/user/2fa` |
+| `ImapController` | `ImapSyncService` | `/api/imap` |
+| `WebhookController` | `WebhookService` | `/api/webhooks` |
+| `SystemHealthController` | `SystemHealthService` | `/api/system` |
+| `SystemSettingsController` | `SystemSettingsService` | `/api/admin/settings` |
+| `CronMonitorController` | `CronMonitorService` | `/api/admin/cron` |
+| `DatabaseAdminController` | `DatabaseAdminService` | `/api/admin/database` |
+| `LoggerAdminController` | `LoggerAdminService` | `/api/admin/logger` |
+| `OAuthAdminController` | `OAuthAdminService` | `/api/admin/oauth` |
+| `HealthAdminController` | `HealthAdminService` | `/api/admin/health` |
+| `OAuthController` | `OAuthService` | `/oauth/*` (Public) |
+| `AuthController` | — | Utility (Login/Logout UI in Standalone-Seiten) |
+
+### 7.2 Services (23)
+
+Services beinhalten die **gesamte Business Logic** und orchestrieren Repository-Aufrufe:
+
+```php
+class ThreadApiService {
+    public function __construct(
+        private ThreadRepositoryInterface $threadRepo,
+        private EmailRepositoryInterface $emailRepo,
+        private NoteRepositoryInterface $noteRepo,
+        private LoggerService $logger,
+        private WebhookService $webhookService
+    ) {}
+    
+    public function assignThread(int $threadId, int $userId): Thread {
+        $thread = $this->threadRepo->find($threadId);
+        // ... Business Logic ...
+        $this->logger->info('Thread assigned', ['thread_id' => $threadId, 'user' => $userId]);
+        return $thread;
+    }
 }
 ```
 
-**Vorteile:**
-- Neue Module ohne Core-Änderungen
-- Dependency-Management auf Modul-Ebene
-- KI kann Module unabhängig entwickeln
+### 7.3 Repositories (7 Paare)
 
-**Implementierte Module (M0):**
-- `logger` (PSR-3 Logging)
-- `config` (ENV + PHP Configs)
-- `encryption` (AES-256-CBC)
+Jedes Repository besteht aus einem **Interface** und einer **Eloquent-Implementierung**:
 
----
+| Interface | Implementierung | Methoden |
+|-----------|----------------|----------|
+| `ThreadRepositoryInterface` | `ThreadRepository` | CRUD, Filtering, Sorting, Status |
+| `EmailRepositoryInterface` | `EloquentEmailRepository` | CRUD, Thread-Zuordnung, Duplikat-Check |
+| `NoteRepositoryInterface` | `EloquentNoteRepository` | CRUD, Thread-Notes |
+| `LabelRepositoryInterface` | `LabelRepository` | CRUD, Thread-Label-Zuordnung (16 Methoden) |
+| `ImapAccountRepositoryInterface` | `ImapAccountRepository` | CRUD, Account-Status (14 Methoden) |
+| `SystemSettingRepositoryInterface` | `SystemSettingRepository` | get/set/delete, Verschlüsselung (6 Methoden) |
+| `SignatureRepositoryInterface` | `SignatureRepository` | CRUD, Default-Signatur (10 Methoden) |
 
-### 11.4 Application Bootstrap Pattern
+### 7.4 Models (14)
 
-**Pattern:** Front Controller + Application Class
+Eloquent Active Record Models mit Relationships:
 
-**Implementierung:**
-```
-src/core/Application.php        # 125 lines - Main Bootstrap
-src/public/index.php            # 20 lines - Entry Point
-```
+| Model | Tabelle | Wichtige Relationships |
+|-------|---------|----------------------|
+| `User` | `users` | hasMany(ImapAccount, Signature), belongsToMany(Thread) |
+| `Thread` | `threads` | hasMany(Email, InternalNote), belongsToMany(User, Label) |
+| `Email` | `emails` | belongsTo(Thread) |
+| `InternalNote` | `internal_notes` | belongsTo(Thread, User) |
+| `Label` | `labels` | belongsToMany(Thread) |
+| `ImapAccount` | `imap_accounts` | belongsTo(User) |
+| `Signature` | `signatures` | belongsTo(User) |
+| `ThreadAssignment` | `thread_assignments` | Pivot (Thread↔User) |
+| `Webhook` | `webhooks` | hasMany(WebhookDelivery) |
+| `WebhookDelivery` | `webhook_deliveries` | belongsTo(Webhook) |
+| `SystemSetting` | `system_settings` | — |
+| `CronExecution` | `cron_executions` | — |
+| `OAuthProvider` | `oauth_providers` | — |
+| `BaseModel` | — | Basis-Klasse mit Timestamps |
 
-**Bootstrap-Ablauf:**
-```
-1. Load .env (Dotenv)
-2. Initialize Container (PHP-DI)
-3. Register Services (container.php)
-4. Setup Database (Eloquent Capsule)
-5. Load Modules (ModuleLoader)
-6. Initialize Hooks (HookManager)
-7. Load Routes (api.php, web.php)
-8. Run Slim Application
-```
+### 7.5 Middleware (5)
 
-**Vorteile:**
-- Einheitlicher Entry-Point
-- Testbar (Application-Instanz mockbar)
-- KI kann Bootstrap erweitern ohne index.php zu ändern
+Middleware-Stack für API-Routen (LIFO-Ausführung):
 
-**Siehe:** `src/core/Application.php` für Details
+| # | Middleware | Scope | Verantwortung |
+|---|-----------|-------|---------------|
+| 1 | `SecurityHeadersMiddleware` | Global | X-Frame-Options, CSP, X-Content-Type-Options, Referrer-Policy |
+| 2 | `RateLimitMiddleware` | Alle API-Gruppen (24) | 100 Requests/60s pro IP, File-basierter Storage, 429 Response |
+| 3 | `AuthMiddleware` | Alle authentifizierten Routes | Session-Validierung, 8h Timeout, User-Attribute auf Request |
+| 4 | `AdminMiddleware` | Admin-Routen | `user_role === 'admin'` prüfen, 403 Response |
+| 5 | `CsrfMiddleware` | Alle API-Gruppen (24) | X-CSRF-Token Header validieren, POST/PUT/DELETE/PATCH, Webhook-Exemptions |
 
----
+### 7.6 Observers (2)
 
-### 11.5 Database Schema (Eloquent ORM)
-
-**Pattern:** Active Record + Relationships
-
-**Implementierte Tabellen (7):**
-
-#### 1. users
-```php
-id, email, password_hash, name, role, is_active, last_login_at
-```
-
-#### 2. imap_accounts
-```php
-id, user_id, email, imap_host, imap_port, imap_username,
-password_encrypted, encryption, is_default
-```
-
-#### 3. threads
-```php
-id, subject, participants (JSON), preview, status,
-last_message_at, message_count, has_attachments
-```
-
-#### 4. emails
-```php
-id, thread_id, message_id, in_reply_to, from, to, cc,
-subject, body_plain, body_html, attachments (JSON), sent_at
-```
-
-#### 5. labels
-```php
-id, name, color, display_order
-```
-
-#### 6. thread_assignments (Pivot)
-```php
-id, thread_id, user_id, assigned_at
-```
-
-#### 7. thread_labels (Pivot)
-```php
-id, thread_id, label_id, applied_at
-```
-
-**Eloquent Models:**
-```
-src/app/Models/
-├── BaseModel.php               # Base mit Timestamps
-├── User.php
-├── ImapAccount.php
-├── Thread.php
-├── Email.php
-└── Label.php
-```
-
-**Relationships:**
-```php
-// User Model
-public function imapAccounts(): HasMany
-public function assignedThreads(): BelongsToMany
-
-// Thread Model
-public function emails(): HasMany
-public function labels(): BelongsToMany
-public function assignedUsers(): BelongsToMany
-
-// Email Model
-public function thread(): BelongsTo
-```
-
-**Lesson Learned:** Pivot-Tables ohne `withTimestamps()` wenn keine created_at/updated_at Spalten
-
-**Siehe:** `database/migrations/*.php` für Migrationen
+| Observer | Model | Zweck |
+|----------|-------|-------|
+| `EmailObserver` | `Email` | Automatische Thread-Metadaten-Updates bei E-Mail-Operationen |
+| `ThreadAssignmentObserver` | `ThreadAssignment` | Thread-Status-Updates bei Zuweisungsänderungen |
 
 ---
 
-### 11.6 Configuration Management
+## 8. Frontend-Architektur
 
-**Pattern:** Environment-based + Type-Safe Getters
+### 8.1 CSS-Architektur (ITCSS)
 
-**Implementierung:**
+Einheitliche CSS-Verwaltung via **ITCSS** (Inverted Triangle CSS):
+
 ```
-src/modules/config/src/ConfigService.php    # 270 lines
+src/public/assets/css/
+├── main.css                        # Single Entry Point (33 @imports)
+├── 1-settings/_variables.css       # CSS Custom Properties
+├── 3-generic/_reset.css            # Browser-Reset
+├── 4-elements/                     # Basis-Elemente
+│   ├── _typography.css
+│   └── _forms.css
+├── 5-objects/_layout.css           # Strukturelle Patterns
+├── 6-components/                   # UI-Komponenten (26 Dateien)
+│   ├── _header.css, _sidebar.css, _button.css, _badge.css, ...
+│   ├── _thread-list.css, _thread-detail.css, _inbox-view.css
+│   ├── _label-picker.css, _label-filter.css, _status-picker.css
+│   ├── _email-composer.css, _modal.css, _toast.css, _fab.css
+│   ├── _admin.css, _settings.css, _auth.css
+│   ├── _system-health.css, _user-management.css
+│   └── _skeleton.css, _keyboard-shortcuts.css, _onboarding.css
+├── 7-utilities/
+│   ├── _utilities.css
+│   └── _accessibility.css
+└── (modules/theme/assets/)
+    └── theme-dark.css              # Dark Mode (via main.css importiert)
 ```
 
-**Features:**
-- ✅ phpdotenv Integration (.env Loader)
-- ✅ Dot-notation (database.connections.mysql.host)
-- ✅ Type-Safe Getters (getString, getInt, getBool, getArray)
-- ✅ Default-Values Support
-- ✅ Validation mit Exceptions
-- ✅ Cached (Singleton)
-
-**Config-Dateien:**
-```
-src/modules/config/config/
-├── app.config.php              # Application Settings
-├── database.config.php         # DB Connections
-└── logger.config.php           # Logging Settings
-```
-
-**Verwendung:**
+**Alle Seiten** nutzen einheitlich `main.css` als einzigen Stylesheet-Import:
 ```php
-$config = $container->get(ConfigService::class);
-
-$dbHost = $config->getString('database.connections.mysql.host');
-$dbPort = $config->getInt('database.connections.mysql.port', 3306);
-$debug = $config->getBool('app.debug', false);
+<link rel="stylesheet" href="/assets/css/main.css<?= asset_version() ?>">
 ```
 
-**Siehe:** `src/modules/config/README.md` für Details
+### 8.2 JavaScript-Architektur
 
----
+**Pattern:** IIFE-Module mit `window.*` Globals (kein ES Module System).
 
-### 11.7 Logging System (PSR-3)
-
-**Pattern:** Monolog + Custom Formatters
-
-**Implementierung:**
-```
-src/modules/logger/src/LoggerService.php            # 186 lines
-src/modules/logger/src/Formatters/JsonFormatter.php # JSON Format
-src/modules/logger/src/Handlers/RotatingFileHandler.php # 30 Tage
-```
-
-**Features:**
-- ✅ PSR-3 kompatibel (debug, info, warning, error)
-- ✅ Custom Levels (success, failure, announcement)
-- ✅ JSON-Format mit Backtrace
-- ✅ Tägliche Rotation (30 Tage Retention)
-- ✅ Exception-Handling
-- ✅ Performance: < 1ms/Log
-
-**Verwendung:**
-```php
-$logger = $container->get(LoggerService::class);
-
-$logger->info('User logged in', ['user_id' => 123]);
-$logger->success('Thread assigned', ['thread_id' => 456]);
-$logger->error('IMAP connection failed', ['host' => 'imap.example.com']);
-$logger->exception($exception, ['context' => 'data']);
-```
-
-**Log-Format (JSON):**
-```json
-{
-  "timestamp": "2025-11-17T12:30:45+01:00",
-  "level": "INFO",
-  "message": "User logged in",
-  "context": {"user_id": 123},
-  "backtrace": ["file": "...", "line": 42],
-  "memory_usage": "2.5 MB",
-  "execution_time": "0.15 ms"
-}
-```
-
-**Siehe:** `src/modules/logger/README.md` für Details
-
----
-
-### 11.8 Encryption Service
-
-**Pattern:** OpenSSL Wrapper (AES-256-CBC)
-
-**Implementierung:**
-```
-src/modules/encryption/src/EncryptionService.php    # 220 lines
-```
-
-**Features:**
-- ✅ AES-256-CBC Encryption
-- ✅ Random IV per Encryption
-- ✅ Base64-encoded Output (`iv::encrypted`)
-- ✅ Config Integration (ENCRYPTION_KEY aus .env)
-- ✅ Exception-based Error-Handling
-- ✅ Key-Validation
-
-**Verwendung:**
-```php
-$encryption = $container->get(EncryptionService::class);
-
-$encrypted = $encryption->encrypt('sensitive_password');
-// Output: "base64_iv::base64_encrypted_data"
-
-$decrypted = $encryption->decrypt($encrypted);
-// Output: "sensitive_password"
-```
-
-**Anwendungsfälle:**
-- IMAP-Passwörter (imap_accounts.password_encrypted)
-- API-Tokens
-- Sensible User-Daten
-
-**Siehe:** `src/modules/encryption/README.md` für Details
-
----
-
-### 11.9 Frontend JavaScript Architektur (M3)
-
-**Pattern:** Modulares IIFE-Pattern mit globalen Namespaces
-
-**Aktualisiert:** 28. November 2025
-
-**Implementierung:**
 ```
 src/public/assets/js/
-├── modules/                     # Modulare JS-Komponenten
-│   ├── api-client.js           # Zentralisierte API-Aufrufe (Fetch)
-│   ├── ui-components.js        # Wiederverwendbare UI (Dialoge, Toasts, Picker)
-│   ├── thread-renderer.js      # HTML-Generierung für Thread-Details
-│   └── inbox-manager.js        # Event-Handler & Inbox-Steuerung
-├── email-composer.js           # E-Mail-Editor (Quill.js Integration)
-├── theme-switcher.js           # Dark/Light Mode Toggle
+├── utils.js                    # Shared Utilities (escapeHtml)
+├── csrf-protection.js          # Globaler fetch()-Interceptor für CSRF
+├── inbox-app.js                # Inbox-Applikationslogik (IIFE, extrahiert aus inbox.php)
+├── modules/
+│   ├── api-client.js           # Zentraler Fetch-Wrapper (ApiClient)
+│   ├── ui-components.js        # Dialoge, Toasts, Picker (UiComponents)
+│   ├── thread-renderer.js      # Thread-Detail HTML-Generierung
+│   ├── inbox-manager.js        # Event-Handler, Inbox-Steuerung
+│   ├── error-handler.js        # Error-Handling & Reporting
+│   ├── keyboard-shortcuts.js   # Tastatur-Navigation
+│   ├── skeleton-loader.js      # Skeleton-Loading-States
+│   ├── accessibility.js        # A11Y-Verbesserungen
+│   └── user-onboarding.js      # Onboarding-Flow
+├── email-composer.js           # Quill.js E-Mail-Editor
+├── theme-switcher.js           # Dark/Light-Mode Toggle
 ├── user-settings.js            # Benutzereinstellungen
 ├── admin-settings.js           # Admin-Dashboard
 └── user-management.js          # Benutzerverwaltung (Admin)
 ```
 
-**Modul-Struktur (IIFE-Pattern):**
-```javascript
-const ModuleName = (function() {
-    'use strict';
-    
-    // Private state
-    let privateVar = null;
-    
-    // Private functions
-    function privateHelper() { }
-    
-    // Public API
-    return {
-        publicMethod,
-        anotherMethod
-    };
-})();
+### 8.3 JS-Lade-Reihenfolge
 
-// Global verfügbar machen
-window.ModuleName = ModuleName;
+In jeder PHP-Seite:
+```html
+<head>
+    <meta name="csrf-token" content="<?= $_SESSION['csrf_token'] ?? '' ?>">
+    <link rel="stylesheet" href="/assets/css/main.css<?= asset_version() ?>">
+</head>
+<body>
+    <!-- ... HTML ... -->
+    <script src="/assets/js/csrf-protection.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/utils.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/modules/api-client.js<?= asset_version() ?>"></script>
+    <!-- ... weitere JS ... -->
+</body>
 ```
 
-**Abhängigkeiten:**
+**Wichtig:**
+1. `csrf-protection.js` muss **vor allen anderen** Scripts geladen werden — es wrappt `window.fetch()` und fügt automatisch `X-CSRF-Token` Header an mutating Requests hinzu.
+2. `utils.js` stellt `window.escapeHtml()` bereit — die kanonische, null-sichere Implementation, die von allen Modulen genutzt wird.
+3. `api-client.js` setzt zusätzlich explizit CSRF-Header (Defense-in-Depth).
+
+### 8.4 JS-Modul-Abhängigkeiten
+
 ```
+csrf-protection.js ← Muss als erstes laden (wraps fetch)
+utils.js           ← Stellt escapeHtml() bereit
+
 inbox-manager.js
     ├── ApiClient (api-client.js)
     ├── UiComponents (ui-components.js)
@@ -1638,62 +616,398 @@ ui-components.js
     └── ApiClient (api-client.js)
 
 thread-renderer.js
-    └── (standalone, keine Abhängigkeiten)
+    └── escapeHtml (utils.js via window.escapeHtml)
+
+inbox-app.js
+    ├── ApiClient (api-client.js)
+    ├── UiComponents (ui-components.js)
+    ├── ThreadRenderer (thread-renderer.js)
+    └── escapeHtml (utils.js via window.escapeHtml)
 
 api-client.js
-    └── (standalone, Fetch API Wrapper)
+    └── escapeHtml (utils.js via window.escapeHtml)
 ```
 
-**Globale Verfügbarkeit:**
-```javascript
-// Alle Module sind global zugänglich
-window.ApiClient          // API-Aufrufe
-window.UiComponents       // UI-Dialoge, Toasts
-window.ThreadRenderer     // Thread-Detail Rendering
-window.InboxManager       // Inbox-Steuerung
+### 8.5 Cache-Busting
 
-// Backwards Compatibility Aliases
-window.showConfirmDialog   = UiComponents.showConfirmDialog
-window.showSuccessMessage  = UiComponents.showSuccessMessage
-window.showAssignmentPicker = UiComponents.showAssignmentPicker
-// etc.
-```
+**Zentrale Konfiguration** in `src/config/version.php`:
 
-**Error Handling:**
-- Netzwerkfehler werden in `ApiClient.request()` abgefangen
-- Alle async Funktionen haben try/catch
-- Fehler werden via `UiComponents.showErrorMessage()` angezeigt
-- Console-Logging für Debugging
+```php
+const ASSET_VERSION = '1.0.0';
 
-**Browser-Kompatibilität:**
-- ✅ Firefox 55+ (IntersectionObserver, ES6+)
-- ✅ Chrome 51+ (IntersectionObserver, ES6+)
-- ❌ Internet Explorer (nicht unterstützt)
-- ❌ Safari (nicht getestet/unterstützt)
-
-**Feature Detection:**
-```javascript
-// IntersectionObserver für Auto-Read
-if (!('IntersectionObserver' in window)) {
-    console.warn('IntersectionObserver not supported');
-    return;
+function asset_version(): string {
+    if (getenv('APP_ENV') === 'production') {
+        return '?v=' . ASSET_VERSION;
+    }
+    return '?v=' . time();  // Dynamisch in Development
 }
 ```
 
----
-
-### Nächste Schritte:
-
-1. ✅ M0 Foundation Complete
-2. ✅ Architecture.md aktualisiert (Implementierte Patterns)
-3. ✅ `codebase.md` aktualisiert (Dev-Setup, Code-Konventionen)
-4. ✅ `M1-Preparation.md` erstellt (Quick-Start für M1)
-5. 🔴 **M1 Sprint 1.1 starten: IMAP-Client-Modul!**
+**Alle** CSS/JS-Includes nutzen `<?= asset_version() ?>`. Keine Ausnahmen.
 
 ---
 
-**Ende der Architektur-Dokumentation**
+## 9. Sicherheits-Architektur
 
-*Dieses Dokument wird bei Architektur-Änderungen aktualisiert.*  
-*Bei Fragen: Siehe `docs/dev/roadmap.md` für Sprint-Plan und `docs/dev/codebase.md` für Entwicklungs-Setup.*  
-*Für M1 Start: Siehe `docs/dev/M1-Preparation.md` für Quick-Context.*
+### 9.1 Sicherheitsschichten-Übersicht
+
+```
+┌───────────────────────────────────────────────────────┐
+│ 1. TRANSPORT: HTTPS (TLS) via Apache/Nginx            │
+├───────────────────────────────────────────────────────┤
+│ 2. HTTP-HEADERS: SecurityHeadersMiddleware (global)   │
+│    X-Frame-Options: SAMEORIGIN                        │
+│    X-Content-Type-Options: nosniff                    │
+│    Content-Security-Policy: default-src 'self'        │
+│    Referrer-Policy: strict-origin-when-cross-origin   │
+│    Permissions-Policy: camera=(), microphone=()       │
+├───────────────────────────────────────────────────────┤
+│ 3. RATE LIMITING: RateLimitMiddleware                 │
+│    100 Requests/60s pro IP (File-basiert)             │
+│    Header: X-RateLimit-Limit, X-RateLimit-Remaining   │
+├───────────────────────────────────────────────────────┤
+│ 4. AUTHENTIFIZIERUNG: AuthMiddleware                  │
+│    Session-basiert, 8h Timeout, Regeneration bei Login│
+├───────────────────────────────────────────────────────┤
+│ 5. AUTORISIERUNG: AdminMiddleware                     │
+│    Role-based (user/admin), 403 bei Verletzung        │
+├───────────────────────────────────────────────────────┤
+│ 6. CSRF: CsrfMiddleware + csrf-protection.js          │
+│    Session-Token, X-CSRF-Token Header                 │
+│    Automatisch für POST/PUT/DELETE/PATCH               │
+│    Webhook-Pfade ausgenommen                          │
+├───────────────────────────────────────────────────────┤
+│ 7. INPUT: Eloquent (Prepared Statements), HTMLPurifier│
+├───────────────────────────────────────────────────────┤
+│ 8. VERSCHLÜSSELUNG: AES-256-CBC für IMAP-Passwörter  │
+│    Key in .env, Random IV pro Operation               │
+├───────────────────────────────────────────────────────┤
+│ 9. OUTPUT: escapeHtml() für alle User-Inhalte         │
+│    Zentralisiert in utils.js                          │
+└───────────────────────────────────────────────────────┘
+```
+
+### 9.2 CSRF-Schutz (Detail)
+
+**Backend:**
+- `CsrfMiddleware` validiert `X-CSRF-Token` Header bei POST/PUT/DELETE/PATCH
+- Token wird aus `$_SESSION['csrf_token']` gelesen
+- Webhook-Pfade (`/webhooks/*`, `/api/webhooks/poll-emails`) sind ausgenommen
+- Bei Mismatch: 403 Response mit `csrf_token_mismatch` Error
+
+**Frontend:**
+- CSRF-Token wird in `<meta name="csrf-token">` Tag pro Seite gesetzt
+- `csrf-protection.js` wrappt `window.fetch()` und fügt Token automatisch hinzu
+- `api-client.js` setzt Token zusätzlich explizit (Defense-in-Depth)
+- Inline-Fetch-Calls in `inbox.php` und `backup-management.php` haben ebenfalls explizite Header
+
+### 9.3 Webcron-Authentifizierung
+
+```
+POST /webhooks/poll-emails?token=CRON_SECRET_TOKEN
+```
+- Token-Vergleich via `hash_equals()` (Timing-Attack-sicher)
+- In `Application.php` registriert (nicht im Slim-Middleware-Stack)
+- Optional: IP-Whitelist via `.env`
+
+### 9.4 Zwei-Faktor-Authentifizierung
+
+- `TwoFactorAuthService` mit TOTP-Support
+- Backup-Codes als Fallback
+- Setup/Enable/Disable/Verify Endpoints
+- Secrets via `EncryptionInterface` verschlüsselt gespeichert
+
+---
+
+## 10. Datenmodell
+
+### 10.1 Entity-Relationship-Diagramm
+
+```
+┌─────────────────┐     1:N      ┌─────────────────┐
+│     users        │◄────────────│  imap_accounts   │
+│                  │             │  (encrypted pwd) │
+│ id, email, name  │             └─────────────────┘
+│ role, password   │
+│ theme_mode       │     1:N      ┌─────────────────┐
+│                  │◄────────────│   signatures      │
+└─────┬───────────┘             └─────────────────┘
+      │
+      │ N:M (thread_assignments)
+      │
+┌─────▼───────────┐     1:N      ┌─────────────────┐
+│    threads       │◄────────────│     emails        │
+│                  │             │                   │
+│ id, subject      │             │ message_id        │
+│ status, sender   │             │ in_reply_to       │
+│ assigned_to      │             │ body_text/html    │
+│ last_activity_at │             └─────────────────┘
+└─────┬───────────┘
+      │
+      │ 1:N                        N:M (thread_labels)
+      │                                    │
+┌─────▼───────────┐             ┌──────────▼────────┐
+│ internal_notes   │             │     labels         │
+│                  │             │                    │
+│ note_text        │             │ name, color        │
+│ user_id, position│             │ display_order      │
+└─────────────────┘             └───────────────────┘
+
+┌─────────────────┐             ┌─────────────────┐
+│ system_settings  │             │ cron_executions  │
+│ key/value (enc)  │             │ status, duration │
+└─────────────────┘             └─────────────────┘
+
+┌─────────────────┐     1:N      ┌─────────────────┐
+│    webhooks      │◄────────────│webhook_deliveries│
+│ url, secret      │             │ status, response │
+└─────────────────┘             └─────────────────┘
+
+┌─────────────────┐
+│ oauth_providers  │
+│ provider, config │
+└─────────────────┘
+```
+
+### 10.2 Migrations
+
+23 sequenzielle Migrations in `database/migrations/` (001_ bis 023_):
+
+| Migration | Tabelle/Aktion |
+|-----------|---------------|
+| 001–007 | Basis-Tabellen: users, imap_accounts, threads, emails, labels, thread_assignments, thread_labels |
+| 008 | internal_notes |
+| 009 | webhooks |
+| 010–016 | Erweiterungen: sender_fields, position, archived_status, user_settings, signatures, thread_status_enum, system_settings, theme_mode |
+| 017–019 | cron_executions, webhook_deliveries, user_settings_extended |
+| 020 | Signature-Erweiterungen |
+| 021 | OAuth + Password Reset |
+| 022 | Two-Factor Authentication |
+| 023 | Labels Schema-Patch |
+
+**Ausführen:** `php database/migrate.php`  
+**Prüfen:** `php database/check-migrations.php`
+
+### 10.3 Performance-Indizes
+
+| Index | Tabelle | Zweck |
+|-------|---------|-------|
+| `idx_status` | threads | Inbox-Filter nach Status |
+| `idx_assigned_to` | threads | Filter nach Zuweisung |
+| `idx_last_activity` | threads | Sortierung |
+| `unique_imap_uid` | emails | Duplikat-Erkennung |
+| `idx_message_id` | emails | Threading-Logik |
+| `idx_thread_id` | emails, internal_notes | Thread-Detail-Abfragen |
+
+---
+
+## 11. Deployment-Architektur
+
+### 11.1 Shared-Hosting-Setup
+
+```
+Webspace/
+├── public_html/ci-inbox/      ← DocumentRoot
+│   ├── index.php              ← Entry Point (Slim)
+│   ├── .htaccess              ← Rewrite + Security Headers
+│   ├── login.php, inbox.php   ← Standalone-Seiten
+│   └── assets/                ← CSS/JS/Images
+│
+├── (außerhalb DocumentRoot)
+│   ├── src/                   ← Application Code
+│   ├── data/                  ← Runtime-Daten
+│   ├── logs/                  ← Strukturierte Logs
+│   ├── .env                   ← Konfiguration (NICHT in Git!)
+│   └── vendor/                ← Composer Dependencies
+```
+
+### 11.2 Webcron-Setup
+
+Externer Cron-Dienst (z.B. cronjob.de) ruft periodisch auf:
+```
+POST https://ci-inbox.example.com/webhooks/poll-emails?token=SECRET
+Intervall: 5–15 Minuten
+Timeout: 30 Sekunden
+```
+
+### 11.3 Umgebungsvariablen (.env)
+
+Wichtige Keys:
+```env
+APP_ENV=production|development
+APP_DEBUG=false|true
+APP_BASE_PATH=/ci-inbox
+
+DB_HOST=localhost
+DB_DATABASE=ci_inbox
+DB_USERNAME=...
+DB_PASSWORD=...
+
+ENCRYPTION_KEY=<64 hex chars>
+CRON_SECRET_TOKEN=<64 hex chars>
+```
+
+---
+
+## 12. Bekannte Architektur-Schulden
+
+Dokumentiert in `ARCHITECTURE-MAP.md` §22. Stand: Juli 2025 — 16 von 18 identifizierten Problemen behoben.
+
+> **DI-Entkopplung (Juli 2025):** Alle 23 Services und 7 Controllers nutzen ausschließlich Interfaces in Konstruktoren. Container.php: ~65 Bindings auf Interface-Keys migriert. Siehe ARCHITECTURE-MAP.md §22.4 J-N.
+
+### 12.1 Offen — Kritisch
+
+| # | Problem | Beschreibung | Impact |
+|---|---------|-------------|--------|
+| 1 | **10 Standalone-Seiten bypassen Slim** | `login.php`, `inbox.php`, etc. führen Session-Auth manuell durch | Duplizierte Auth-Logik, kein zentrales Routing, kein Middleware-Stack für HTML-Seiten |
+
+**Empfehlung:** Langfristig alle Seiten durch Slim-Routen mit Twig/PHP-Templates ersetzen.
+
+### 12.2 Offen — Mittel
+
+| # | Problem | Beschreibung |
+|---|---------|-------------|
+| 9 | **JS-Module als `window.*` Globals** | Kein ES Module System, Namespace-Kollisionsrisiko |
+| 11 | **Bootstrap 5.3 CDN auf user-management.php** | Einzige Seite mit externem CSS-Framework |
+
+### 12.3 Offen — Niedrig
+
+| # | Problem | Beschreibung |
+|---|---------|-------------|
+| 18 | **Leere Test-Verzeichnisse** | tests/unit/, integration/, e2e/ ohne Tests (geplant für M5) |
+
+### 12.4 Behoben (Juli 2025)
+
+| Problem | Lösung |
+|---------|--------|
+| ~5.800 Zeilen toter Code | 14+ Dateien/Verzeichnisse gelöscht |
+| Zombie-Middleware (nie angewendet) | CSRF + RateLimit auf alle 24 Route-Gruppen |
+| 4 Repos ohne Interface | 4 Interfaces erstellt, implementiert, im DI registriert |
+| AuthController mit header()/exit | Slim-Routes redirecten zu Standalone-Seiten |
+| Duale CSS-Lade-Strategie | Alle Seiten nutzen einheitlich main.css |
+| 6× dupliziertes escapeHtml() | Zentralisiert in utils.js |
+| Fehlender Dark-Mode auf inbox.php | Via main.css import behoben |
+| Cache-Busting-Problem | Problematische Datei gelöscht |
+| sabre/dav (ungenutzt) | Aus composer.json entfernt |
+| Redundante Admin-Settings-Seite | Alte Monolith-Version gelöscht |
+| Verwaiste Auth-View | `views/auth/login.php` gelöscht |
+| ~774 Zeilen Inline-CSS (#7) | Extrahiert in `_system-health.css`, `_user-management.css`; admin-settings nutzt bestehende `_admin.css` BEM-Klassen |
+| ~500 Zeilen Inline-JS in inbox.php (#8) | ~960 Z. extrahiert nach `inbox-app.js` (IIFE), nur PHP-Datenbrücken inline |
+| ImapController ohne Service-Schicht (#16) | `ImapSyncService` extrahiert (~370 Z.), Controller auf ~80 Z. reduziert |
+| 23 Services/7 Controller mit konkreten Klassen-Typen | Alle auf Interfaces migriert (LoggerInterface, RepositoryInterfaces, ConfigInterface, etc.) |
+| ~65× `$container->get(ConcreteClass)` in container.php | Auf `$container->get(Interface::class)` migriert — behebt latenten Logger-Bug |
+| CronMonitorService Service-Locator Anti-Pattern | Eliminiert → Proper Constructor Injection |
+| ThreadRepositoryInterface fehlende Methoden | `find()`, `create()`, `findBySubjectAndTimeWindow()` ergänzt |
+| ThreadController Bugs | `$threadApiService` → `$threadService`, `$id` in catch-Blöcken |
+
+---
+
+## 13. Konventionen & Patterns
+
+### 13.1 PHP-Konventionen
+
+| Konvention | Standard |
+|------------|---------|
+| Code Style | PSR-12 |
+| Strict Types | `declare(strict_types=1)` in allen Dateien |
+| Type Hints | Strikt typisiert (Parameter + Return-Types) |
+| Property Promotion | PHP 8.1 Constructor Property Promotion |
+| DocBlocks | Pflicht für alle Klassen und öffentliche Methoden |
+| Dependency Injection | Constructor Injection (keine Service-Location) |
+| Interfaces | Alle Repository- und Modul-Zugriffe über Interfaces |
+
+### 13.2 Naming-Konventionen
+
+| Element | Pattern | Beispiel |
+|---------|---------|---------|
+| Controller | `{Entity}Controller` | `ThreadController` |
+| Service | `{Entity}Service` | `ThreadApiService` |
+| Repository | `{Entity}Repository` | `ThreadRepository` |
+| Repository Interface | `{Entity}RepositoryInterface` | `ThreadRepositoryInterface` |
+| Model | `{Entity}` (Singular) | `Thread` |
+| Migration | `{NNN}_{action}_{table}.php` | `003_create_threads_table.php` |
+| CSS-Partial | `_{component}.css` | `_thread-list.css` |
+| JS-Modul | `{feature}.js` | `inbox-manager.js` |
+
+### 13.3 Logging-Konventionen
+
+**Pflicht:** Jede datenverändernde Operation wird geloggt.
+
+```php
+// Immer LoggerInterface injizieren
+public function __construct(
+    private LoggerInterface $logger
+) {}
+
+// Mit strukturiertem Kontext loggen
+$this->logger->info('Thread assigned', [
+    'thread_id' => $threadId,
+    'user_id' => $userId,
+    'previous_status' => $oldStatus
+]);
+
+// Für Erfolge: info() mit [SUCCESS] Prefix (PSR-3 hat kein success-Level)
+$this->logger->info('[SUCCESS] Email sent', ['to' => $recipient]);
+
+// Verfügbare Level: debug, info, warning, error
+```
+
+### 13.4 API-Response-Format
+
+```php
+// Erfolg
+{
+    "success": true,
+    "data": { ... }
+}
+
+// Fehler
+{
+    "success": false,
+    "error": "Beschreibung des Fehlers"
+}
+```
+
+### 13.5 Frontend-Konventionen
+
+| Konvention | Standard |
+|------------|---------|
+| Kein Framework | Vanilla ES6+ JavaScript |
+| Async/Await | Bevorzugt über Promises |
+| Error-Handling | try/catch in allen async Funktionen |
+| API-Calls | Via `ApiClient.request()` oder `fetch()` mit CSRF-Interceptor |
+| XSS-Schutz | `escapeHtml()` aus `utils.js` für alle User-Inhalte |
+| Cache-Busting | `<?= asset_version() ?>` an allen Asset-URLs |
+| Console-Logging | `console.log('[Feature] Aktion:', data)` Format |
+
+### 13.6 Neue Datei erstellen (Checkliste)
+
+- [ ] `declare(strict_types=1)` am Dateianfang
+- [ ] Korrekter Namespace (`CiInbox\App\Services\`, etc.)
+- [ ] DocBlock mit Zweck-Beschreibung
+- [ ] Dependencies via Constructor Injection (Interfaces!)
+- [ ] LoggerInterface als Dependency
+- [ ] Registrierung in `src/config/container.php`
+- [ ] Route in `src/routes/api.php` mit Middleware-Stack
+- [ ] CSS/JS-Includes mit `<?= asset_version() ?>`
+
+---
+
+## Anhang: Referenzen
+
+| Dokument | Pfad | Inhalt |
+|----------|------|--------|
+| Architecture Map | `docs/dev/ARCHITECTURE-MAP.md` | Vollständiger Audit-Bericht mit Status aller Probleme |
+| Roadmap | `docs/dev/roadmap.md` | Feature-Timeline und Milestones |
+| Codebase Guide | `docs/dev/codebase.md` | Entwicklungsumgebung, Setup |
+| Getting Started | `docs/GETTING-STARTED.md` | Schnellstart-Anleitung |
+| Grundprinzipien | `basics.txt` | Architektur-Prinzipien und Layer-Abstraktion |
+| Vision | `docs/dev/vision.md` | Produktvision und Workflows A/B/C |
+
+---
+
+*Dieses Dokument wurde am 15. Juli 2025 auf Basis einer umfassenden Architektur-Überarbeitung (9 Phasen) neu erstellt. Es ersetzt die vorherige Version (Erstellungszeitpunkt: M0, Dezember 2025) und spiegelt den aktuellen Stand nach M3+ wider.*
+
+*Änderungshistorie:*
+- *v2.0 (15.07.2025): Komplette Neufassung nach Architektur-Audit & Refactoring*
+- *v1.0 (06.12.2025): Initiale Architektur-Dokumentation (M0 Foundation)*
