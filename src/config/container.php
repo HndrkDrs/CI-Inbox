@@ -425,6 +425,33 @@ return [
         );
     },
     
+    // ========== PUSH NOTIFICATIONS (PWA) ==========
+
+    \CiInbox\App\Services\WebPushService::class => function($container) {
+        $config = $container->get(ConfigInterface::class);
+        $appUrl = (string) $config->get('APP_URL', '');
+        $host = parse_url($appUrl, PHP_URL_HOST) ?: 'localhost';
+        // VAPID subject must be an https URL or a mailto: address
+        $subject = str_starts_with($appUrl, 'https://') ? $appUrl : 'mailto:admin@' . $host;
+
+        return new \CiInbox\App\Services\WebPushService(
+            $container->get(\CiInbox\App\Repositories\SystemSettingRepositoryInterface::class),
+            $container->get(LoggerInterface::class),
+            $subject
+        );
+    },
+
+    \CiInbox\App\Services\PushSenderInterface::class => function($container) {
+        return $container->get(\CiInbox\App\Services\WebPushService::class);
+    },
+
+    \CiInbox\App\Services\NotificationService::class => function($container) {
+        return new \CiInbox\App\Services\NotificationService(
+            $container->get(\CiInbox\App\Services\PushSenderInterface::class),
+            $container->get(LoggerInterface::class)
+        );
+    },
+
     // ========== SYSTEM HEALTH MODULE (M5 Sprint 5.3) ==========
     
     // System Health Service

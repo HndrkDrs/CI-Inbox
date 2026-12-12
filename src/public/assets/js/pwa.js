@@ -11,6 +11,14 @@
         });
     }
 
+    // Deep link from a push notification: /inbox.php?thread=123 opens that thread
+    const threadId = new URLSearchParams(location.search).get('thread');
+    if (threadId && /^\d+$/.test(threadId)) {
+        window.addEventListener('load', function () {
+            document.querySelector('.c-thread-item[data-thread-id="' + threadId + '"]')?.click();
+        });
+    }
+
     if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
 
     window.addEventListener('load', function () {

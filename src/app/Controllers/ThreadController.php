@@ -762,7 +762,20 @@ class ThreadController
             }
             
             // Sync assignments (replaces all existing with new list)
-            $threadModel->assignedUsers()->sync($userIds);
+            $syncResult = $threadModel->assignedUsers()->sync($userIds);
+
+            // Notify newly assigned users (not the one who assigned); never fail the request
+            try {
+                \CiInbox\Core\Container::getInstance()
+                    ->get(\CiInbox\App\Services\NotificationService::class)
+                    ->onThreadAssigned(
+                        $threadModel,
+                        $syncResult['attached'] ?? [],
+                        ($uid = $request->getAttribute('user_id') ?? ($_SESSION['user_id'] ?? null)) !== null ? (int) $uid : null
+                    );
+            } catch (\Throwable $e) {
+                $this->logger->warning('Assignment notification failed', ['error' => $e->getMessage()]);
+            }
             
             // Trigger status update via service (injected via constructor in future)
             $statusService = \CiInbox\Core\Container::getInstance()->get(\CiInbox\App\Services\ThreadStatusService::class);

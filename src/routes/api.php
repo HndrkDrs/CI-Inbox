@@ -1666,6 +1666,66 @@ return function (App $app) {
         });
     })->add($csrfMiddleware)->add($adminMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
+    // ========== PUSH NOTIFICATIONS (PWA) ==========
+
+    $app->group('/api/push', function ($app) {
+        $json = function (Response $response, array $data, int $status = 200): Response {
+            $response->getBody()->write(json_encode($data));
+            return $response->withHeader('Content-Type', 'application/json')->withStatus($status);
+        };
+
+        // VAPID public key for PushManager.subscribe()
+        $app->get('/public-key', function (Request $request, Response $response) use ($json) {
+            $push = Container::getInstance()->get(\CiInbox\App\Services\WebPushService::class);
+            return $json($response, ['success' => true, 'public_key' => $push->getPublicKey()]);
+        });
+
+        // Save this device's subscription
+        $app->post('/subscribe', function (Request $request, Response $response) use ($json) {
+            $data = $request->getParsedBody() ?? [];
+            $endpoint = (string) ($data['endpoint'] ?? '');
+            $p256dh = (string) ($data['keys']['p256dh'] ?? '');
+            $auth = (string) ($data['keys']['auth'] ?? '');
+            if ($endpoint === '' || $p256dh === '' || $auth === '') {
+                return $json($response, ['success' => false, 'error' => 'endpoint and keys required'], 400);
+            }
+            try {
+                $push = Container::getInstance()->get(\CiInbox\App\Services\WebPushService::class);
+                $push->subscribe(
+                    (int) $request->getAttribute('user_id'),
+                    $endpoint,
+                    $p256dh,
+                    $auth,
+                    $request->getHeaderLine('User-Agent') ?: null
+                );
+                return $json($response, ['success' => true], 201);
+            } catch (\InvalidArgumentException $e) {
+                return $json($response, ['success' => false, 'error' => $e->getMessage()], 400);
+            }
+        });
+
+        // Remove this device's subscription
+        $app->post('/unsubscribe', function (Request $request, Response $response) use ($json) {
+            $data = $request->getParsedBody() ?? [];
+            $push = Container::getInstance()->get(\CiInbox\App\Services\WebPushService::class);
+            $removed = $push->unsubscribe((int) $request->getAttribute('user_id'), (string) ($data['endpoint'] ?? ''));
+            return $json($response, ['success' => true, 'removed' => $removed]);
+        });
+
+        // Send a test notification to all of my devices
+        $app->post('/test', function (Request $request, Response $response) use ($json) {
+            $push = Container::getInstance()->get(\CiInbox\App\Services\WebPushService::class);
+            $push->queue([(int) $request->getAttribute('user_id')], [
+                'title' => 'CI-Inbox',
+                'body' => function_exists('__') ? __('push.test_body') : 'Benachrichtigungen funktionieren.',
+                'url' => '/inbox.php',
+                'tag' => 'test',
+            ]);
+            $sent = $push->flush();
+            return $json($response, ['success' => $sent > 0, 'sent' => $sent]);
+        });
+    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
+
     // API info endpoint
     $app->get('/api', function (Request $request, Response $response) {
         $apiInfo = [

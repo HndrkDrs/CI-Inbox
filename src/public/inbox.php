@@ -350,6 +350,14 @@ window.i18n = <?= json_encode([
     'a11y.loading' => __('a11y.loading'),
     'a11y.loading_default' => __('a11y.loading_default'),
     'a11y.button_loading' => __('a11y.button_loading'),
+    // Push notifications
+    'push.enable' => __('push.enable'),
+    'push.disable' => __('push.disable'),
+    'push.enabled' => __('push.enabled'),
+    'push.disabled' => __('push.disabled'),
+    'push.denied' => __('push.denied'),
+    'push.ios_hint' => __('push.ios_hint'),
+    'push.error' => __('push.error'),
 ]) ?>;
 
 // Helper: Get i18n translation in JavaScript (supports {placeholder} replacement)
@@ -476,6 +484,14 @@ window.currentUser = {
                         </svg>
                         <span><?= __('nav.profile') ?></span>
                     </a>
+
+                    <!-- Push notifications for this device (hidden if unsupported) -->
+                    <button type="button" class="c-user-dropdown__item" id="push-toggle-btn" hidden>
+                        <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path d="M10 2a6 6 0 00-6 6v3.586l-.707.707A1 1 0 004 14h12a1 1 0 00.707-1.707L16 11.586V8a6 6 0 00-6-6zM10 18a3 3 0 01-3-3h6a3 3 0 01-3 3z"/>
+                        </svg>
+                        <span id="push-toggle-label"><?= __('push.enable') ?></span>
+                    </button>
                     
                     <?php if (isset($_SESSION['user_role']) && $_SESSION['user_role'] === 'admin'): ?>
                     <a href="/admin-settings.php" class="c-user-dropdown__item">
@@ -762,4 +778,5 @@ window.currentUser = {
 <!-- Inbox Application Logic -->
 <script src="/assets/js/inbox-app.js<?= asset_version() ?>"></script>
 <script src="/assets/js/modules/mobile-nav.js<?= asset_version() ?>"></script>
+<script src="/assets/js/modules/push-client.js<?= asset_version() ?>"></script>
 </html>
