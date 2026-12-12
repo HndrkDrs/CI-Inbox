@@ -182,8 +182,8 @@ Die `.htaccess` wird automatisch vom Setup-Wizard erstellt.
 
 **Besonderheiten:**
 1. **PHP-Version MUSS manuell umgestellt werden!**
-   - Standard: PHP 7.4 → CI-Inbox benötigt 8.1+
-   - IONOS Control Panel → Hosting → Domain → Einstellungen → "PHP-Version" → 8.1.x
+   - Standard: PHP 7.4 → CI-Inbox benötigt 8.2+
+   - IONOS Control Panel → Hosting → Domain → Einstellungen → "PHP-Version" → 8.2 oder neuer
    - Wartezeit: 5-10 Minuten nach Änderung
 
 2. **Datenbank-Host:**
@@ -227,7 +227,7 @@ Sie werden automatisch zum Setup-Wizard weitergeleitet.
 #### **Schritt 1: Hosting-Umgebung prüfen** 🌐
 
 Der Wizard analysiert automatisch:
-- ✅ PHP-Version (8.1+ erforderlich)
+- ✅ PHP-Version (8.2+ erforderlich)
 - ✅ Benötigte Extensions (IMAP, PDO MySQL, OpenSSL, etc.)
 - ✅ Memory Limit (128 MB empfohlen)
 - ✅ Verfügbarer Speicherplatz (100 MB+)
@@ -269,7 +269,7 @@ und laden Sie dann das komplette Projekt inkl. vendor/ per FTP hoch.
 
 | Problem | Lösung |
 |---------|--------|
-| PHP < 8.1 | In cPanel: "PHP-Version auswählen" → 8.1+ |
+| PHP < 8.2 | In cPanel: "PHP-Version auswählen" → 8.2+ |
 | IMAP Extension fehlt | In cPanel: "PHP Extensions" → IMAP aktivieren |
 | Memory Limit < 128M | `.htaccess` ergänzen: `php_value memory_limit 128M` |
 
@@ -397,7 +397,7 @@ Die Benachrichtigung enthält nur Absender und Betreff, keinen Mailtext. Die VAP
 **Ursache:** Meist `.htaccess` oder PHP-Version
 
 **Lösung:**
-1. Prüfen Sie PHP-Version (muss 8.1+ sein)
+1. Prüfen Sie PHP-Version (muss 8.2+ sein)
 2. Schauen Sie in `logs/app.log`
 3. Aktivieren Sie Error-Reporting: In `.env` → `APP_DEBUG=true`
 

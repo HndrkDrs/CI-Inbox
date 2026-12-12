@@ -5,7 +5,7 @@
 CI-Inbox verwandelt gemeinsam genutzte IMAP-Postfächer in kollaborative Aufgaben-Warteschlangen mit klarer Zuständigkeit, internen Notizen und vollständiger Nachvollziehbarkeit – ohne die Komplexität eines Ticketsystems.
 
 [![Status](https://img.shields.io/badge/Status-M3%20In%20Progress-yellow)](https://github.com/hndrk-fegko/CI-Inbox)
-[![PHP](https://img.shields.io/badge/PHP-8.1%2B-blue)](https://php.net)
+[![PHP](https://img.shields.io/badge/PHP-8.2%2B-blue)](https://php.net)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
@@ -85,7 +85,7 @@ Die vollständige Entwicklerdokumentation finden Sie in `docs/dev/`:
 ## 🚀 Quick Start
 
 ### Voraussetzungen
-- PHP 8.1+
+- PHP 8.2+
 - Composer 2.5+
 - MySQL 8.0+ / MariaDB 10.6+
 - Apache 2.4+ / Nginx 1.18+
@@ -131,7 +131,7 @@ Service Worker und Push funktionieren lokal über `http://localhost`, in Produkt
 ## 🏗️ Technologie-Stack
 
 **Backend:**
-- **PHP 8.1+** mit modernen Features (Property Promotion, Enums, Union Types)
+- **PHP 8.2+** mit modernen Features (Property Promotion, Enums, Union Types)
 - **Slim Framework 4** - Leichtgewichtiges HTTP-Framework
 - **Eloquent ORM** (Standalone) - Datenbankabstraktion ohne Laravel
 - **Monolog** - PSR-3 konformes Logging

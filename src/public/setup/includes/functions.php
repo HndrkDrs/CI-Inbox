@@ -462,9 +462,9 @@ function checkRequirements(): array
     $requirements = [
         'php_version' => [
             'name' => 'PHP Version',
-            'required' => '8.1.0',
+            'required' => '8.2.0',
             'current' => PHP_VERSION,
-            'met' => version_compare(PHP_VERSION, '8.1.0', '>='),
+            'met' => version_compare(PHP_VERSION, '8.2.0', '>='),
         ],
         'pdo_mysql' => [
             'name' => 'PDO MySQL Extension',
@@ -532,11 +532,11 @@ function checkHostingEnvironment(): array
     $phpVersion = PHP_VERSION;
     $checks['php_version'] = [
         'name' => 'PHP Version',
-        'status' => version_compare($phpVersion, '8.1.0', '>=') ? 'ok' : 'error',
+        'status' => version_compare($phpVersion, '8.2.0', '>=') ? 'ok' : 'error',
         'value' => $phpVersion,
         'required' => '8.1.0 oder höher',
-        'recommendation' => version_compare($phpVersion, '8.1.0', '<') 
-            ? 'Bitte aktivieren Sie PHP 8.1+ in Ihrem Hosting-Panel (z.B. cPanel → PHP-Version auswählen)'
+        'recommendation' => version_compare($phpVersion, '8.2.0', '<') 
+            ? 'Bitte aktivieren Sie PHP 8.2+ in Ihrem Hosting-Panel (z.B. cPanel → PHP-Version auswählen)'
             : null,
         'critical' => true
     ];
