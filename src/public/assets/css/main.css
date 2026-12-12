@@ -53,6 +53,7 @@
 @import url('6-components/_settings.css');
 @import url('6-components/_system-health.css');
 @import url('6-components/_user-management.css');
+@import url('6-components/_mobile.css');
 
 /* 7. Utilities - Helper classes */
 @import url('7-utilities/_utilities.css');

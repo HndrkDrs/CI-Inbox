@@ -149,9 +149,11 @@
 
 /* Mobile optimizations */
 @media (max-width: 768px) {
+  /* Compact row: avatar | sender + time / subject / one line preview */
   .c-thread-item {
-    flex-direction: column;
-    gap: var(--spacing-2);
+    position: relative;
+    gap: var(--spacing-3);
+    padding: var(--spacing-3);
   }
   
   .c-thread-item__checkbox {
@@ -160,6 +162,9 @@
   }
   
   .c-thread-item__preview {
-    display: none;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 }

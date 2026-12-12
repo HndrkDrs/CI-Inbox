@@ -215,6 +215,8 @@
     "login.2fa_submit": "Bestätigen",
     "login.2fa_cancel": "Abbrechen und zurück zur Anmeldung",
     "login.2fa_invalid": "Der Code ist ungültig oder abgelaufen.",
+    "mobile.open_menu": "Menü öffnen",
+    "mobile.back_to_list": "Zurück zur Liste",
 
     "forgot.title": "Passwort vergessen - CI-Inbox",
     "forgot.heading": "Passwort vergessen",

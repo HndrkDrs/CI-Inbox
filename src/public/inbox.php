@@ -404,6 +404,13 @@ window.currentUser = {
     <!-- Header -->
     <header class="c-header l-app__header">
         <div class="c-header__left">
+            <!-- Mobile: open navigation drawer -->
+            <button type="button" class="c-header__menu-btn" id="mobile-menu-btn"
+                    aria-label="<?= __('mobile.open_menu') ?>" aria-controls="app-sidebar" aria-expanded="false">
+                <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                </svg>
+            </button>
             <a href="/inbox.php" class="c-header__logo-link">
                 <svg class="c-header__logo" width="32" height="32" viewBox="0 0 48 48" fill="none">
                     <path d="M12 18L24 26L36 18M12 18V30C12 30.5304 12.2107 31.0391 12.5858 31.4142C12.9609 31.7893 13.4696 32 14 32H34C34.5304 32 35.0391 31.7893 35.4142 31.4142C35.7893 31.0391 36 30.5304 36 30V18M12 18C12 17.4696 12.2107 16.9609 12.5858 16.5858C12.9609 16.2107 13.4696 16 14 16H34C34.5304 16 35.0391 16.2107 35.4142 16.5858C35.7893 16.9609 36 17.4696 36 18Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -492,7 +499,7 @@ window.currentUser = {
     </header>
 
     <!-- Sidebar -->
-    <aside class="c-sidebar l-app__sidebar">
+    <aside class="c-sidebar l-app__sidebar" id="app-sidebar">
             <button class="c-button c-button--primary c-button--block" id="sidebar-new-email-btn">
                 <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
@@ -602,6 +609,12 @@ window.currentUser = {
                 </div>
                 
                 <div class="c-inbox__toolbar-detail">
+                    <!-- Mobile: back to thread list -->
+                    <button type="button" class="c-inbox__back-btn" id="mobile-back-btn" aria-label="<?= __('mobile.back_to_list') ?>">
+                        <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                        </svg>
+                    </button>
                     <h2 class="c-inbox__title" id="detail-title"><?= __('inbox.select_thread') ?></h2>
                     <div class="c-inbox__actions" id="detail-actions" style="display: none;">
                         <!-- Will be populated when thread is selected -->
@@ -735,8 +748,17 @@ window.currentUser = {
                 </div>
             </div>
         </main>
+
+    <!-- Mobile: drawer backdrop + floating "new email" button -->
+    <div class="c-sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+    <button type="button" class="c-fab c-inbox__fab" id="mobile-new-email-btn" aria-label="<?= __('inbox.new_email') ?>">
+        <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+        </svg>
+    </button>
 </body>
 
 <!-- Inbox Application Logic -->
 <script src="/assets/js/inbox-app.js<?= asset_version() ?>"></script>
+<script src="/assets/js/modules/mobile-nav.js<?= asset_version() ?>"></script>
 </html>
