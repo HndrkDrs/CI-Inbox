@@ -370,6 +370,26 @@ Falls Ihr Hoster Cronjobs anbietet:
 
 ---
 
+## 📱 Schritt 7: Handy-App (PWA) und Push-Benachrichtigungen
+
+CI-Inbox ist eine installierbare Web-App (PWA). Es gibt keinen Build-Schritt und keinen App-Store: die Dateien `manifest.json`, `sw.js` und `offline.html` liegen bereits in `src/public/`.
+
+**Voraussetzung: HTTPS.** Service Worker und Push funktionieren nur über `https://` (bei fast allen Hostern per kostenlosem Let's-Encrypt-Zertifikat aktivierbar). Ohne HTTPS läuft die Inbox normal weiter, nur ohne Installation und Push.
+
+**Installieren:**
+- **Android (Chrome/Edge):** Seite öffnen, Menü ⋮ > „App installieren“.
+- **iPhone/iPad (ab iOS 16.4):** In Safari öffnen, Teilen > „Zum Home-Bildschirm“. Push funktioniert auf iOS nur in der installierten App.
+- **Desktop (Chrome/Edge):** Installieren-Symbol in der Adressleiste.
+
+**Push aktivieren:** Im Benutzermenü oben rechts „Benachrichtigungen aktivieren“ antippen (pro Gerät). Es wird benachrichtigt:
+- bei neuer Mail in einem zugewiesenen Thread: die zuständigen Personen,
+- bei neuer Mail in einem freien Thread: das ganze aktive Team,
+- bei einer Zuweisung: die neu zugewiesene Person.
+
+Die Benachrichtigung enthält nur Absender und Betreff, keinen Mailtext. Die VAPID-Schlüssel erzeugt CI-Inbox beim ersten Aufruf selbst und speichert sie verschlüsselt in der Datenbank; es ist keine Konfiguration nötig. Ausgehende Verbindungen zu den Push-Diensten (z. B. `fcm.googleapis.com`, `*.push.apple.com`, `updates.push.services.mozilla.com`) müssen vom Webspace aus erlaubt sein; das ist bei normalem Shared Hosting der Fall. Zusätzliche PHP-Extensions: `curl`, `openssl`, `mbstring` (Standard bei Hostern).
+
+---
+
 ## 🐛 Troubleshooting
 
 ### Problem: "500 Internal Server Error"

@@ -23,6 +23,8 @@ CI-Inbox löst das Problem chaotischer Shared-Inbox-Verwaltung für kleine Teams
 - ✅ **Thread Management API** (M2.1) - 10 REST-Endpoints für CRUD-Operationen
 - ✅ **Email Send API** (M2.2) - SMTP-Integration für Senden/Antworten/Weiterleiten
 - ✅ **Webhook Integration** (M2.3) - Integration mit externen Systemen
+- ✅ **Handy-App als PWA** - Installierbar auf Android/iOS/Desktop, mobile Einzelscreen-Ansicht, Offline-Seite
+- ✅ **Push-Benachrichtigungen** - Bei neuer Mail und Zuweisung (Web Push/VAPID, ohne Mailinhalt)
 - ⏳ **Interne Notizen** (M3) - Kontext-Weitergabe im Team
 - ⏳ **Persönliche IMAP-Übernahme** (M4) - Für sensible Themen
 - ⏳ **100% Nachvollziehbarkeit** (M4) - Vollständiges Activity-Log
@@ -107,9 +109,14 @@ cp .env.example .env
 mysql -u root -p -e "CREATE DATABASE ci_inbox CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 php database/migrate.php
 
-# 5. Development-Server starten
-php -S localhost:8080 -t src/public
+# 5. Development-Server starten (Router bildet .htaccess nach)
+php -S localhost:8080 -t src/public scripts/dev-router.php
+
+# Optional: Testdaten (Login demo@ci-inbox.local / demo123)
+php database/seed-test-data.php
 ```
+
+Service Worker und Push funktionieren lokal über `http://localhost`, in Produktion nur über HTTPS (siehe [DEPLOYMENT.md](DEPLOYMENT.md), Schritt 7).
 
 **Oder mit XAMPP/Apache:**
 - DocumentRoot auf `src/public/` zeigen lassen
@@ -184,11 +191,8 @@ ci-inbox/
 php src/modules/imap/tests/mercury-quick-test.php
 php src/modules/imap/tests/setup-autodiscover.php
 
-# Unit Tests (planned M5)
-./vendor/bin/phpunit tests/unit/
-
-# Integration Tests (planned M5)
-./vendor/bin/phpunit tests/integration/
+# Unit Tests (SQLite in-memory, keine Datenbank nötig)
+./vendor/bin/phpunit
 ```
 
 **Testing-Strategie:** Siehe [`docs/dev/codebase.md`](docs/dev/codebase.md) → Abschnitt 10.2
