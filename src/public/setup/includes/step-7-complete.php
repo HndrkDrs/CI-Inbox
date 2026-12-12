@@ -23,6 +23,13 @@ function renderStep7(array $sessionData): void
         // Silently ignore if deletion fails (file permissions, etc.)
     }
     
+    // Lock the wizard for good (see SETUP LOCK in index.php)
+    $lockDir = __DIR__ . '/../../../../data';
+    if (is_dir($lockDir) || @mkdir($lockDir, 0755, true)) {
+        @file_put_contents($lockDir . '/setup.lock', date('c') . "\n");
+    }
+    unset($_SESSION['setup_just_completed']);
+
     $adminEmail = !empty($sessionData['data']['admin']['email']) ? $sessionData['data']['admin']['email'] : 'admin@example.com';
     $enableAdminImap = !empty($sessionData['data']['admin']['create_personal_imap']);
 

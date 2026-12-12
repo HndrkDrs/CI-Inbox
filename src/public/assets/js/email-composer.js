@@ -22,8 +22,17 @@ let composerElement = null;
  * @param {object} data - Context data (threadId, to, subject, etc.)
  */
 async function showEmailComposer(mode, data = {}) {
-    console.log('[EmailComposer] Opening composer:', mode, data);
-    
+    // Callers use a few aliases for the same modes
+    if (mode === 'reply-private') mode = 'private-reply';
+    if (mode === 'replyAll' || mode === 'reply-all') mode = 'reply';
+
+    // Callers often only know the thread: fill recipient and subject from it
+    if ((mode === 'reply' || mode === 'private-reply' || mode === 'forward') && data.threadId && (!data.to || !data.subject)) {
+        const ctx = await loadThreadReplyContext(data.threadId);
+        if (mode === 'forward') delete ctx.to; // forward goes to someone new
+        data = { ...ctx, ...data };
+    }
+
     currentComposerMode = mode;
     currentComposerData = data;
     
@@ -40,9 +49,35 @@ async function showEmailComposer(mode, data = {}) {
     composerElement.classList.add('c-modal--open');
     
     // Focus first input
-    const firstInput = composerElement.querySelector('.c-email-composer__input, .c-email-composer__textarea');
+    // Replies: recipient and subject are fixed, so start typing the message
+    const firstInput = (mode === 'reply' || mode === 'private-reply')
+        ? composerElement.querySelector('#composer-message')
+        : composerElement.querySelector('.c-email-composer__input:not([readonly]), .c-email-composer__textarea');
     if (firstInput) {
         setTimeout(() => firstInput.focus(), 100);
+    }
+}
+
+/**
+ * Recipient and subject for a reply: the sender of the latest incoming mail.
+ */
+async function loadThreadReplyContext(threadId) {
+    try {
+        const res = await fetch(`/api/threads/${encodeURIComponent(threadId)}`, { credentials: 'same-origin' });
+        if (!res.ok) return {};
+        const json = await res.json();
+        const thread = json.thread || json;
+        const emails = Array.isArray(thread.emails) ? thread.emails : [];
+        const lastIncoming = [...emails].reverse().find(e => e.direction === 'incoming') || emails[emails.length - 1];
+        const subject = (thread.subject || lastIncoming?.subject || '').replace(/^((re|aw|fwd?|wg)\s*:\s*)+/i, '');
+        return {
+            to: lastIncoming?.from_email || '',
+            toName: lastIncoming?.from_name || '',
+            subject
+        };
+    } catch (e) {
+        console.warn('[EmailComposer] Could not load thread context', e);
+        return {};
     }
 }
 
@@ -470,8 +505,8 @@ function gatherEmailData() {
         if (!body) return null;
         
         return {
-            body: includeSignature ? appendSignature(body) : body,
-            imap_account_id: 4 // Shared account (default)
+            // Server picks the account the thread was received on
+            body: includeSignature ? appendSignature(body) : body
         };
     }
     
@@ -498,8 +533,7 @@ function gatherEmailData() {
         
         return {
             recipients: recipientList,
-            note: note || null,
-            imap_account_id: 4
+            note: note || null
         };
     }
     
@@ -515,14 +549,9 @@ function gatherEmailData() {
             to: [to],
             subject: subject,
             body_text: body,
-            body_html: body.replace(/\n/g, '<br />'),
-            imap_account_id: 4
+            // Escape before turning newlines into <br>: the text is user input
+            body_html: escapeHtml(body).replace(/\n/g, '<br />')
         };
-        
-        // Add user_id if available (for default signature)
-        if (window.currentUserId) {
-            emailData.user_id = window.currentUserId;
-        }
         
         // Add signature_id if selected
         if (signatureId && signatureId !== '') {

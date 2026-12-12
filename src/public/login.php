@@ -16,7 +16,8 @@ require_once __DIR__ . '/../config/i18n.php';
 
 use CiInbox\App\Middleware\CsrfMiddleware;
 
-session_start();
+require_once __DIR__ . '/../core/session.php';
+ci_session_start();
 i18n_init();
 
 // ============================================================================

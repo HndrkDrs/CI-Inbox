@@ -201,6 +201,7 @@ function handleStep6Submit(array $sessionData): void
         
         @chmod($envPath, 0600);
         
+        $_SESSION['setup_just_completed'] = true;
         updateSessionStep(7);
         redirectToStep(7);
         

@@ -29,6 +29,7 @@ final class EmailSendServiceAccountTest extends TestCase
 
         Capsule::schema()->create('imap_accounts', function ($t) {
             $t->id();
+            $t->unsignedBigInteger('user_id')->default(1);
             $t->string('email');
             $t->boolean('is_default')->default(false);
             $t->boolean('is_active')->default(true);
@@ -51,10 +52,10 @@ final class EmailSendServiceAccountTest extends TestCase
         );
     }
 
-    private function account(string $email, bool $default = false, bool $active = true): int
+    private function account(string $email, bool $default = false, bool $active = true, int $userId = 1): int
     {
         return (int) Capsule::table('imap_accounts')->insertGetId([
-            'email' => $email, 'is_default' => $default, 'is_active' => $active,
+            'email' => $email, 'is_default' => $default, 'is_active' => $active, 'user_id' => $userId,
         ]);
     }
 
@@ -93,5 +94,27 @@ final class EmailSendServiceAccountTest extends TestCase
     {
         $this->expectException(\RuntimeException::class);
         $this->service->resolveImapAccountId(7);
+    }
+
+    public function testUserCannotReplyFromSomeoneElsesPrivateAccount(): void
+    {
+        $shared = $this->account('info@example.org', true, true, 1);
+        $private = $this->account('anna@example.org', false, true, 2);
+        Capsule::table('emails')->insert(['thread_id' => 7, 'imap_account_id' => $shared, 'direction' => 'incoming']);
+
+        // user 3 asks for Anna's private account -> falls back to thread account
+        $this->assertSame($shared, $this->service->resolveImapAccountId(7, $private, 3));
+        // Anna herself may use it
+        $this->assertSame($private, $this->service->resolveImapAccountId(7, $private, 2));
+    }
+
+    public function testNewEmailUsesOwnOrSharedAccountOnly(): void
+    {
+        $shared = $this->account('info@example.org', true, true, 1);
+        $private = $this->account('anna@example.org', false, true, 2);
+
+        $this->assertSame($shared, $this->service->resolveSendAccountId($private, 3));
+        $this->assertSame($private, $this->service->resolveSendAccountId($private, 2));
+        $this->assertSame($shared, $this->service->resolveSendAccountId(null, 3));
     }
 }

@@ -3,7 +3,8 @@
  * Dashboard - Main Inbox View
  */
 
-session_start();
+require_once __DIR__ . '/../core/session.php';
+ci_session_start();
 
 // Generate CSRF token if not exists
 if (!isset($_SESSION['csrf_token'])) {
@@ -75,6 +76,18 @@ foreach ($threads as $thread) {
 }
 
 ?>
+<?php
+// Same initials as on the settings pages: "Demo User" -> "DU"
+$__name = trim((string) ($_SESSION['user_name'] ?? ''));
+if ($__name !== '' && str_contains($__name, ' ')) {
+    $__parts = preg_split('/\s+/', $__name);
+    $currentUserInitials = mb_strtoupper(mb_substr($__parts[0], 0, 1) . mb_substr(end($__parts), 0, 1));
+} elseif ($__name !== '') {
+    $currentUserInitials = mb_strtoupper(mb_substr($__name, 0, 2));
+} else {
+    $currentUserInitials = mb_strtoupper(mb_substr((string) ($_SESSION['user_email'] ?? '?'), 0, 2));
+}
+?>
 <!DOCTYPE html>
 <html lang="<?= i18n_lang() ?>" data-user-theme="<?= htmlspecialchars($themeMode) ?>">
 <head>
@@ -128,6 +141,8 @@ window.i18n = <?= json_encode([
     'thread.show_details' => __('thread.show_details'),
     'thread.hide_details' => __('thread.hide_details'),
     'thread.show_full_message' => __('thread.show_full_message'),
+    'thread.remote_images_blocked' => __('thread.remote_images_blocked'),
+    'thread.load_remote_images' => __('thread.load_remote_images'),
     'thread.attachments' => __('thread.attachments'),
     'thread.download' => __('thread.download'),
     'thread.unknown' => __('thread.unknown'),
@@ -445,7 +460,7 @@ window.currentUser = {
             <div class="c-user-dropdown">
                 <button class="c-user-dropdown__trigger" id="user-dropdown-trigger" aria-expanded="false">
                     <div class="c-avatar c-avatar--sm">
-                        <span class="c-avatar__initials"><?= strtoupper(substr($_SESSION['user_email'], 0, 2)) ?></span>
+                        <span class="c-avatar__initials"><?= htmlspecialchars($currentUserInitials) ?></span>
                     </div>
                     <svg class="c-user-dropdown__chevron" width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
                         <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"/>
@@ -456,7 +471,7 @@ window.currentUser = {
                     <!-- User Section -->
                     <div class="c-user-dropdown__header">
                         <div class="c-avatar c-avatar--md">
-                            <span class="c-avatar__initials"><?= strtoupper(substr($_SESSION['user_email'], 0, 2)) ?></span>
+                            <span class="c-avatar__initials"><?= htmlspecialchars($currentUserInitials) ?></span>
                         </div>
                         <div class="c-user-dropdown__info">
                             <div class="c-user-dropdown__name"><?= htmlspecialchars($_SESSION['user_name'] ?? 'User') ?></div>

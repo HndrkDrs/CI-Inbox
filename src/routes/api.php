@@ -694,12 +694,12 @@ return function (App $app) {
             
             try {
                 // Get latest cron executions
-                $latestExecution = \CiInbox\App\Models\CronExecution::orderBy('started_at', 'desc')->first();
+                $latestExecution = \CiInbox\App\Models\CronExecution::orderBy('execution_timestamp', 'desc')->first();
                 
                 // Calculate statistics
                 $now = new \DateTime();
                 $yesterday = (new \DateTime())->modify('-24 hours');
-                $last24h = \CiInbox\App\Models\CronExecution::where('started_at', '>=', $yesterday)->get();
+                $last24h = \CiInbox\App\Models\CronExecution::where('execution_timestamp', '>=', $yesterday)->get();
                 $successCount = $last24h->where('status', 'success')->count();
                 $totalCount = $last24h->count();
                 $successRate = $totalCount > 0 ? round(($successCount / $totalCount) * 100, 1) : 0;
@@ -709,8 +709,8 @@ return function (App $app) {
                 $emailsToday = \CiInbox\App\Models\Email::whereDate('created_at', $today)->count();
                 
                 $data = [
-                    'last_poll_at' => $latestExecution ? $latestExecution->started_at->format('Y-m-d H:i:s') : null,
-                    'minutes_ago' => $latestExecution ? $latestExecution->started_at->diffInMinutes($now) : null,
+                    'last_poll_at' => $latestExecution ? $latestExecution->execution_timestamp->format('Y-m-d H:i:s') : null,
+                    'minutes_ago' => $latestExecution ? (int) abs($latestExecution->execution_timestamp->diffInMinutes($now)) : null,
                     'status' => $latestExecution ? $latestExecution->status : 'never_run',
                     'interval' => 15, // Default interval
                     'success_rate' => $successRate,
@@ -800,7 +800,7 @@ return function (App $app) {
                     ->withStatus(500);
             }
         });
-    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
+    })->add($csrfMiddleware)->add($adminMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // System Settings API Routes (Admin only)
     $app->group('/api/admin/settings', function ($app) {
@@ -1540,7 +1540,7 @@ return function (App $app) {
             $controller = $container->get(WebhookController::class);
             return $controller->retry($request, $response, $args);
         });
-    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
+    })->add($csrfMiddleware)->add($adminMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // ========== SIGNATURE ROUTES ==========
     

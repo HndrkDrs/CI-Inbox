@@ -15,10 +15,9 @@
      * @returns {string} Escaped text
      */
     function escapeHtml(text) {
-        if (!text) return '';
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
+        // Escapes quotes too: results are used inside HTML attributes
+        if (text === null || text === undefined) return '';
+        return String(text).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
     }
 
     // Expose globally for all modules

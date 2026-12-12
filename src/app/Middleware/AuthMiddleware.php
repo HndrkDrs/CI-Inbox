@@ -39,7 +39,7 @@ class AuthMiddleware implements MiddlewareInterface
     {
         // Start session if not already started
         if (session_status() === PHP_SESSION_NONE) {
-            session_start();
+            \ci_session_start();
         }
         
         // Check if user is authenticated
@@ -75,6 +75,25 @@ class AuthMiddleware implements MiddlewareInterface
             return $this->unauthorizedResponse();
         }
         
+        // Re-check the account on every request: a deactivated user or a
+        // demoted admin must lose access immediately, not at session expiry.
+        try {
+            $user = \CiInbox\App\Models\User::find($userId);
+        } catch (\Throwable $e) {
+            $this->logger->error('Auth: user lookup failed', ['error' => $e->getMessage()]);
+            return $this->unauthorizedResponse();
+        }
+        if (!$user || !$user->is_active) {
+            $this->logger->warning('Auth: session of missing or deactivated user rejected', [
+                'user_id' => $userId
+            ]);
+            session_unset();
+            session_destroy();
+            return $this->unauthorizedResponse();
+        }
+        $userRole = (string) ($user->role ?? 'user');
+        $_SESSION['user_role'] = $userRole;
+
         // Add user attributes to request
         $request = $request
             ->withAttribute('user_id', $userId)

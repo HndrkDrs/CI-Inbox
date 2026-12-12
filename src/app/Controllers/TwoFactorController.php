@@ -142,6 +142,7 @@ class TwoFactorController
                 'success' => true,
                 'data' => [
                     'qr_uri' => $setupData['qr_uri'],
+                    'qr_svg' => $this->renderQrSvg($setupData['qr_uri']),
                     'secret' => $setupData['secret'], // For manual entry
                     'backup_codes' => $setupData['backup_codes'] // Show once!
                 ]
@@ -453,6 +454,26 @@ class TwoFactorController
             return $response
                 ->withHeader('Content-Type', 'application/json')
                 ->withStatus(500);
+        }
+    }
+
+    /**
+     * QR code as SVG data URI, rendered locally: the TOTP secret must never
+     * be sent to an external QR service.
+     */
+    private function renderQrSvg(string $uri): ?string
+    {
+        try {
+            $options = new \chillerlan\QRCode\QROptions([
+                'outputType' => \chillerlan\QRCode\Output\QROutputInterface::MARKUP_SVG,
+                'outputBase64' => true,
+                'eccLevel' => \chillerlan\QRCode\Common\EccLevel::M,
+                'addQuietzone' => true,
+            ]);
+            return (new \chillerlan\QRCode\QRCode($options))->render($uri);
+        } catch (\Throwable $e) {
+            $this->logger->warning('QR code rendering failed', ['error' => $e->getMessage()]);
+            return null;
         }
     }
 }

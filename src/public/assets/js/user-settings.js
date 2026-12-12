@@ -812,3 +812,106 @@ document.addEventListener('DOMContentLoaded', () => {
     console.log('[UserSettings] Page loaded, initializing...');
     loadProfile();
 });
+
+// ============================================================================
+// TWO-FACTOR AUTHENTICATION
+// ============================================================================
+
+const TwoFactorSettings = (() => {
+    const t = (key) => (window.TWOFA_I18N || {})[key] || key;
+    const el = (id) => document.getElementById(id);
+
+    function show(state) {
+        ['off', 'setup', 'on'].forEach(s => {
+            const node = el(`twofa-${s}`);
+            if (node) node.hidden = s !== state;
+        });
+    }
+
+    function message(text, type = 'success') {
+        const alert = el('twofa-alert');
+        if (!alert) return;
+        alert.style.display = 'block';
+        showAlert('twofa-alert', text, type);
+        setTimeout(() => { alert.style.display = 'none'; }, 5000);
+    }
+
+    async function api(path, body) {
+        const res = await fetch(`/api/user/2fa${path}`, body === undefined ? {} : {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || json.success === false) {
+            throw new Error(json.error || t('error'));
+        }
+        return json.data || json;
+    }
+
+    async function loadStatus() {
+        try {
+            const data = await api('/status');
+            if (data.enabled) {
+                el('twofa-backup-left').textContent = t('backup_left').replace('{n}', data.backup_codes_remaining ?? 0);
+                show('on');
+            } else {
+                show('off');
+            }
+        } catch (e) {
+            console.error('[2FA] status failed', e);
+        }
+    }
+
+    async function startSetup() {
+        try {
+            const data = await api('/setup', {});
+            if (data.qr_svg) el('twofa-qr').src = data.qr_svg;
+            el('twofa-qr').hidden = !data.qr_svg;
+            el('twofa-secret').textContent = (data.secret || '').replace(/(.{4})/g, '$1 ').trim();
+            el('twofa-open-app').href = data.qr_uri || '#';
+            el('twofa-backup-codes').textContent = (data.backup_codes || []).join('\n');
+            show('setup');
+            el('twofa-code').focus();
+        } catch (e) {
+            message(e.message, 'error');
+        }
+    }
+
+    async function enable(e) {
+        e.preventDefault();
+        try {
+            await api('/enable', { code: el('twofa-code').value.trim() });
+            el('twofa-code').value = '';
+            message(t('enabled'));
+            await loadStatus();
+        } catch (err) {
+            message(t('error'), 'error');
+        }
+    }
+
+    async function disable(e) {
+        e.preventDefault();
+        try {
+            await api('/disable', { code: el('twofa-disable-code').value.trim() });
+            el('twofa-disable-code').value = '';
+            message(t('disabled'));
+            await loadStatus();
+        } catch (err) {
+            message(t('error'), 'error');
+        }
+    }
+
+    function init() {
+        if (!el('twofa-section')) return;
+        el('twofa-start')?.addEventListener('click', startSetup);
+        el('twofa-cancel')?.addEventListener('click', () => show('off'));
+        el('twofa-enable-form')?.addEventListener('submit', enable);
+        el('twofa-disable-form')?.addEventListener('submit', disable);
+        loadStatus();
+    }
+
+    return { init };
+})();
+
+document.addEventListener('DOMContentLoaded', () => TwoFactorSettings.init());

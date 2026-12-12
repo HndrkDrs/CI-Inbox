@@ -134,28 +134,72 @@ class EmailSendService
      *
      * @throws \RuntimeException if no IMAP account exists at all
      */
-    public function resolveImapAccountId(int $threadId, ?int $requestedAccountId = null): int
+    public function resolveImapAccountId(int $threadId, ?int $requestedAccountId = null, ?int $userId = null): int
     {
-        if ($requestedAccountId !== null && $requestedAccountId > 0
-            && ImapAccount::whereKey($requestedAccountId)->exists()) {
-            return $requestedAccountId;
-        }
-
         $fromThread = Email::where('thread_id', $threadId)
             ->where('direction', 'incoming')
             ->whereNotNull('imap_account_id')
             ->orderByDesc('id')
             ->value('imap_account_id');
+
+        if ($requestedAccountId !== null && $requestedAccountId > 0) {
+            if ($this->mayUseAccount($requestedAccountId, $userId, $fromThread ? (int) $fromThread : null)) {
+                return $requestedAccountId;
+            }
+            $this->logger->warning('Requested IMAP account not allowed for user, using thread account', [
+                'thread_id' => $threadId,
+                'requested' => $requestedAccountId,
+                'user_id' => $userId
+            ]);
+        }
+
         if ($fromThread) {
             return (int) $fromThread;
         }
 
+        return $this->defaultAccountId($threadId);
+    }
+
+    /**
+     * Account for a new (non-reply) e-mail: the user's own account if
+     * requested and owned, otherwise the shared default account.
+     */
+    public function resolveSendAccountId(?int $requestedAccountId, ?int $userId): int
+    {
+        if ($requestedAccountId !== null && $requestedAccountId > 0
+            && $this->mayUseAccount($requestedAccountId, $userId, null)) {
+            return $requestedAccountId;
+        }
+        return $this->defaultAccountId(null);
+    }
+
+    /**
+     * A user may send from: an account they own, the shared default
+     * account, or the account the thread was received on. Without a user
+     * context (CLI, tests) only existence is checked.
+     */
+    public function mayUseAccount(int $accountId, ?int $userId, ?int $threadAccountId): bool
+    {
+        $account = ImapAccount::find($accountId);
+        if (!$account) {
+            return false;
+        }
+        if ($userId === null) {
+            return true;
+        }
+        return (int) $account->user_id === $userId
+            || (bool) ($account->is_default ?? false)
+            || ($threadAccountId !== null && $threadAccountId === $accountId);
+    }
+
+    private function defaultAccountId(?int $threadId): int
+    {
         $fallback = ImapAccount::where('is_active', true)
             ->orderByDesc('is_default')
             ->orderBy('id')
             ->value('id');
         if ($fallback) {
-            $this->logger->info('Using default IMAP account for thread without incoming mail', [
+            $this->logger->info('Using default IMAP account', [
                 'thread_id' => $threadId,
                 'imap_account_id' => $fallback
             ]);

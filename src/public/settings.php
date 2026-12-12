@@ -10,7 +10,8 @@
  * - Notification Preferences (Future)
  */
 
-session_start();
+require_once __DIR__ . '/../core/session.php';
+ci_session_start();
 
 // Generate CSRF token if not exists
 if (!isset($_SESSION['csrf_token'])) {
@@ -260,6 +261,66 @@ try {
                     <button type="submit" class="c-button c-button--primary"><?= __('settings.password.change') ?></button>
                 </form>
             </div>
+
+            <!-- Two-factor authentication -->
+            <div class="c-settings-section" id="twofa-section">
+                <div class="c-settings-section__header">
+                    <h2 class="c-settings-section__title"><?= __('settings.2fa.title') ?></h2>
+                </div>
+                <p class="c-settings-section__intro"><?= __('settings.2fa.intro') ?></p>
+                <div id="twofa-alert" class="c-alert" style="display: none;"></div>
+
+                <!-- State: off -->
+                <div id="twofa-off" hidden>
+                    <p><strong><?= __('settings.2fa.status_off') ?></strong></p>
+                    <button type="button" class="c-button c-button--primary" id="twofa-start"><?= __('settings.2fa.setup') ?></button>
+                </div>
+
+                <!-- State: setup in progress -->
+                <div id="twofa-setup" hidden>
+                    <ol class="c-twofa-steps">
+                        <li><?= __('settings.2fa.step_scan') ?></li>
+                    </ol>
+                    <div class="c-twofa-qr">
+                        <img id="twofa-qr" alt="<?= __('settings.2fa.qr_alt') ?>" width="200" height="200">
+                        <div>
+                            <p class="c-input-group__help"><?= __('settings.2fa.manual') ?></p>
+                            <code id="twofa-secret" class="c-twofa-secret"></code>
+                            <p><a id="twofa-open-app" href="#"><?= __('settings.2fa.open_app') ?></a></p>
+                        </div>
+                    </div>
+                    <p><strong><?= __('settings.2fa.backup_title') ?></strong> <?= __('settings.2fa.backup_hint') ?></p>
+                    <pre id="twofa-backup-codes" class="c-twofa-codes"></pre>
+                    <form id="twofa-enable-form">
+                        <div class="c-input-group">
+                            <label class="c-input-group__label" for="twofa-code"><?= __('settings.2fa.step_code') ?></label>
+                            <input class="c-input" type="text" id="twofa-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+                        </div>
+                        <button type="submit" class="c-button c-button--primary"><?= __('settings.2fa.enable') ?></button>
+                        <button type="button" class="c-button" id="twofa-cancel"><?= __('common.cancel') ?></button>
+                    </form>
+                </div>
+
+                <!-- State: on -->
+                <div id="twofa-on" hidden>
+                    <p><strong><?= __('settings.2fa.status_on') ?></strong> <span id="twofa-backup-left"></span></p>
+                    <form id="twofa-disable-form">
+                        <div class="c-input-group">
+                            <label class="c-input-group__label" for="twofa-disable-code"><?= __('settings.2fa.disable_code') ?></label>
+                            <input class="c-input" type="text" id="twofa-disable-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required>
+                        </div>
+                        <button type="submit" class="c-button c-button--danger"><?= __('settings.2fa.disable') ?></button>
+                    </form>
+                </div>
+            </div>
+            <script>
+                window.TWOFA_I18N = <?= json_encode([
+                    'enabled' => __('settings.2fa.enabled_ok'),
+                    'disabled' => __('settings.2fa.disabled_ok'),
+                    'backup_left' => __('settings.2fa.backup_left'),
+                    'error' => __('settings.2fa.error'),
+                ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+            </script>
         </div>
     </div>
     

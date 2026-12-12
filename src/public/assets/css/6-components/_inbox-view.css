@@ -127,3 +127,17 @@
     flex-wrap: wrap;
   }
 }
+
+/* Desktop: keep the subject readable. When subject + actions do not fit,
+   the action buttons move to a second row instead of squeezing the
+   subject down to a few characters. */
+@media (min-width: 769px) {
+  .c-inbox__toolbar-detail {
+    flex-wrap: wrap;
+    row-gap: var(--spacing-2);
+  }
+
+  .c-inbox__toolbar-detail > .c-inbox__title {
+    flex: 1 1 360px;
+  }
+}

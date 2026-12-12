@@ -369,7 +369,7 @@ return [
                         // Fallback: Generate URL with placeholder
                         this.updateWebhookDisplay({
                             token: 'Not configured',
-                            url: window.location.origin + '/api/webcron/poll?token=YOUR_TOKEN'
+                            url: window.location.origin + '/webcron/poll?token=YOUR_TOKEN'
                         });
                     }
                 } catch (error) {
@@ -385,7 +385,7 @@ return [
                 const tokenInput = document.getElementById('cron-secret-token');
                 
                 if (urlInput) {
-                    urlInput.value = data.url || window.location.origin + '/api/webcron/poll?token=' + (data.token || 'YOUR_TOKEN');
+                    urlInput.value = data.url || window.location.origin + '/webcron/poll?token=' + (data.token || 'YOUR_TOKEN');
                 }
                 
                 if (tokenInput) {
@@ -675,9 +675,9 @@ return [
             },
             
             escapeHtml(text) {
-                const div = document.createElement('div');
-                div.textContent = text;
-                return div.innerHTML;
+                // Escapes quotes too: results are used inside HTML attributes
+                if (text === null || text === undefined) return '';
+                return String(text).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
             }
         };
         

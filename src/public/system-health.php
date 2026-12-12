@@ -5,7 +5,8 @@
  * Displays system health status, metrics, and diagnostics.
  */
 
-session_start();
+require_once __DIR__ . '/../core/session.php';
+ci_session_start();
 
 // Generate CSRF token if not exists
 if (!isset($_SESSION['csrf_token'])) {
@@ -158,6 +159,8 @@ try {
                         </svg>
                         <?= __('health.refresh') ?>
                     </button>
+                </div>
+                <div class="health-metrics" id="cron-metrics">
                     <div class="health-metric">
                         <div class="health-metric__label">Last Poll</div>
                         <div class="health-metric__value">—</div>

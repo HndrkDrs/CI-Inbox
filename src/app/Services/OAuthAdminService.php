@@ -580,7 +580,7 @@ class OAuthAdminService
      */
     private function getDefaultRedirectUri(string $provider): string
     {
-        $baseUrl = getenv('APP_URL') ?: 'http://localhost';
+        $baseUrl = \CiInbox\Core\Env::get('APP_URL') ?: 'http://localhost';
         return rtrim($baseUrl, '/') . '/auth/oauth/callback/' . $provider;
     }
     

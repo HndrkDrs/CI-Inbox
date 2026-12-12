@@ -5,7 +5,8 @@
  * Database backup creation and restoration.
  */
 
-session_start();
+require_once __DIR__ . '/../core/session.php';
+ci_session_start();
 
 // Generate CSRF token if not exists
 if (!isset($_SESSION['csrf_token'])) {

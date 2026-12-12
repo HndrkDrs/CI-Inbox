@@ -432,6 +432,30 @@ function normalizeSessionData(array $sessionData): array
 // ============================================================================
 
 $sessionData = initSession();
+
+// ============================================================================
+// SETUP LOCK: once installed (.env exists), the wizard must not be reachable.
+// Otherwise anyone could re-run it, point the app at their own database or
+// use the AJAX test endpoints (DB/IMAP/SMTP) as a proxy. Step 7 is allowed
+// exactly once, right after a successful installation in this session.
+// To re-run setup, delete .env (and data/setup.lock) via FTP.
+// ============================================================================
+$projectRootForLock = dirname(__DIR__, 3);
+$setupLocked = file_exists($projectRootForLock . '/.env') || file_exists($projectRootForLock . '/data/setup.lock');
+$justInstalled = !empty($_SESSION['setup_just_completed']);
+if ($setupLocked && !($justInstalled && (int)($_GET['step'] ?? $sessionData['step']) === 7 && !isset($_GET['ajax']))) {
+    http_response_code(403);
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">'
+        . '<title>Setup gesperrt - CI-Inbox</title><link rel="stylesheet" href="setup.css"></head><body>'
+        . '<div class="container" style="max-width:560px;margin:60px auto;padding:24px;">'
+        . '<h1>Setup bereits abgeschlossen</h1>'
+        . '<p>CI-Inbox ist installiert. Der Einrichtungsassistent ist aus Sicherheitsgründen gesperrt.</p>'
+        . '<p>Zum erneuten Einrichten die Datei <code>.env</code> (und ggf. <code>data/setup.lock</code>) per FTP löschen.</p>'
+        . '<p><a href="/login.php">Zur Anmeldung</a></p></div></body></html>';
+    exit;
+}
+
 $currentStep = isset($_GET['step']) ? (int)$_GET['step'] : $sessionData['step'];
 $currentStep = max(1, min(7, $currentStep));
 

@@ -240,46 +240,73 @@ class CronMonitorService
     }
     
     /**
-     * Get webhook configuration
-     * 
-     * @return array{token: string, url: string}
+     * Current webcron token, or null if none is configured.
+     *
+     * Order: admin-generated token (system_settings), then WEBCRON_API_KEY /
+     * WEBCRON_SECRET_TOKEN from .env. There is deliberately no built-in
+     * default: a default would be public in the repository.
+     */
+    public function getWebhookToken(): ?string
+    {
+        $token = null;
+        if ($this->settingsRepository) {
+            try {
+                $token = $this->settingsRepository->getValue('cron.webhook_token');
+            } catch (\Throwable $e) {
+                $this->logger->warning('[CronMonitor] Could not read webhook token', ['error' => $e->getMessage()]);
+            }
+        }
+        if (empty($token)) {
+            $token = \CiInbox\Core\Env::get('WEBCRON_API_KEY') ?? \CiInbox\Core\Env::get('WEBCRON_SECRET_TOKEN');
+        }
+        if (!is_string($token) || strlen($token) < 16) {
+            return null;
+        }
+        return $token;
+    }
+
+    /**
+     * Constant-time check of a token supplied by an external cron service.
+     */
+    public function isValidWebhookToken(?string $provided): bool
+    {
+        $expected = $this->getWebhookToken();
+        if ($expected === null || $provided === null || $provided === '') {
+            return false;
+        }
+        return hash_equals($expected, $provided);
+    }
+
+    /**
+     * Public URL that an external cron service should call.
+     */
+    public function buildWebhookUrl(string $token): string
+    {
+        $baseUrl = \CiInbox\Core\Env::get('APP_URL') ?: 'http://localhost';
+        return rtrim($baseUrl, '/') . '/webcron/poll?token=' . rawurlencode($token);
+    }
+
+    /**
+     * Get webhook configuration for the admin UI.
+     * Generates a token on first use so that polling works out of the box.
      */
     public function getWebhookConfig(): array
     {
         $this->logger->debug('[CronMonitor] Getting webhook config');
-        
-        try {
-            // Get token from settings or generate default
-            $token = null;
-            
-            if ($this->settingsRepository) {
-                $token = $this->settingsRepository->get('cron.webhook_token');
-            }
-            
-            // Fallback to environment variable or generate
-            if (empty($token)) {
-                $token = getenv('WEBCRON_API_KEY') ?: 'dev-secret-key-12345';
-            }
-            
-            // Build webhook URL
-            $baseUrl = getenv('APP_URL') ?: 'http://localhost';
-            $url = rtrim($baseUrl, '/') . '/api/webcron/poll?token=' . $token;
-            
-            return [
-                'token' => $token,
-                'url' => $url
-            ];
-            
-        } catch (\Exception $e) {
-            $this->logger->error('[CronMonitor] Failed to get webhook config', [
-                'error' => $e->getMessage()
-            ]);
-            
-            return [
-                'token' => 'error',
-                'url' => ''
-            ];
+
+        $token = $this->getWebhookToken();
+        if ($token === null) {
+            $result = $this->regenerateWebhookToken();
+            $token = $result['success'] ? $result['token'] : null;
         }
+        if ($token === null) {
+            return ['token' => '', 'url' => ''];
+        }
+
+        return [
+            'token' => $token,
+            'url' => $this->buildWebhookUrl($token)
+        ];
     }
     
     /**
@@ -301,8 +328,7 @@ class CronMonitorService
             }
             
             // Build new webhook URL
-            $baseUrl = getenv('APP_URL') ?: 'http://localhost';
-            $url = rtrim($baseUrl, '/') . '/api/webcron/poll?token=' . $newToken;
+            $url = $this->buildWebhookUrl($newToken);
             
             $this->logger->info('[CronMonitor] Webhook token regenerated successfully');
             

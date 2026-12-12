@@ -995,6 +995,17 @@ const InboxManager = (function() {
                 return;
             }
             
+            // Load remote images for one message (blocked by default: tracking pixels)
+            if (e.target.closest('[data-action="load-remote-images"]')) {
+                e.preventDefault();
+                const message = e.target.closest('.c-email-message');
+                message?.querySelectorAll('iframe.c-email-message__iframe[data-raw]').forEach(frame => {
+                    frame.srcdoc = ThreadRenderer.wrapEmailHtml(frame.getAttribute('data-raw'), true);
+                });
+                e.target.closest('.c-email-message__remote-images')?.remove();
+                return;
+            }
+
             // Show full message
             if (e.target.closest('[data-action="show-full-message"]')) {
                 e.preventDefault();

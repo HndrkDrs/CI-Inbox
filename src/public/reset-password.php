@@ -9,7 +9,8 @@ require_once __DIR__ . '/../../vendor/autoload.php';
 require_once __DIR__ . '/../config/version.php';
 require_once __DIR__ . '/../config/i18n.php';
 
-session_start();
+require_once __DIR__ . '/../core/session.php';
+ci_session_start();
 i18n_init();
 
 // Redirect if already logged in

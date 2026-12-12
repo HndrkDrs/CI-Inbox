@@ -322,13 +322,9 @@ function writeProductionHtaccess(string $basePath = ''): bool
 
 # Prevent access to sensitive files
 RedirectMatch 403 /\.env
-RedirectMatch 403 /composer\.json
-RedirectMatch 403 /composer\.lock
-RedirectMatch 403 /vendor/
-RedirectMatch 403 /database/
-RedirectMatch 403 /logs/
-RedirectMatch 403 /tests/
-RedirectMatch 403 /src/(?!public/)
+RedirectMatch 403 ^/(composer\.(json|lock|phar)|phpunit\.xml|basics\.txt)$
+RedirectMatch 403 ^/(vendor|database|logs|data|tests|scripts|docs)(/|$)
+RedirectMatch 403 ^/src/(?!public/)
 
 # Disable directory listing
 Options -Indexes

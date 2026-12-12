@@ -415,3 +415,17 @@
 .c-note-dropzone__button svg {
   flex-shrink: 0;
 }
+
+/* Remote images blocked notice (privacy: tracking pixels) */
+.c-email-message__remote-images {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-2, 8px);
+  margin: 0 0 var(--spacing-3, 12px);
+  padding: var(--spacing-2, 8px) var(--spacing-3, 12px);
+  border-radius: var(--radius-md, 6px);
+  background: var(--color-neutral-100, #f3f4f6);
+  color: var(--color-neutral-700, #374151);
+  font-size: var(--font-size-sm, 13px);
+}

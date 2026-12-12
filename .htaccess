@@ -1,0 +1,23 @@
+# CI-Inbox: protection for the time BEFORE the setup wizard has run.
+# The wizard replaces this file with the production version
+# (see writeProductionHtaccess() in src/public/setup/includes/functions.php).
+
+# Hidden files (.env, .git, ...)
+<FilesMatch "^\.">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Everything except the public web root and the installer router
+RedirectMatch 403 ^/(vendor|database|logs|data|tests|scripts|docs)(/|$)
+RedirectMatch 403 ^/src/(?!public/)
+RedirectMatch 403 ^/(composer\.(json|lock|phar)|phpunit\.xml|basics\.txt)$
+RedirectMatch 403 \.(md|log|sql|gz|bak)$
+
+Options -Indexes
+DirectoryIndex index.php

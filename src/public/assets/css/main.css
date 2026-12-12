@@ -60,4 +60,4 @@
 @import url('7-utilities/_accessibility.css');
 
 /* Theme Module - Dark Mode Support */
-@import url('../../../modules/theme/assets/theme-dark.css');
+@import url('8-themes/_dark.css'); /* moved into the web root: the old path was unreachable (404), dark mode never loaded */

@@ -548,9 +548,9 @@ return [
             },
             
             escapeHtml(text) {
-                const div = document.createElement('div');
-                div.textContent = text;
-                return div.innerHTML;
+                // Escapes quotes too: results are used inside HTML attributes
+                if (text === null || text === undefined) return '';
+                return String(text).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
             }
         };
         

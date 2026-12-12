@@ -22,7 +22,7 @@
   },
   "assets": {
     "css": [
-      "assets/theme-dark.css"
+      "../../public/assets/css/8-themes/_dark.css"
     ],
     "js": [
       "assets/theme-switcher.js"

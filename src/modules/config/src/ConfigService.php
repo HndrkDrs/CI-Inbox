@@ -131,6 +131,12 @@ class ConfigService implements ConfigInterface
                     // Real environment variables take precedence.
                     if (!array_key_exists($key, $_ENV) && getenv($key) === false) {
                         $_ENV[$key] = $value;
+                        // Legacy code uses getenv() (APP_URL for password
+                        // reset links, webcron tokens, ...). Without this
+                        // those calls silently fell back to unsafe defaults.
+                        if (function_exists('putenv')) {
+                            @putenv($key . '=' . $value);
+                        }
                     }
                 }
             }

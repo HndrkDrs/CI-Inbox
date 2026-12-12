@@ -3,7 +3,8 @@
  * Logout Handler
  */
 
-session_start();
+require_once __DIR__ . '/../core/session.php';
+ci_session_start();
 $_SESSION = [];
 
 if (isset($_COOKIE[session_name()])) {

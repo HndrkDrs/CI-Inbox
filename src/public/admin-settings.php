@@ -16,7 +16,8 @@
 
 declare(strict_types=1);
 
-session_start();
+require_once __DIR__ . '/../core/session.php';
+ci_session_start();
 
 // Generate CSRF token if not exists
 if (!isset($_SESSION['csrf_token'])) {
@@ -151,6 +152,10 @@ $logger->debug('Admin settings loaded', [
             const selectedContent = document.getElementById(`${tabId}-tab`);
             if (selectedContent) {
                 selectedContent.classList.add('is-active');
+                // Deep link: admin-settings.php#users opens the users tab
+                if (location.hash !== '#' + tabId) {
+                    history.replaceState(null, '', '#' + tabId);
+                }
             }
             
             // Update tab button active state
@@ -223,6 +228,12 @@ $logger->debug('Admin settings loaded', [
             <?php endif; ?>
         <?php endforeach; ?>
         
+        // Open the tab named in the URL hash (e.g. after a reload)
+        const hashTab = location.hash.replace('#', '');
+        if (hashTab && document.getElementById(`${hashTab}-tab`)) {
+            window.switchToTab(hashTab);
+        }
+
         console.log('[Admin] Loaded <?= count($modules) ?> modules:', <?= json_encode(array_column($modules, 'id')) ?>);
         
         }); // End DOMContentLoaded
