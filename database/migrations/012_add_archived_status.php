@@ -13,6 +13,14 @@ use CiInbox\Core\Container;
 
 // Raw SQL to modify enum
 $pdo = Capsule::connection()->getPdo();
+
+// Idempotent: skip if 'archived' is already allowed. Re-running this blindly
+// would drop the 'assigned' value added by migration 015.
+$column = Capsule::selectOne("SHOW COLUMNS FROM threads LIKE 'status'");
+if ($column && str_contains((string) $column->Type, "'archived'")) {
+    return;
+}
+
 $pdo->exec("ALTER TABLE threads MODIFY COLUMN status ENUM('open', 'pending', 'closed', 'archived') DEFAULT 'open'");
 
 echo "✓ Added 'archived' to threads.status enum\n";

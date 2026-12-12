@@ -29,6 +29,8 @@
     "autoload": {
         "psr-4": {
             "CiInbox\\": "src/",
+            "CiInbox\\App\\": "src/app/",
+            "CiInbox\\Core\\": "src/core/",
             "App\\": "src/app/",
             "CiInbox\\Modules\\Logger\\": "src/modules/logger/src/",
             "CiInbox\\Modules\\Config\\": "src/modules/config/src/",

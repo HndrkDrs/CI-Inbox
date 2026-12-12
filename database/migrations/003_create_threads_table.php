@@ -8,7 +8,10 @@
 
 use Illuminate\Database\Capsule\Manager as Capsule;
 
-Capsule::schema()->dropIfExists('threads');
+// Never drop existing tables: re-running migrations must not destroy data.
+if (Capsule::schema()->hasTable('threads')) {
+    return;
+}
 
 Capsule::schema()->create('threads', function ($table) {
     $table->id();

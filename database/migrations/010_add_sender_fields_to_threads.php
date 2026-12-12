@@ -8,6 +8,10 @@
 
 use Illuminate\Database\Capsule\Manager as Capsule;
 
+if (Capsule::schema()->hasColumn('threads', 'sender_name')) {
+    return; // already applied
+}
+
 Capsule::schema()->table('threads', function ($table) {
     $table->string('sender_name', 255)->nullable()->after('subject');
     $table->string('sender_email', 255)->nullable()->after('sender_name');

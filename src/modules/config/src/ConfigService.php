@@ -18,6 +18,9 @@ use CiInbox\Modules\Logger\LoggerService;
  */
 class ConfigService implements ConfigInterface
 {
+    /** @var array<string, mixed> Results of config files already required in this process */
+    private static array $configFileCache = [];
+
     /** @var array<string, mixed> Cached configuration */
     private array $config = [];
 
@@ -122,6 +125,13 @@ class ConfigService implements ConfigInterface
                     }
                     
                     $this->envVars[$key] = $value;
+
+                    // Expose to $_ENV so PHP config files (src/config/*.php)
+                    // and legacy code reading $_ENV see .env values.
+                    // Real environment variables take precedence.
+                    if (!array_key_exists($key, $_ENV) && getenv($key) === false) {
+                        $_ENV[$key] = $value;
+                    }
                 }
             }
             
@@ -158,7 +168,20 @@ class ConfigService implements ConfigInterface
 
         foreach ($files as $file) {
             $key = basename($file, '.php');
-            $this->config[$key] = require $file;
+            // Cache per process: several ConfigService instances may exist,
+            // and some files (e.g. i18n.php) declare functions, which would
+            // fatal on a second plain require.
+            if (!array_key_exists($file, self::$configFileCache)) {
+                $realFile = realpath($file);
+                if ($realFile !== false && in_array($realFile, get_included_files(), true)) {
+                    // Already included elsewhere (e.g. i18n.php via require_once):
+                    // it is a helper, not a config array. Don't include it twice.
+                    self::$configFileCache[$file] = null;
+                } else {
+                    self::$configFileCache[$file] = require $file;
+                }
+            }
+            $this->config[$key] = self::$configFileCache[$file];
             $this->logger?->debug('Loaded config file', ['key' => $key, 'file' => $file]);
         }
         

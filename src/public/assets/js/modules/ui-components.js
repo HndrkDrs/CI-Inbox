@@ -295,6 +295,13 @@ const UiComponents = (function() {
         } catch (error) {
             console.error('Error showing label picker:', error);
             showErrorMessage(_t('label.load_error') + error.message);
+        }
+    }
+    
+    /**
+     * Show bulk label picker for multiple threads
+     * @param {number[]} threadIds - Array of thread IDs
+     */
     async function showBulkLabelPicker(threadIds) {
         const escapeHtml = ApiClient.escapeHtml;
         

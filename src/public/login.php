@@ -95,12 +95,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
                 ->where('is_active', 1)
                 ->first();
             
-            // Convert to array format for compatibility
+            // password_hash is in the model's $hidden list, so read it from the
+            // model before converting to array (toArray() would drop it).
+            $passwordHash = $user ? (string) $user->password_hash : '';
             if ($user) {
                 $user = $user->toArray();
             }
             
-            if ($user && password_verify($password, $user['password_hash'])) {
+            if ($user && $passwordHash !== '' && password_verify($password, $passwordHash)) {
                 // Authentication successful
                 session_regenerate_id(true);
                 $_SESSION['user_email'] = $user['email'];

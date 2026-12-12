@@ -1007,7 +1007,7 @@ return function (App $app) {
         });
         
         // Update specific provider
-        $app->put('/providers/{provider}', function (Request $request, Response $response, array $args) {
+        $app->put('/providers/{provider:[a-zA-Z_-]+}', function (Request $request, Response $response, array $args) {
             $container = Container::getInstance();
             $controller = $container->get(\CiInbox\App\Controllers\OAuthAdminController::class);
             return $controller->updateProvider($request, $response, $args);
@@ -1653,13 +1653,13 @@ return function (App $app) {
             return $controller->createProvider($request, $response);
         });
         
-        $app->put('/providers/{id}', function (Request $request, Response $response, array $args) {
+        $app->put('/providers/{id:[0-9]+}', function (Request $request, Response $response, array $args) {
             $container = Container::getInstance();
             $controller = $container->get(\CiInbox\App\Controllers\OAuthController::class);
             return $controller->updateProvider($request, $response, $args);
         });
         
-        $app->delete('/providers/{id}', function (Request $request, Response $response, array $args) {
+        $app->delete('/providers/{id:[0-9]+}', function (Request $request, Response $response, array $args) {
             $container = Container::getInstance();
             $controller = $container->get(\CiInbox\App\Controllers\OAuthController::class);
             return $controller->deleteProvider($request, $response, $args);

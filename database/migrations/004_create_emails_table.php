@@ -8,7 +8,10 @@
 
 use Illuminate\Database\Capsule\Manager as Capsule;
 
-Capsule::schema()->dropIfExists('emails');
+// Never drop existing tables: re-running migrations must not destroy data.
+if (Capsule::schema()->hasTable('emails')) {
+    return;
+}
 
 Capsule::schema()->create('emails', function ($table) {
     $table->id();
