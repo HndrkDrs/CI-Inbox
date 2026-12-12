@@ -12,7 +12,8 @@ use Minishlink\WebPush\WebPush;
 use Psr\Log\LoggerInterface;
 
 /**
- * Web Push transport (VAPID) and subscription management.
+ * Web Push transport (VAPID, minishlink/web-push ^11 + Guzzle as PSR-18 client)
+ * and subscription management.
  *
  * - VAPID keys are generated on first use and stored in system_settings
  *   (private key encrypted). No server config needed: works on shared hosting.
@@ -108,7 +109,10 @@ class WebPushService implements PushSenderInterface
                 'publicKey' => $keys['publicKey'],
                 'privateKey' => $keys['privateKey'],
             ],
-        ], ['TTL' => 86400, 'urgency' => 'normal'], 10);
+        ], ['TTL' => 86400, 'urgency' => 'normal'],
+            client: new \GuzzleHttp\Client(['timeout' => 10]),
+            logger: $this->logger
+        );
 
         $byEndpoint = [];
         foreach ($queue as $item) {

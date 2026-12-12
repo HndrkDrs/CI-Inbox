@@ -30,9 +30,11 @@ function getPhpExecutable(): string
             '/usr/bin/php',
             '/usr/local/bin/php',
             // Common Plesk PHP paths
-            '/opt/plesk/php/8.2/bin/php',
-            '/opt/plesk/php/8.1/bin/php',
-            '/opt/plesk/php/8.0/bin/php',
+            // Same version as the web server first, then newest supported
+            '/opt/plesk/php/' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION . '/bin/php',
+            '/opt/plesk/php/8.5/bin/php',
+            '/opt/plesk/php/8.4/bin/php',
+            '/opt/plesk/php/8.3/bin/php',
         ];
 
         foreach ($possiblePaths as $path) {
@@ -462,9 +464,9 @@ function checkRequirements(): array
     $requirements = [
         'php_version' => [
             'name' => 'PHP Version',
-            'required' => '8.2.0',
+            'required' => '8.3.0',
             'current' => PHP_VERSION,
-            'met' => version_compare(PHP_VERSION, '8.2.0', '>='),
+            'met' => version_compare(PHP_VERSION, '8.3.0', '>='),
         ],
         'pdo_mysql' => [
             'name' => 'PDO MySQL Extension',
@@ -532,11 +534,11 @@ function checkHostingEnvironment(): array
     $phpVersion = PHP_VERSION;
     $checks['php_version'] = [
         'name' => 'PHP Version',
-        'status' => version_compare($phpVersion, '8.2.0', '>=') ? 'ok' : 'error',
+        'status' => version_compare($phpVersion, '8.3.0', '>=') ? 'ok' : 'error',
         'value' => $phpVersion,
         'required' => '8.1.0 oder höher',
-        'recommendation' => version_compare($phpVersion, '8.2.0', '<') 
-            ? 'Bitte aktivieren Sie PHP 8.2+ in Ihrem Hosting-Panel (z.B. cPanel → PHP-Version auswählen)'
+        'recommendation' => version_compare($phpVersion, '8.3.0', '<') 
+            ? 'Bitte aktivieren Sie PHP 8.3+ in Ihrem Hosting-Panel (z.B. cPanel → PHP-Version auswählen)'
             : null,
         'critical' => true
     ];

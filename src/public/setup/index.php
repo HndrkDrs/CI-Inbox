@@ -86,7 +86,7 @@ if (!$vendorExists && isset($_GET['action']) && $_GET['action'] === 'auto_instal
             }
 
             $paths = explode(':', getenv('PATH') ?: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin');
-            $common = ['php', 'php8.2', 'php8.1', 'php8.0', 'php7.4'];
+            $common = ['php', 'php' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION, 'php8.5', 'php8.4', 'php8.3'];
             foreach ($paths as $p) {
                 $p = trim($p);
                 if ($p === '') continue;
@@ -99,7 +99,7 @@ if (!$vendorExists && isset($_GET['action']) && $_GET['action'] === 'auto_instal
             }
 
             // Try common absolute paths by executing them (no file_exists)
-            foreach (['/opt/plesk/php/8.2/bin/php','/opt/plesk/php/8.1/bin/php','/opt/plesk/php/8.0/bin/php','/usr/local/bin/php','/usr/bin/php'] as $p) {
+            foreach (['/opt/plesk/php/' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION . '/bin/php','/opt/plesk/php/8.5/bin/php','/opt/plesk/php/8.4/bin/php','/opt/plesk/php/8.3/bin/php','/usr/local/bin/php','/usr/bin/php'] as $p) {
                 $test = @shell_exec(escapeshellarg($p) . ' -v 2>/dev/null');
                 if (!empty($test)) {
                     return escapeshellarg($p);
