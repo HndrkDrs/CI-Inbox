@@ -30,7 +30,7 @@ class EmailObserver
         $thread = Thread::find($email->thread_id);
         
         if ($thread) {
-            $this->statusService->updateStatusOnNewEmail($thread);
+            $this->statusService->updateStatusOnNewEmail($thread, $email);
         }
     }
 }

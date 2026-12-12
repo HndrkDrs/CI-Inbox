@@ -2,6 +2,7 @@
 
 namespace CiInbox\App\Services;
 
+use CiInbox\App\Models\Email;
 use CiInbox\App\Models\Thread;
 use Psr\Log\LoggerInterface;
 
@@ -44,19 +45,27 @@ class ThreadStatusService
     }
 
     /**
-     * Update thread status when new email arrives
+     * Update status when a new email arrives in a thread.
+     *
+     * Rules (team inbox: no customer reply may go unnoticed):
+     * - Incoming mail reopens closed AND archived threads (open/assigned).
+     * - Our own outgoing mail never changes a closed/archived thread.
+     * - Otherwise status follows assignment (open vs. assigned).
+     *
+     * @param Email|null $email The new email; null is treated as incoming.
      */
-    public function updateStatusOnNewEmail(Thread $thread): void
+    public function updateStatusOnNewEmail(Thread $thread, ?Email $email = null): void
     {
-        // Special handling for archived threads: Reopen automatically
-        if ($thread->status === 'archived') {
-            $this->reopenArchivedThread($thread);
-            return;
-        }
+        $isIncoming = $email === null || ($email->direction ?? 'incoming') !== 'outgoing';
 
-        // Don't reopen closed threads automatically (but archived yes!)
-        if ($thread->status === 'closed') {
-            $this->logger->info("New email in closed thread #{$thread->id}, keeping status");
+        if (in_array($thread->status, ['closed', 'archived'], true)) {
+            if (!$isIncoming) {
+                $this->logger->info("Outgoing email in {$thread->status} thread #{$thread->id}, keeping status");
+                return;
+            }
+            $thread->closed_at = null;
+            $newStatus = $thread->assignedUsers()->count() > 0 ? 'assigned' : 'open';
+            $this->setStatus($thread, $newStatus, "Reopened: new incoming email in {$thread->status} thread");
             return;
         }
 

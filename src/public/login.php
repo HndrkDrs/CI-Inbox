@@ -67,6 +67,66 @@ $honeypotTriggered = false;
 
 $error = null;
 
+/**
+ * Complete login: session fixation protection + session data.
+ */
+$completeLogin = function (array $user) use ($rateLimitFile): void {
+    session_regenerate_id(true);
+    unset($_SESSION['2fa_pending_user_id'], $_SESSION['2fa_pending_at']);
+    $_SESSION['user_email'] = $user['email'];
+    $_SESSION['user_id'] = $user['id'];
+    $_SESSION['user_name'] = $user['name'];
+    $_SESSION['user_role'] = $user['role'];
+    $_SESSION['logged_in_at'] = time();
+
+    // Regenerate CSRF token after login
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+
+    // Clear rate limit on successful login
+    @unlink($rateLimitFile);
+
+    header('Location: /inbox.php');
+    exit;
+};
+
+/**
+ * Count a failed attempt (password or 2FA code) for rate limiting.
+ */
+$registerFailedAttempt = function () use ($rateLimitFile, $maxAttempts, $lockoutSeconds, &$isLocked, &$lockoutRemaining): void {
+    $rateLimitDir = dirname($rateLimitFile);
+    if (!is_dir($rateLimitDir)) {
+        mkdir($rateLimitDir, 0755, true);
+    }
+
+    $data = file_exists($rateLimitFile)
+        ? json_decode(file_get_contents($rateLimitFile), true)
+        : ['attempts' => 0, 'first_attempt' => time()];
+
+    $data['attempts']++;
+    $data['last_attempt'] = time();
+
+    file_put_contents($rateLimitFile, json_encode($data));
+
+    if ($data['attempts'] >= $maxAttempts) {
+        $isLocked = true;
+        $lockoutRemaining = $lockoutSeconds;
+    }
+};
+
+// Second factor pending? (password already verified, valid for 5 minutes)
+$twoFactorPendingTtl = 300;
+$show2fa = isset($_SESSION['2fa_pending_user_id'])
+    && (time() - (int) ($_SESSION['2fa_pending_at'] ?? 0)) < $twoFactorPendingTtl;
+if (!$show2fa) {
+    unset($_SESSION['2fa_pending_user_id'], $_SESSION['2fa_pending_at']);
+}
+
+// Cancel 2FA step and go back to password form
+if (isset($_GET['cancel2fa'])) {
+    unset($_SESSION['2fa_pending_user_id'], $_SESSION['2fa_pending_at']);
+    $show2fa = false;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
     // Verify CSRF token
     $submittedToken = $_POST['csrf_token'] ?? '';
@@ -81,6 +141,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
         // Log honeypot trigger for security monitoring
         error_log('Honeypot triggered from IP: ' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
     }
+    // Step 2: verify TOTP / backup code
+    elseif ($show2fa && ($_POST['step'] ?? '') === '2fa') {
+        try {
+            $container = \CiInbox\Core\Container::getInstance();
+            $container->get('database');
+
+            $userModel = \CiInbox\App\Models\User::where('id', (int) $_SESSION['2fa_pending_user_id'])
+                ->where('is_active', 1)
+                ->first();
+            $code = preg_replace('/\s+/', '', (string) ($_POST['code'] ?? ''));
+
+            $twoFactor = $container->get(\CiInbox\App\Services\TwoFactorAuthService::class);
+
+            if ($userModel && $code !== '' && $twoFactor->verify($userModel, $code)) {
+                $completeLogin($userModel->toArray());
+            } else {
+                $error = __('login.2fa_invalid');
+                $registerFailedAttempt();
+            }
+        } catch (Exception $e) {
+            $error = __('login.generic_error');
+            error_log('2FA login error: ' . $e->getMessage());
+        }
+    }
     else {
         $email = filter_var($_POST['email'] ?? '', FILTER_SANITIZE_EMAIL);
         $password = $_POST['password'] ?? '';
@@ -91,57 +175,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
             $container->get('database');
             
             // Get user from database via Eloquent
-            $user = \CiInbox\App\Models\User::where('email', $email)
+            $userModel = \CiInbox\App\Models\User::where('email', $email)
                 ->where('is_active', 1)
                 ->first();
             
             // password_hash is in the model's $hidden list, so read it from the
-            // model before converting to array (toArray() would drop it).
-            $passwordHash = $user ? (string) $user->password_hash : '';
-            if ($user) {
-                $user = $user->toArray();
-            }
+            // model (toArray() would drop it).
+            $passwordHash = $userModel ? (string) $userModel->password_hash : '';
             
-            if ($user && $passwordHash !== '' && password_verify($password, $passwordHash)) {
-                // Authentication successful
-                session_regenerate_id(true);
-                $_SESSION['user_email'] = $user['email'];
-                $_SESSION['user_id'] = $user['id'];
-                $_SESSION['user_name'] = $user['name'];
-                $_SESSION['user_role'] = $user['role'];
-                $_SESSION['logged_in_at'] = time();
-                
-                // Regenerate CSRF token after login
-                $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-                
-                // Clear rate limit on successful login
-                @unlink($rateLimitFile);
-                
-                header('Location: /inbox.php');
-                exit;
+            if ($userModel && $passwordHash !== '' && password_verify($password, $passwordHash)) {
+                if ((bool) $userModel->totp_enabled) {
+                    // Password OK, but second factor required before the session is authenticated
+                    session_regenerate_id(true);
+                    $_SESSION['2fa_pending_user_id'] = $userModel->id;
+                    $_SESSION['2fa_pending_at'] = time();
+                    $show2fa = true;
+                } else {
+                    $completeLogin($userModel->toArray());
+                }
             } else {
                 $error = __('login.invalid_credentials');
-                
-                // Track failed attempt for rate limiting
-                $rateLimitDir = dirname($rateLimitFile);
-                if (!is_dir($rateLimitDir)) {
-                    mkdir($rateLimitDir, 0755, true);
-                }
-                
-                $data = file_exists($rateLimitFile) 
-                    ? json_decode(file_get_contents($rateLimitFile), true) 
-                    : ['attempts' => 0, 'first_attempt' => time()];
-                
-                $data['attempts']++;
-                $data['last_attempt'] = time();
-                
-                file_put_contents($rateLimitFile, json_encode($data));
-                
-                // Check if now locked out
-                if ($data['attempts'] >= $maxAttempts) {
-                    $isLocked = true;
-                    $lockoutRemaining = $lockoutSeconds;
-                }
+                $registerFailedAttempt();
             }
         } catch (Exception $e) {
             $error = __('login.generic_error');
@@ -150,7 +204,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
     }
 }
 
-// Redirect if already logged in
 if (isset($_SESSION['user_email'])) {
     header('Location: /inbox.php');
     exit;
@@ -208,6 +261,34 @@ if (isset($_SESSION['user_email'])) {
                     </div>
                 <?php endif; ?>
 
+                <?php if ($show2fa): ?>
+                <!-- Two-Factor Step -->
+                <input type="hidden" name="step" value="2fa">
+                <p class="c-auth-card__subtitle" style="margin-bottom: 16px;"><?= __('login.2fa_hint') ?></p>
+                <div class="c-input-group">
+                    <label for="code" class="c-input-group__label">
+                        <?= __('login.2fa_code') ?>
+                    </label>
+                    <input
+                        type="text"
+                        id="code"
+                        name="code"
+                        class="c-input"
+                        inputmode="numeric"
+                        autocomplete="one-time-code"
+                        placeholder="123456"
+                        required
+                        autofocus
+                        <?= $isLocked ? 'disabled' : '' ?>
+                    >
+                </div>
+                <button type="submit" class="c-button c-button--primary c-button--block" <?= $isLocked ? 'disabled' : '' ?>>
+                    <?= __('login.2fa_submit') ?>
+                </button>
+                <p style="margin-top: 16px; text-align: center;">
+                    <a href="/login.php?cancel2fa=1" class="c-link"><?= __('login.2fa_cancel') ?></a>
+                </p>
+                <?php else: ?>
                 <!-- Email Input -->
                 <div class="c-input-group">
                     <label for="email" class="c-input-group__label">
@@ -267,6 +348,8 @@ if (isset($_SESSION['user_email'])) {
                 <button type="submit" class="c-button c-button--primary c-button--block" <?= $isLocked ? 'disabled' : '' ?>>
                     <?= __('login.submit') ?>
                 </button>
+
+                <?php endif; ?>
 
                 <!-- OAuth Providers (loaded dynamically) -->
                 <div id="oauth-providers" style="margin-top: 20px;"></div>

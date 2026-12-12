@@ -210,6 +210,11 @@
     "login.generic_error": "An error occurred. Please try again later.",
     "login.rate_limited": "Too many login attempts. Please wait {minutes} minute(s).",
     "login.oauth_divider": "or sign in with",
+    "login.2fa_hint": "Enter the 6-digit code from your authenticator app or a backup code.",
+    "login.2fa_code": "Verification code",
+    "login.2fa_submit": "Verify",
+    "login.2fa_cancel": "Cancel and go back to sign in",
+    "login.2fa_invalid": "The code is invalid or expired.",
 
     "forgot.title": "Forgot Password - CI-Inbox",
     "forgot.heading": "Forgot Password",
