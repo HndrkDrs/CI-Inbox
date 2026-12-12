@@ -167,7 +167,7 @@ return [
     
     // SystemSettingRepositoryInterface â†’ SystemSettingRepository
     \CiInbox\App\Repositories\SystemSettingRepositoryInterface::class => function($container) {
-        return $container->get(\CiInbox\App\Repositories\SystemSettingRepositoryInterface::class);
+        return $container->get(\CiInbox\App\Repositories\SystemSettingRepository::class);
     },
     
     // SystemSettings Service
@@ -366,7 +366,7 @@ return [
     
     // ImapAccountRepositoryInterface â†’ ImapAccountRepository
     ImapAccountRepositoryInterface::class => function($container) {
-        return $container->get(ImapAccountRepositoryInterface::class);
+        return $container->get(ImapAccountRepository::class);
     },
     
     // Webhook Service
@@ -434,9 +434,14 @@ return [
         );
         
         // Register modules for health checks
-        $healthService->registerModule($container->get(LoggerInterface::class));
-        $healthService->registerModule($container->get(ConfigInterface::class));
-        $healthService->registerModule($container->get(EncryptionInterface::class));
+        // Only modules that implement ModuleHealthInterface can report health
+        // (ConfigService does not; registering it crashed the health page).
+        foreach ([LoggerInterface::class, ConfigInterface::class, EncryptionInterface::class] as $moduleId) {
+            $module = $container->get($moduleId);
+            if ($module instanceof \CiInbox\App\Interfaces\ModuleHealthInterface) {
+                $healthService->registerModule($module);
+            }
+        }
         
         return $healthService;
     },
@@ -460,7 +465,7 @@ return [
     
     // SignatureRepositoryInterface â†’ SignatureRepository
     \CiInbox\App\Repositories\SignatureRepositoryInterface::class => function($container) {
-        return $container->get(\CiInbox\App\Repositories\SignatureRepositoryInterface::class);
+        return $container->get(\CiInbox\App\Repositories\SignatureRepository::class);
     },
     
     // Signature Service
