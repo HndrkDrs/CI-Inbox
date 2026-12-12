@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CiInbox\App\Services;
 
 use CiInbox\App\Models\Email;
+use CiInbox\App\Models\ImapAccount;
 use CiInbox\App\Models\Thread;
 use CiInbox\App\Repositories\EmailRepositoryInterface;
 use CiInbox\App\Repositories\ThreadRepositoryInterface;
@@ -122,6 +123,46 @@ class EmailSendService
         }
 
         return $email;
+    }
+
+    /**
+     * Resolve which shared mailbox (IMAP account) a reply/forward belongs to.
+     *
+     * Order: explicitly requested account > account the thread's mail arrived
+     * in (latest incoming) > default account > first active account.
+     * Replaces the old hardcoded fallback to account ID 4.
+     *
+     * @throws \RuntimeException if no IMAP account exists at all
+     */
+    public function resolveImapAccountId(int $threadId, ?int $requestedAccountId = null): int
+    {
+        if ($requestedAccountId !== null && $requestedAccountId > 0
+            && ImapAccount::whereKey($requestedAccountId)->exists()) {
+            return $requestedAccountId;
+        }
+
+        $fromThread = Email::where('thread_id', $threadId)
+            ->where('direction', 'incoming')
+            ->whereNotNull('imap_account_id')
+            ->orderByDesc('id')
+            ->value('imap_account_id');
+        if ($fromThread) {
+            return (int) $fromThread;
+        }
+
+        $fallback = ImapAccount::where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('id')
+            ->value('id');
+        if ($fallback) {
+            $this->logger->info('Using default IMAP account for thread without incoming mail', [
+                'thread_id' => $threadId,
+                'imap_account_id' => $fallback
+            ]);
+            return (int) $fallback;
+        }
+
+        throw new \RuntimeException('No IMAP account configured');
     }
 
     /**

@@ -96,7 +96,10 @@ class EmailController
                 ], 400);
             }
 
-            $imapAccountId = $data['imap_account_id'] ?? 4;
+            $imapAccountId = $this->emailSendService->resolveImapAccountId(
+                $threadId,
+                isset($data['imap_account_id']) ? (int) $data['imap_account_id'] : null
+            );
 
             $email = $this->emailSendService->replyToThread(
                 $threadId,
@@ -137,7 +140,10 @@ class EmailController
                 ], 400);
             }
 
-            $imapAccountId = $data['imap_account_id'] ?? 4;
+            $imapAccountId = $this->emailSendService->resolveImapAccountId(
+                $threadId,
+                isset($data['imap_account_id']) ? (int) $data['imap_account_id'] : null
+            );
 
             $email = $this->emailSendService->forwardThread(
                 $threadId,
