@@ -7,7 +7,6 @@ namespace CiInbox\Tests\Unit\Services;
 use CiInbox\App\Models\Email;
 use CiInbox\App\Models\Thread;
 use CiInbox\App\Services\NotificationService;
-use CiInbox\App\Services\PushSenderInterface;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -100,21 +99,5 @@ final class NotificationServiceTest extends TestCase
     {
         $this->service->onThreadAssigned(Thread::find(1), [1], 1);
         $this->assertSame([], $this->sender->sent);
-    }
-}
-
-final class FakePushSender implements PushSenderInterface
-{
-    /** @var array<int, array{userIds: int[], payload: array}> */
-    public array $sent = [];
-
-    public function queue(array $userIds, array $payload): void
-    {
-        $this->sent[] = ['userIds' => array_map('intval', $userIds), 'payload' => $payload];
-    }
-
-    public function flush(): int
-    {
-        return count($this->sent);
     }
 }

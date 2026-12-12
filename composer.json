@@ -46,6 +46,7 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "CiInbox\\Tests\\Unit\\": "tests/unit/",
             "CiInbox\\Tests\\": "tests/"
         }
     },
