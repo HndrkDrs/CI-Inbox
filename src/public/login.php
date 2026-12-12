@@ -220,6 +220,7 @@ if (isset($_SESSION['user_email'])) {
     <style>
         .hp-field { opacity: 0; position: absolute; top: 0; left: 0; height: 0; width: 0; z-index: -1; }
     </style>
+<?php include __DIR__ . '/../views/partials/pwa-head.php'; ?>
 </head>
 <body class="l-auth">
     <div class="l-auth__container">

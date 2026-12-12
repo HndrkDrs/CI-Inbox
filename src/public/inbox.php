@@ -399,6 +399,7 @@ window.currentUser = {
     <script src="/assets/js/modules/user-onboarding.js<?= asset_version() ?>"></script>
     
     <script src="/assets/js/email-composer.js<?= asset_version() ?>"></script>
+<?php include __DIR__ . '/../views/partials/pwa-head.php'; ?>
 </head>
 <body class="l-app">
     <!-- Header -->

@@ -79,6 +79,7 @@ try {
     
     <!-- Theme Module Assets -->
     <script src="/assets/js/theme-switcher.js<?= asset_version() ?>"></script>
+<?php include __DIR__ . '/../views/partials/pwa-head.php'; ?>
 </head>
 <body>
     <!-- Header using reusable partial -->

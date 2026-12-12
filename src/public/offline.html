@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#2563eb">
+    <title>Offline - CI-Inbox</title>
+    <style>
+        body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+               font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; background: #f8fafc; color: #0f172a; }
+        main { max-width: 360px; padding: 24px; text-align: center; }
+        img { width: 72px; height: 72px; }
+        h1 { font-size: 1.25rem; margin: 16px 0 8px; }
+        p { color: #475569; line-height: 1.5; margin: 0 0 24px; }
+        button { min-height: 44px; padding: 0 24px; border: 0; border-radius: 8px; background: #2563eb; color: #fff;
+                 font-size: 1rem; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <main>
+        <img src="/assets/icons/icon-192.png" alt="">
+        <h1>Keine Verbindung</h1>
+        <p>CI-Inbox braucht eine Internetverbindung, um E-Mails zu laden. Sobald du wieder online bist, geht es weiter.</p>
+        <button type="button" onclick="location.reload()">Erneut versuchen</button>
+    </main>
+</body>
+</html>

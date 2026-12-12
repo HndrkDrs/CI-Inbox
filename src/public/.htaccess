@@ -46,3 +46,16 @@ Options -Indexes
     php_flag log_errors On
     php_value error_log ../../logs/php-error.log
 </IfModule>
+
+# PWA: service worker must always be revalidated so updates roll out
+<IfModule mod_headers.c>
+    <FilesMatch "^sw\.js$">
+        Header set Cache-Control "no-cache, must-revalidate"
+        Header set Service-Worker-Allowed "/"
+    </FilesMatch>
+</IfModule>
+
+# PWA: manifest MIME type (older Apache configs)
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+</IfModule>
