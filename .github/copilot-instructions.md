@@ -6,7 +6,7 @@ Read first: `basics.txt` (project principles), `docs/development.md` (setup, tes
 
 ## Stack
 
-PHP 8.3+, Slim 4, Eloquent standalone (illuminate/database), PHP-DI 7 (autowiring), Monolog, PHPMailer, ext-imap, minishlink/web-push. Frontend: vanilla JS and ITCSS CSS loaded through `main.css`. MySQL 8 / MariaDB 10.6.
+PHP 8.3+, Slim 4, Eloquent standalone (illuminate/database), PHP-DI 7 (autowiring), Monolog, PHPMailer, directorytree/imapengine (pure PHP IMAP, no ext-imap), minishlink/web-push. Frontend: vanilla JS and ITCSS CSS loaded through `main.css`. MySQL 8 / MariaDB 10.6.
 
 ## Layout
 

@@ -1083,10 +1083,10 @@ Neu erkannte offene Punkte:
 
 | # | Problem | Empfehlung |
 |---|---------|-----------|
-| 19 | ext-imap ist seit PHP 8.4 nicht mehr im Kern (PECL) | Mittelfristig auf eine reine PHP-IMAP-Bibliothek umstellen |
-| 20 | Admin > IMAP (`system_settings`) wird vom Polling nicht genutzt, das liest `imap_accounts` | Eine Quelle festlegen |
-| 21 | RateLimitMiddleware vertraut `X-Forwarded-For` | Nur hinter bekanntem Proxy auswerten |
-| 22 | Logout per GET | Auf POST mit CSRF umstellen |
+| 19 | ~~ext-imap ist seit PHP 8.4 nicht mehr im Kern (PECL)~~ | ✅ Erledigt: `directorytree/imapengine` (reines PHP), Import neu aufgebaut und gegen Dovecot getestet |
+| 20 | ~~Admin > IMAP (`system_settings`) wird vom Polling nicht genutzt~~ | ✅ Erledigt: Admin > IMAP bearbeitet das Team-Konto (`imap_accounts.is_shared`), persönliche Konten werden nicht importiert |
+| 21 | ~~RateLimitMiddleware vertraut `X-Forwarded-For`~~ | ✅ Erledigt: `ClientIp` + `TRUSTED_PROXIES`, Login-Sperre pro Konto und IP (`LoginThrottle`) |
+| 22 | ~~Logout per GET~~ | ✅ Erledigt: nur POST mit CSRF-Token |
 
 ---
 
@@ -1198,12 +1198,11 @@ window.i18n (_t helper)
 | Inline-CSS | ~0 Zeilen (war ~774) |
 | Inline-JS | ~290 Z. PHP-Datenbrücken (war ~1250+) |
 | Standalone PHP-Seiten | 11 (gemeinsamer Bootstrap, ohne Slim) |
-| Automatisierte Tests | 58 PHPUnit + PHPStan Level 2 |
+| Automatisierte Tests | 89 PHPUnit + PHPStan Level 2 |
 
 ### Top-Prioritäten für Überarbeitung
 
-1. **IMAP-Zukunft klären** — ext-imap (PECL seit PHP 8.4) durch reine PHP-Bibliothek ersetzen (#19)
-2. **Eine IMAP-Konfiguration** — Admin > IMAP und `imap_accounts` zusammenführen (#20)
-3. **Slim-Routing konsolidieren** — Seiten als Slim-Routen, Bootstrap ist schon zentral (#1)
-4. **JS-Module-System** — `window.*` Globals durch ES-Module ersetzen (#9)
-5. ~~Bootstrap CDN entfernen (#11)~~, ~~Automatisierte Tests (#18)~~ — erledigt Dez. 2026
+1. ~~IMAP-Zukunft klären (#19)~~, ~~Eine IMAP-Konfiguration (#20)~~ — erledigt Dez. 2026
+2. **Slim-Routing konsolidieren** — Seiten als Slim-Routen, Bootstrap ist schon zentral (#1)
+3. **JS-Module-System** — `window.*` Globals durch ES-Module ersetzen (#9)
+4. ~~Bootstrap CDN entfernen (#11)~~, ~~Automatisierte Tests (#18)~~ — erledigt Dez. 2026

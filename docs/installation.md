@@ -11,13 +11,13 @@ Für die lokale Entwicklung siehe [development.md](development.md).
 | | Minimum | Hinweis |
 |---|---|---|
 | PHP | 8.3 | Bei vielen Hostern muss die Version im Kundenmenü umgestellt werden |
-| PHP-Extensions | `pdo_mysql`, `imap`, `openssl`, `mbstring`, `curl`, `json` | Der Wizard prüft alle |
+| PHP-Extensions | `pdo_mysql`, `openssl`, `mbstring`, `curl`, `json` | Der Wizard prüft alle. `ext-imap` wird **nicht** gebraucht |
 | Datenbank | MySQL 8.0 oder MariaDB 10.6 | Datenbank und Benutzer im Hosting-Panel anlegen |
 | Webserver | Apache mit `.htaccess` (mod_rewrite) | Nginx geht auch, siehe unten |
 | HTTPS | empfohlen | Nötig für App-Installation (PWA) und Push |
 | Speicher | ca. 100 MB | davon ~80 MB für `vendor/` |
 
-> **ext-imap und PHP 8.4+:** Ab PHP 8.4 gehört die IMAP-Extension nicht mehr zum PHP-Kern. Viele Hoster bieten sie weiterhin an. Prüfen Sie das vor einem PHP-Update; der Wizard und Admin > System Health zeigen es an.
+> **IMAP ohne Extension:** Der Abruf spricht IMAP direkt über eine TLS-Verbindung (Bibliothek ImapEngine). Die Extension `ext-imap`, die seit PHP 8.4 nicht mehr zum PHP-Kern gehört, ist nicht nötig. Der Hoster muss nur ausgehende Verbindungen zum Mailserver (Port 993 oder 143) erlauben.
 
 ---
 
@@ -61,7 +61,7 @@ Geschützt sind danach unter anderem `.env`, `vendor/`, `data/`, `logs/`, `datab
 | 4. Administrator | Name, E-Mail, Passwort (min. 8 Zeichen), optional persönliches IMAP-Konto |
 | 5. E-Mail | Gemeinsames IMAP-Postfach (Pflicht) und SMTP für den Versand, jeweils mit Verbindungstest |
 | 6. Zusammenfassung | Prüfen und „Jetzt installieren“ |
-| 7. Fertig | Link zum Login |
+| 7. Fertig | Webcron-Adresse für den E-Mail-Abruf und Link zum Login |
 
 Beim Installieren legt der Wizard die Tabellen an (alle Migrationen), erstellt den Admin, speichert das IMAP-Konto verschlüsselt, schreibt die `.htaccess` und zuletzt die `.env` mit neuem Verschlüsselungsschlüssel.
 
@@ -75,14 +75,18 @@ Beim Installieren legt der Wizard die Tabellen an (alle Migrationen), erstellt d
 
 Viele Hoster bieten keine Cronjobs an, deshalb ruft ein externer Dienst regelmäßig eine URL auf.
 
-1. Als Admin **Admin > Cron** öffnen und dort ein Token erzeugen. Die fertige URL wird angezeigt:
+1. Die URL zeigt schon die letzte Seite des Wizards an, später steht sie unter **Admin > Cron** (dort lässt sich das Token auch erneuern):
    `https://ihre-domain.de/webcron/poll?token=…`
 2. Bei einem Cron-Dienst (z. B. [cron-job.org](https://cron-job.org), kostenlos) einen Job mit dieser URL anlegen, Intervall 5 Minuten.
 3. In Admin > Cron sieht man danach Läufe und Fehler.
 
 Hat der Hoster Cronjobs: `*/5 * * * * curl -s "https://ihre-domain.de/webcron/poll?token=…"`
 
-Optional in `.env`: `WEBCRON_ALLOWED_IPS` (nur diese IPs dürfen pollen), `WEBCRON_API_KEY` (Token per Datei statt Admin-Oberfläche).
+Optional in `.env`: `WEBCRON_ALLOWED_IPS` (nur diese IPs oder CIDR-Bereiche dürfen pollen), `WEBCRON_API_KEY` (Token per Datei statt Admin-Oberfläche).
+
+**Was beim Abruf passiert:** Importiert wird nur das **Team-Postfach** aus Admin > IMAP (bzw. Wizard-Schritt 5). Persönliche IMAP-Konten der Benutzer werden nie in die gemeinsame Inbox geholt. Pro Lauf kommen höchstens 50 Mails (`IMAP_SYNC_BATCH`), älteste zuerst; ein großes Postfach ist nach einigen Läufen vollständig. Die Mails bleiben auf dem Server ungelesen und bekommen nur das IMAP-Schlagwort `CI-Synced`. Antworten landen über `In-Reply-To`/`References` im richtigen Thread, sonst über den Betreff (ohne „Re:/AW:“). Anhänge werden unter `data/uploads/attachments` gespeichert (bis `ATTACHMENT_MAX_MB`, Standard 25 MB) und sind im Thread herunterladbar.
+
+**Zertifikate:** Das Server-Zertifikat wird geprüft. Nur für Server mit selbstsigniertem Zertifikat in Admin > IMAP „Validate SSL Certificate“ abschalten (oder global `IMAP_VALIDATE_CERT=false` in `.env`).
 
 ---
 
@@ -113,6 +117,10 @@ CI-Inbox lässt sich als App installieren; es gibt keinen App-Store und keinen B
 
 **Plesk (z. B. webhoster.ag, Strato):** Datenbank-Host meist `localhost`, DocumentRoot lässt sich auf `src/public` stellen.
 
+**Reverse Proxy / Cloudflare:** Steht ein Proxy vor der Seite, sieht PHP nur dessen IP. Dann dessen Adressen in `.env` eintragen, z. B. `TRUSTED_PROXIES=10.0.0.0/8`; erst dann wird `X-Forwarded-For` für Login-Sperre, Rate-Limit und Logs ausgewertet. Ohne Eintrag wird der Header ignoriert (sonst könnte jeder Angreifer sich eine neue IP ausdenken).
+
+**Weitere optionale `.env`-Werte:** `RATE_LIMIT_REQUESTS` (API-Anfragen pro Minute und Benutzer, Standard 100), `IMAP_SYNC_BATCH`, `IMAP_TIMEOUT`, `ATTACHMENT_MAX_MB`. Alle sind in `.env.example` beschrieben.
+
 ---
 
 ## 9. Fehlersuche
@@ -122,8 +130,9 @@ CI-Inbox lässt sich als App installieren; es gibt keinen App-Store und keinen B
 | 500 Internal Server Error | Meist PHP-Version oder `.htaccess`. Log ansehen: `logs/app-JJJJ-MM-TT.log`. Zum Debuggen kurz `APP_DEBUG=true` in `.env`, danach wieder `false`. |
 | „Class not found“ | `vendor/` fehlt oder ist unvollständig hochgeladen |
 | Datenbank „Access denied“ | Zugangsdaten in `.env` prüfen (`DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`). Werte mit Leerzeichen, `#` oder `$` in doppelte Anführungszeichen setzen, `"` und `$` mit `\` maskieren |
-| IMAP-Extension fehlt | Im Hosting-Panel unter PHP-Einstellungen aktivieren oder den Support fragen |
+| IMAP-Verbindung scheitert | Admin > IMAP > „Test Connection“. Bei „certificate“-Fehlern stimmt meist der Hostname nicht mit dem Zertifikat überein (der Wizard schlägt den richtigen vor). Blockiert der Hoster ausgehende Verbindungen, hilft nur der Support |
+| „Zu viele Anmeldeversuche“ | Nach 5 Fehlversuchen pro Konto bzw. 20 pro IP in 15 Minuten wird die Anmeldung kurz gesperrt. Warten oder als Admin `data/cache/throttle/` leeren |
 | Keine Schreibrechte | `data/` und `logs/` brauchen Schreibrechte für PHP (meist 755, sonst 775) |
-| Keine neuen Mails | Admin > Cron: läuft der Webcron? Admin > System Health: IMAP-Verbindung? |
+| Keine neuen Mails | Admin > Cron: läuft der Webcron? Admin > IMAP zeigt den letzten Abruf und den letzten Fehler |
 
 `php scripts/verify-installation.php` prüft die Installation, falls eine Shell vorhanden ist.

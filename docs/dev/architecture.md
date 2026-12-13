@@ -40,7 +40,7 @@ CI-Inbox ist eine **schlanke Kollaborations-Ebene über bestehenden IMAP-Postfä
 | **ORM** | Eloquent Standalone | Active Record, ohne Laravel-Framework |
 | **DI Container** | PHP-DI 7 | Autowiring, nur Interface-Bindings und Sonderfälle explizit |
 | **Datenbank** | MySQL 8.0 / MariaDB 10.6+ | 27 Migrations (MigrationRunner), utf8mb4 |
-| **IMAP** | php-imap Extension | Custom Wrapper mit Graceful Degradation |
+| **IMAP** | directorytree/imapengine | Reines PHP (kein ext-imap), Wrapper `ImapClient` hinter `ImapClientInterface` |
 | **SMTP** | PHPMailer | Via SmtpClientInterface |
 | **Logging** | Monolog | PSR-3 kompatibel, JSON-formatiert |
 | **Frontend** | Vanilla ES6+ JavaScript | IIFE-Module, kein Framework |
@@ -868,15 +868,10 @@ Dokumentiert in `ARCHITECTURE-MAP.md` §22. Stand: Dezember 2026.
 |---|---------|-------------|
 | 1 | **PHP-Seiten außerhalb von Slim** | Teilen sich seit Dez. 2026 `bootstrap/page.php` (keine duplizierte Auth-Logik mehr), laufen aber nicht durch den Middleware-Stack. Langfristig: Slim-Routen + Templates. |
 | 9 | **JS-Module als `window.*` Globals** | Kein ES-Module-System, Namespace-Kollisionsrisiko |
-| 19 | **ext-imap** | Seit PHP 8.4 nicht mehr im PHP-Kern (nur PECL). Viele Hoster liefern sie noch, langfristig ist ein reines PHP-IMAP-Paket nötig. |
-| 20 | **Zwei IMAP-Konfigurationen** | Abgerufen wird aus `imap_accounts` (Wizard), Admin > IMAP schreibt `system_settings` und wird vom Polling nicht genutzt. |
 
 ### 12.2 Offen — Niedrig
 
-| # | Problem | Beschreibung |
-|---|---------|-------------|
-| 21 | **Rate-Limit vertraut X-Forwarded-For** | Client kann die IP im Header setzen und so das Limit umgehen. |
-| 22 | **Logout per GET** | `logout.php` beendet die Session bei jedem GET (CSRF-Logout möglich, harmlos). |
+Keine. Ideen und Erweiterungen: `docs/dev/roadmap-2027.md`.
 
 ### 12.3 Behoben (Dezember 2026)
 
@@ -887,6 +882,12 @@ Dokumentiert in `ARCHITECTURE-MAP.md` §22. Stand: Dezember 2026.
 | `.env`-Parser ohne Escapes | `Dotenv::parse()` |
 | Migrationen in drei Stilen, kein Tracking | `MigrationRunner` mit `migrations`-Tabelle, CLI + Wizard + Admin |
 | `container.php` 732 Zeilen Factories | Autowiring, ~220 Zeilen, Objektgraph vorher/nachher identisch geprüft |
+| ext-imap (seit PHP 8.4 nicht im Kern) | `directorytree/imapengine`, reines PHP |
+| Mail-Import funktionierte nie (Message-ID = UID, Absender `unknown@localhost`, Latin-1-Mails brachen den Lauf ab, Spalten fehlten, Webcron rief die API ohne Login) | Import neu: Threading über `In-Reply-To`/`References`, Batches, Fehler pro Mail isoliert, Tests `ImapSyncServiceTest` |
+| Zwei IMAP-Konfigurationen, persönliche Konten landeten in der Team-Inbox | `imap_accounts.is_shared`, Admin > IMAP = Team-Konto |
+| Anhänge nicht abrufbar | `AttachmentStorage` + Download-Endpunkt |
+| Login-Sperre umgehbar, Rate-Limit vertraute `X-Forwarded-For` | `LoginThrottle` (Konto + IP), `ClientIp` mit `TRUSTED_PROXIES` |
+| Logout per GET | POST + CSRF |
 | `api.php` 1.829 Zeilen Closures | ~320 Zeilen `[Controller::class, 'method']`, Basis-Klasse `Controller` |
 | Session-/Auth-Code in jeder Seite kopiert | `src/bootstrap/page.php` |
 | Rollen-Enum `agent` vs. Code `user` | Migration 026 |

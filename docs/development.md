@@ -6,7 +6,7 @@ Lokale Einrichtung, Tests und die wichtigsten Konventionen. Grundprinzipien des 
 
 ## Lokal einrichten
 
-Voraussetzungen: PHP 8.3+ mit `pdo_mysql`, `imap`, `mbstring`, `openssl`, `curl`, Composer 2, MySQL 8 oder MariaDB 10.6.
+Voraussetzungen: PHP 8.3+ mit `pdo_mysql`, `mbstring`, `openssl`, `curl`, Composer 2, MySQL 8 oder MariaDB 10.6. (`ext-imap` ist nicht nötig.)
 
 ```bash
 git clone https://github.com/hndrk-fegko/CI-Inbox.git
@@ -50,9 +50,14 @@ Was die Tests abdecken:
 | `SetupEnvFileTest` | Die `.env` des Wizards nutzt die richtigen Keys und übersteht Sonderzeichen |
 | `Core/MigrationRunnerTest` | Migrationen laufen einmal, werden protokolliert |
 | `Modules/*` | Verschlüsselung, HTML-Sanitizer (XSS), Logger |
-| `Services/*` | Passwort-Reset, Push, Thread-Status, IMAP-Test, Cron-Token, ... |
+| `Modules/ImapMessageParsingTest` | Mail-Parsing an echten RFC-822-Mails: Zeichensätze, RFC 2047/2231, Threading-Header, Anhänge |
+| `Services/ImapSyncServiceTest` | Import gegen ein Fake-Postfach: Threading, Duplikate, kaputte Mails, Batches, Anhänge, nur Team-Postfach |
+| `Services/LoginThrottleTest`, `Core/ClientIpTest` | Login-Sperre (Sliding Window), X-Forwarded-For nur hinter `TRUSTED_PROXIES` |
+| `Services/*` | Passwort-Reset, Push, Thread-Status, Admin > IMAP, Cron-Token, ... |
 
 Neue Tests gehören nach `tests/unit/`, Namespace `CiInbox\Tests\Unit\...`. Datenbank-Tests nutzen SQLite in-memory über Eloquent (siehe `Services/ThreadStatusServiceTest.php`).
+
+**IMAP lokal testen:** Am einfachsten mit Dovecot (`apt install dovecot-imapd`), einem Benutzer mit `{PLAIN}`-Passwort in einer passwd-Datei und Maildir unter `/tmp/mail/%u`. Testmails mit `doveadm save -u team@example.org -m INBOX < mail.eml` einspielen. In Admin > IMAP das Konto eintragen (Host `localhost`, Port 993; für ein selbstsigniertes Zertifikat „Validate SSL Certificate“ aus) und den Abruf mit `curl "http://localhost:8080/webcron/poll?token=…"` auslösen. `doveadm flags remove -u team@example.org CI-Synced mailbox INBOX ALL` setzt die Import-Markierung zurück.
 
 Für Änderungen an der API lohnt sich zusätzlich ein Smoke-Test gegen den lokalen Server: als Admin einloggen und `GET /api` aufrufen, das listet alle Routen.
 

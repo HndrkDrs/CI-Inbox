@@ -64,7 +64,7 @@ Mehr in **[docs/development.md](docs/development.md)**.
 | | |
 |---|---|
 | Backend | PHP 8.3, Slim 4, Eloquent (ohne Laravel), PHP-DI, Monolog |
-| Mail | ext-imap zum Abrufen, PHPMailer zum Senden |
+| Mail | ImapEngine (reines PHP, kein ext-imap) zum Abrufen, PHPMailer zum Senden |
 | Frontend | Vanilla JavaScript und CSS, kein Build-Schritt, keine CDNs |
 | Datenbank | MySQL 8 / MariaDB 10.6, utf8mb4 |
 | Qualität | PHPUnit, PHPStan, GitHub Actions auf PHP 8.3–8.5 |
