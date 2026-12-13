@@ -1,0 +1,36 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  phpunit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_sqlite, mbstring, openssl, curl
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Check autoloading (case-sensitive filesystem)
+        run: |
+          composer dump-autoload 2>&1 | tee autoload.log
+          ! grep -q "does not comply with psr-4" autoload.log
+
+      - name: Lint JavaScript
+        run: for f in src/public/assets/js/*.js src/public/assets/js/modules/*.js src/public/sw.js; do node --check "$f"; done
+
+      - name: PHPUnit
+        run: vendor/bin/phpunit

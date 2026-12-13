@@ -52,7 +52,7 @@ class OAuthController
         
         // Validate against whitelist
         // In production, also check APP_URL from environment
-        $appUrl = getenv('APP_URL');
+        $appUrl = \CiInbox\Core\Env::get('APP_URL');
         if ($appUrl) {
             $parsedAppUrl = parse_url($appUrl);
             if (isset($parsedAppUrl['host'])) {
@@ -171,7 +171,7 @@ class OAuthController
             
             // Create session
             if (session_status() === PHP_SESSION_NONE) {
-                session_start();
+                \ci_session_start();
             }
             
             session_regenerate_id(true);

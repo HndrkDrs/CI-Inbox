@@ -52,6 +52,40 @@ const ThreadRenderer = (function() {
      * Auto-resize iframe to content height
      * @param {HTMLIFrameElement} iframe - Iframe element
      */
+    /**
+     * Wrap sanitized mail HTML for display in the sandboxed iframe.
+     * - CSP: no scripts, no forms, no remote loads. Remote images (tracking
+     *   pixels) only after the user clicks "Bilder laden".
+     * - Links open in a new tab; readable default typography.
+     */
+    function wrapEmailHtml(html, allowRemoteImages = false) {
+        const img = allowRemoteImages ? "img-src data: cid: https: http:" : "img-src data: cid:";
+        const csp = `default-src 'none'; style-src 'unsafe-inline'; ${img}; font-src data:; form-action 'none'`;
+        const css = 'body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;'
+            + 'font-size:14px;line-height:1.55;color:#1f2937;overflow-wrap:anywhere}'
+            + 'img{max-width:100%;height:auto}table{max-width:100%}blockquote{margin:0 0 0 .5em;padding-left:.75em;border-left:3px solid #e5e7eb;color:#4b5563}';
+        return `<!DOCTYPE html><html><head><meta charset="utf-8">`
+            + `<meta http-equiv="Content-Security-Policy" content="${csp}">`
+            + `<base target="_blank"><style>${css}</style></head><body>${html}</body></html>`;
+    }
+
+    /** Readable recipient list ("a@x.de, b@y.de") from the API's to_addresses */
+    function recipientsText(email) {
+        let list = email.to_addresses ?? email.to_email ?? '';
+        if (typeof list === 'string') {
+            try { list = JSON.parse(list); } catch (e) { return list; }
+        }
+        if (!Array.isArray(list)) list = [list];
+        return list.map(a => (a && typeof a === 'object') ? (a.email || a.address || '') : a)
+            .filter(Boolean).join(', ');
+    }
+
+    /** Does the mail reference images on other servers? */
+    function hasRemoteImages(html) {
+        return /<img[^>]+src\s*=\s*["']?\s*https?:/i.test(html || '')
+            || /url\(\s*["']?\s*https?:/i.test(html || '');
+    }
+
     function autoResizeIframe(iframe) {
         if (!iframe || !iframe.contentWindow) return;
         
@@ -353,7 +387,7 @@ const ThreadRenderer = (function() {
         let html = `
             <article class="c-email-message ${isCollapsed ? 'is-collapsed' : ''} ${isUnread ? 'is-unread' : ''}" data-email-id="${email.id}">
                 <div class="c-email-message__header">
-                    <div class="c-email-message__avatar">${initials}</div>
+                    <div class="c-email-message__avatar">${escapeHtml(initials)}</div>
                     
                     <div class="c-email-message__info">
                         <div class="c-email-message__sender">
@@ -363,8 +397,8 @@ const ThreadRenderer = (function() {
                         </div>
                         <div class="c-email-message__meta">
                             <time datetime="${email.sent_at}">${email.sent_at_human}</time>
-                            <span class="c-email-message__separator">•</span>
-                            <span class="c-email-message__to">${_t('thread.to_prefix')} ${escapeHtml(email.to_email)}</span>
+                            ${recipientsText(email) ? `<span class="c-email-message__separator">•</span>
+                            <span class="c-email-message__to">${_t('thread.to_prefix')} ${escapeHtml(recipientsText(email))}</span>` : ''}
                         </div>
                     </div>
                     
@@ -381,9 +415,17 @@ const ThreadRenderer = (function() {
         // Email body (HTML or plain text)
         if (email.body_html) {
             const trimmedHtml = trimEmailContent(email.body_html);
+            const remote = hasRemoteImages(email.body_html);
+            if (remote) {
+                html += `
+                <div class="c-email-message__remote-images">
+                    <span>${_t('thread.remote_images_blocked')}</span>
+                    <button class="c-button c-button--link c-button--sm" data-action="load-remote-images">${_t('thread.load_remote_images')}</button>
+                </div>`;
+            }
             html += `
                 <div class="c-email-message__content">
-                    <iframe class="c-email-message__iframe" srcdoc="${escapeHtml(trimmedHtml)}" sandbox="allow-same-origin" title="Email content"></iframe>
+                    <iframe class="c-email-message__iframe" srcdoc="${escapeHtml(wrapEmailHtml(trimmedHtml))}" data-raw="${escapeHtml(trimmedHtml)}" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Email content"></iframe>
                 </div>
             `;
             
@@ -394,7 +436,7 @@ const ThreadRenderer = (function() {
                             ${_t('thread.show_full_message')}
                         </button>
                         <div class="c-email-message__full-content" style="display: none;">
-                            <iframe class="c-email-message__iframe" srcdoc="${escapeHtml(email.body_html)}" sandbox="allow-same-origin" title="Email content"></iframe>
+                            <iframe class="c-email-message__iframe" srcdoc="${escapeHtml(wrapEmailHtml(email.body_html))}" data-raw="${escapeHtml(email.body_html)}" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" title="Email content"></iframe>
                         </div>
                     </div>
                 `;
@@ -554,6 +596,7 @@ const ThreadRenderer = (function() {
         escapeHtml,
         trimEmailContent,
         autoResizeIframe,
+        wrapEmailHtml,
         
         // Config
         STATUS_CONFIG

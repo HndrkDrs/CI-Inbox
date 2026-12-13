@@ -30,9 +30,11 @@ function getPhpExecutable(): string
             '/usr/bin/php',
             '/usr/local/bin/php',
             // Common Plesk PHP paths
-            '/opt/plesk/php/8.2/bin/php',
-            '/opt/plesk/php/8.1/bin/php',
-            '/opt/plesk/php/8.0/bin/php',
+            // Same version as the web server first, then newest supported
+            '/opt/plesk/php/' . PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION . '/bin/php',
+            '/opt/plesk/php/8.5/bin/php',
+            '/opt/plesk/php/8.4/bin/php',
+            '/opt/plesk/php/8.3/bin/php',
         ];
 
         foreach ($possiblePaths as $path) {
@@ -320,13 +322,9 @@ function writeProductionHtaccess(string $basePath = ''): bool
 
 # Prevent access to sensitive files
 RedirectMatch 403 /\.env
-RedirectMatch 403 /composer\.json
-RedirectMatch 403 /composer\.lock
-RedirectMatch 403 /vendor/
-RedirectMatch 403 /database/
-RedirectMatch 403 /logs/
-RedirectMatch 403 /tests/
-RedirectMatch 403 /src/(?!public/)
+RedirectMatch 403 ^/(composer\.(json|lock|phar)|phpunit\.xml|basics\.txt)$
+RedirectMatch 403 ^/(vendor|database|logs|data|tests|scripts|docs)(/|$)
+RedirectMatch 403 ^/src/(?!public/)
 
 # Disable directory listing
 Options -Indexes
@@ -462,9 +460,9 @@ function checkRequirements(): array
     $requirements = [
         'php_version' => [
             'name' => 'PHP Version',
-            'required' => '8.1.0',
+            'required' => '8.3.0',
             'current' => PHP_VERSION,
-            'met' => version_compare(PHP_VERSION, '8.1.0', '>='),
+            'met' => version_compare(PHP_VERSION, '8.3.0', '>='),
         ],
         'pdo_mysql' => [
             'name' => 'PDO MySQL Extension',
@@ -532,11 +530,11 @@ function checkHostingEnvironment(): array
     $phpVersion = PHP_VERSION;
     $checks['php_version'] = [
         'name' => 'PHP Version',
-        'status' => version_compare($phpVersion, '8.1.0', '>=') ? 'ok' : 'error',
+        'status' => version_compare($phpVersion, '8.3.0', '>=') ? 'ok' : 'error',
         'value' => $phpVersion,
         'required' => '8.1.0 oder höher',
-        'recommendation' => version_compare($phpVersion, '8.1.0', '<') 
-            ? 'Bitte aktivieren Sie PHP 8.1+ in Ihrem Hosting-Panel (z.B. cPanel → PHP-Version auswählen)'
+        'recommendation' => version_compare($phpVersion, '8.3.0', '<') 
+            ? 'Bitte aktivieren Sie PHP 8.3+ in Ihrem Hosting-Panel (z.B. cPanel → PHP-Version auswählen)'
             : null,
         'critical' => true
     ];

@@ -3,8 +3,13 @@ declare(strict_types=1);
 
 /**
  * Webcron Routes
- * 
- * Endpoints für E-Mail-Polling via Webcron
+ *
+ * Endpoints for e-mail polling via an external cron service (cron-job.org,
+ * the hoster's cron panel, ...). All endpoints require the webcron token that
+ * the admin sees under Admin > Cron. Token via ?token=..., header
+ * X-Webhook-Token or "Authorization: Bearer ...".
+ *
+ * Optional IP allow-list: WEBCRON_ALLOWED_IPS=1.2.3.4,5.6.7.8 in .env.
  */
 
 use Psr\Http\Message\ResponseInterface as Response;
@@ -12,197 +17,78 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use Slim\Routing\RouteCollectorProxy;
 use CiInbox\Modules\Webcron\WebcronManagerInterface;
 use CiInbox\Modules\Logger\LoggerInterface;
+use CiInbox\App\Controllers\WebhookController;
+use CiInbox\App\Services\CronMonitorService;
 
 return function (RouteCollectorProxy $group) {
-    
+
+    $json = function (Response $response, array $data, int $status = 200): Response {
+        $response->getBody()->write(json_encode($data));
+        return $response->withStatus($status)->withHeader('Content-Type', 'application/json');
+    };
+
     /**
-     * GET /webcron/poll
-     * 
-     * Triggert E-Mail-Polling für alle aktiven Accounts
-     * 
-     * Query-Parameter:
-     * - api_key: Authentifizierung (required)
-     * - account_id: Nur einen Account abrufen (optional)
-     * 
-     * Response:
-     * {
-     *   "success": true,
-     *   "result": {
-     *     "accounts_processed": 2,
-     *     "total_emails": 5,
-     *     "errors": []
-     *   }
-     * }
+     * Returns an error response if the request is not allowed, else null.
      */
-    $group->get('/poll', function (Request $request, Response $response) {
-        /** @var WebcronManagerInterface $webcronManager */
-        $webcronManager = $this->get(WebcronManagerInterface::class);
-        $config = $this->get('webcron.config');
-        $logger = $this->get(LoggerInterface::class);
-        
-        // 1. API-Key validieren
-        $apiKey = $request->getQueryParams()['api_key'] ?? null;
-        if ($apiKey !== $config['api_key']) {
-            $logger->warning('Webcron poll: Invalid API key', [
-                'ip' => $_SERVER['REMOTE_ADDR'] ?? 'unknown',
-            ]);
-            
-            $response->getBody()->write(json_encode([
-                'success' => false,
-                'error' => 'Invalid API key'
-            ]));
-            return $response->withStatus(401)->withHeader('Content-Type', 'application/json');
+    $deny = function (Request $request, Response $response) use ($json): ?Response {
+        $container = \CiInbox\Core\Container::getInstance();
+        $logger = $container->get(LoggerInterface::class);
+        $config = $container->get('webcron.config');
+        $clientIp = $request->getServerParams()['REMOTE_ADDR'] ?? '';
+
+        $allowed = array_filter($config['allowed_ips'] ?? []);
+        if ($allowed && !in_array($clientIp, $allowed, true)) {
+            $logger->warning('Webcron: IP not allowed', ['ip' => $clientIp]);
+            return $json($response, ['success' => false, 'error' => 'IP not allowed'], 403);
         }
-        
-        // 2. IP-Whitelist prüfen
-        $clientIp = $_SERVER['REMOTE_ADDR'] ?? '';
-        if (!in_array($clientIp, $config['allowed_ips'])) {
-            $logger->warning('Webcron poll: IP not allowed', [
-                'ip' => $clientIp,
-            ]);
-            
-            $response->getBody()->write(json_encode([
-                'success' => false,
-                'error' => 'IP not allowed'
-            ]));
-            return $response->withStatus(403)->withHeader('Content-Type', 'application/json');
+
+        $token = $container->get(WebhookController::class)->getAuthToken($request);
+        if (!$container->get(CronMonitorService::class)->isValidWebhookToken($token)) {
+            $logger->warning('Webcron: invalid token', ['ip' => $clientIp]);
+            return $json($response, ['success' => false, 'error' => 'Invalid token'], 401);
         }
-        
-        // 3. Polling durchführen
+        return null;
+    };
+
+    /**
+     * GET|POST /webcron/poll - fetch new mail for all active accounts.
+     * Logged in the cron monitor.
+     */
+    $group->map(['GET', 'POST'], '/poll', function (Request $request, Response $response) use ($deny) {
+        if ($denied = $deny($request, $response)) {
+            return $denied;
+        }
+        $controller = \CiInbox\Core\Container::getInstance()->get(WebhookController::class);
+        return $controller->pollEmails($request, $response);
+    });
+
+    /**
+     * GET /webcron/status - job status for monitoring.
+     */
+    $group->get('/status', function (Request $request, Response $response) use ($deny, $json) {
+        if ($denied = $deny($request, $response)) {
+            return $denied;
+        }
         try {
-            $accountId = $request->getQueryParams()['account_id'] ?? null;
-            
-            if ($accountId) {
-                $logger->info('Webcron poll triggered for single account', [
-                    'account_id' => $accountId,
-                    'ip' => $clientIp,
-                ]);
-                
-                $result = $webcronManager->pollAccount((int)$accountId);
-            } else {
-                $logger->info('Webcron poll triggered for all accounts', [
-                    'ip' => $clientIp,
-                ]);
-                
-                $result = $webcronManager->runPollingJob();
-            }
-            
-            $response->getBody()->write(json_encode([
-                'success' => true,
-                'result' => $result
-            ]));
-            return $response->withHeader('Content-Type', 'application/json');
-            
+            $status = \CiInbox\Core\Container::getInstance()->get(WebcronManagerInterface::class)->getJobStatus();
+            return $json($response, ['success' => true, 'status' => $status]);
         } catch (\Exception $e) {
-            $logger->error('Webcron poll failed', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-            
-            $response->getBody()->write(json_encode([
-                'success' => false,
-                'error' => $e->getMessage()
-            ]));
-            return $response->withStatus(500)->withHeader('Content-Type', 'application/json');
+            return $json($response, ['success' => false, 'error' => 'Status unavailable'], 500);
         }
     });
-    
+
     /**
-     * GET /webcron/status
-     * 
-     * Gibt Webcron-Status zurück (ohne Authentifizierung für Monitoring)
-     * 
-     * Response:
-     * {
-     *   "success": true,
-     *   "status": {
-     *     "is_running": false,
-     *     "active_accounts": 2,
-     *     "last_run": "2025-11-17 12:30:00",
-     *     "last_run_result": {
-     *       "accounts_processed": 2,
-     *       "emails_fetched": 5,
-     *       "duration_seconds": 3.45,
-     *       "errors_count": 0
-     *     }
-     *   }
-     * }
+     * GET /webcron/test - checks the setup without fetching mail.
      */
-    $group->get('/status', function (Request $request, Response $response) {
-        /** @var WebcronManagerInterface $webcronManager */
-        $webcronManager = $this->get(WebcronManagerInterface::class);
-        
-        try {
-            $status = $webcronManager->getJobStatus();
-            
-            $response->getBody()->write(json_encode([
-                'success' => true,
-                'status' => $status
-            ]));
-            return $response->withHeader('Content-Type', 'application/json');
-            
-        } catch (\Exception $e) {
-            $response->getBody()->write(json_encode([
-                'success' => false,
-                'error' => $e->getMessage()
-            ]));
-            return $response->withStatus(500)->withHeader('Content-Type', 'application/json');
+    $group->get('/test', function (Request $request, Response $response) use ($deny, $json) {
+        if ($denied = $deny($request, $response)) {
+            return $denied;
         }
-    });
-    
-    /**
-     * GET /webcron/test
-     * 
-     * Testet Webcron-Setup ohne E-Mails abzurufen
-     * Authentifizierung erforderlich
-     * 
-     * Response:
-     * {
-     *   "success": true,
-     *   "checks": {
-     *     "config_loaded": true,
-     *     "active_accounts": true,
-     *     "active_accounts_count": 2,
-     *     "polling_service_available": true,
-     *     "logger_available": true,
-     *     "config_key_polling_interval": true,
-     *     "config_key_max_emails_per_run": true,
-     *     "config_key_folders": true
-     *   }
-     * }
-     */
-    $group->get('/test', function (Request $request, Response $response) {
-        /** @var WebcronManagerInterface $webcronManager */
-        $webcronManager = $this->get(WebcronManagerInterface::class);
-        $config = $this->get('webcron.config');
-        $logger = $this->get(LoggerInterface::class);
-        
-        // API-Key validieren
-        $apiKey = $request->getQueryParams()['api_key'] ?? null;
-        if ($apiKey !== $config['api_key']) {
-            $logger->warning('Webcron test: Invalid API key', [
-                'ip' => $_SERVER['REMOTE_ADDR'] ?? 'unknown',
-            ]);
-            
-            $response->getBody()->write(json_encode([
-                'success' => false,
-                'error' => 'Invalid API key'
-            ]));
-            return $response->withStatus(401)->withHeader('Content-Type', 'application/json');
-        }
-        
         try {
-            $testResult = $webcronManager->testSetup();
-            
-            $response->getBody()->write(json_encode($testResult));
-            return $response->withHeader('Content-Type', 'application/json');
-            
+            $result = \CiInbox\Core\Container::getInstance()->get(WebcronManagerInterface::class)->testSetup();
+            return $json($response, $result);
         } catch (\Exception $e) {
-            $response->getBody()->write(json_encode([
-                'success' => false,
-                'error' => $e->getMessage()
-            ]));
-            return $response->withStatus(500)->withHeader('Content-Type', 'application/json');
+            return $json($response, ['success' => false, 'error' => 'Test failed'], 500);
         }
     });
 };

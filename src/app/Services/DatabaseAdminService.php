@@ -44,7 +44,7 @@ class DatabaseAdminService
                 WHERE table_schema = ?
             ", [$dbName]);
             
-            $sizeMb = round($sizeResult[0]->size_mb ?? 0, 2);
+            $sizeMb = round((float) ($sizeResult[0]->size_mb ?? 0), 2);
             
             // Get table count
             $tableCount = DB::select("

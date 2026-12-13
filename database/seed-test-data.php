@@ -42,8 +42,7 @@ $imapAccount = ImapAccount::firstOrCreate(
         'imap_port' => 993,
         'imap_encryption' => 'ssl',
         'imap_username' => 'info@example.com',
-        'imap_password' => 'encrypted_dummy',
-        'display_name' => 'Company Info',
+        'imap_password_encrypted' => 'encrypted_dummy',
         'is_active' => true
     ]
 );

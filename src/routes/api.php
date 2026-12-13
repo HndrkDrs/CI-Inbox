@@ -694,12 +694,12 @@ return function (App $app) {
             
             try {
                 // Get latest cron executions
-                $latestExecution = \CiInbox\App\Models\CronExecution::orderBy('started_at', 'desc')->first();
+                $latestExecution = \CiInbox\App\Models\CronExecution::orderBy('execution_timestamp', 'desc')->first();
                 
                 // Calculate statistics
                 $now = new \DateTime();
                 $yesterday = (new \DateTime())->modify('-24 hours');
-                $last24h = \CiInbox\App\Models\CronExecution::where('started_at', '>=', $yesterday)->get();
+                $last24h = \CiInbox\App\Models\CronExecution::where('execution_timestamp', '>=', $yesterday)->get();
                 $successCount = $last24h->where('status', 'success')->count();
                 $totalCount = $last24h->count();
                 $successRate = $totalCount > 0 ? round(($successCount / $totalCount) * 100, 1) : 0;
@@ -709,8 +709,8 @@ return function (App $app) {
                 $emailsToday = \CiInbox\App\Models\Email::whereDate('created_at', $today)->count();
                 
                 $data = [
-                    'last_poll_at' => $latestExecution ? $latestExecution->started_at->format('Y-m-d H:i:s') : null,
-                    'minutes_ago' => $latestExecution ? $latestExecution->started_at->diffInMinutes($now) : null,
+                    'last_poll_at' => $latestExecution ? $latestExecution->execution_timestamp->format('Y-m-d H:i:s') : null,
+                    'minutes_ago' => $latestExecution ? (int) abs($latestExecution->execution_timestamp->diffInMinutes($now)) : null,
                     'status' => $latestExecution ? $latestExecution->status : 'never_run',
                     'interval' => 15, // Default interval
                     'success_rate' => $successRate,
@@ -800,7 +800,7 @@ return function (App $app) {
                     ->withStatus(500);
             }
         });
-    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
+    })->add($csrfMiddleware)->add($adminMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // System Settings API Routes (Admin only)
     $app->group('/api/admin/settings', function ($app) {
@@ -1007,7 +1007,7 @@ return function (App $app) {
         });
         
         // Update specific provider
-        $app->put('/providers/{provider}', function (Request $request, Response $response, array $args) {
+        $app->put('/providers/{provider:[a-zA-Z_-]+}', function (Request $request, Response $response, array $args) {
             $container = Container::getInstance();
             $controller = $container->get(\CiInbox\App\Controllers\OAuthAdminController::class);
             return $controller->updateProvider($request, $response, $args);
@@ -1540,7 +1540,7 @@ return function (App $app) {
             $controller = $container->get(WebhookController::class);
             return $controller->retry($request, $response, $args);
         });
-    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
+    })->add($csrfMiddleware)->add($adminMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
     // ========== SIGNATURE ROUTES ==========
     
@@ -1653,19 +1653,79 @@ return function (App $app) {
             return $controller->createProvider($request, $response);
         });
         
-        $app->put('/providers/{id}', function (Request $request, Response $response, array $args) {
+        $app->put('/providers/{id:[0-9]+}', function (Request $request, Response $response, array $args) {
             $container = Container::getInstance();
             $controller = $container->get(\CiInbox\App\Controllers\OAuthController::class);
             return $controller->updateProvider($request, $response, $args);
         });
         
-        $app->delete('/providers/{id}', function (Request $request, Response $response, array $args) {
+        $app->delete('/providers/{id:[0-9]+}', function (Request $request, Response $response, array $args) {
             $container = Container::getInstance();
             $controller = $container->get(\CiInbox\App\Controllers\OAuthController::class);
             return $controller->deleteProvider($request, $response, $args);
         });
     })->add($csrfMiddleware)->add($adminMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
     
+    // ========== PUSH NOTIFICATIONS (PWA) ==========
+
+    $app->group('/api/push', function ($app) {
+        $json = function (Response $response, array $data, int $status = 200): Response {
+            $response->getBody()->write(json_encode($data));
+            return $response->withHeader('Content-Type', 'application/json')->withStatus($status);
+        };
+
+        // VAPID public key for PushManager.subscribe()
+        $app->get('/public-key', function (Request $request, Response $response) use ($json) {
+            $push = Container::getInstance()->get(\CiInbox\App\Services\WebPushService::class);
+            return $json($response, ['success' => true, 'public_key' => $push->getPublicKey()]);
+        });
+
+        // Save this device's subscription
+        $app->post('/subscribe', function (Request $request, Response $response) use ($json) {
+            $data = $request->getParsedBody() ?? [];
+            $endpoint = (string) ($data['endpoint'] ?? '');
+            $p256dh = (string) ($data['keys']['p256dh'] ?? '');
+            $auth = (string) ($data['keys']['auth'] ?? '');
+            if ($endpoint === '' || $p256dh === '' || $auth === '') {
+                return $json($response, ['success' => false, 'error' => 'endpoint and keys required'], 400);
+            }
+            try {
+                $push = Container::getInstance()->get(\CiInbox\App\Services\WebPushService::class);
+                $push->subscribe(
+                    (int) $request->getAttribute('user_id'),
+                    $endpoint,
+                    $p256dh,
+                    $auth,
+                    $request->getHeaderLine('User-Agent') ?: null
+                );
+                return $json($response, ['success' => true], 201);
+            } catch (\InvalidArgumentException $e) {
+                return $json($response, ['success' => false, 'error' => $e->getMessage()], 400);
+            }
+        });
+
+        // Remove this device's subscription
+        $app->post('/unsubscribe', function (Request $request, Response $response) use ($json) {
+            $data = $request->getParsedBody() ?? [];
+            $push = Container::getInstance()->get(\CiInbox\App\Services\WebPushService::class);
+            $removed = $push->unsubscribe((int) $request->getAttribute('user_id'), (string) ($data['endpoint'] ?? ''));
+            return $json($response, ['success' => true, 'removed' => $removed]);
+        });
+
+        // Send a test notification to all of my devices
+        $app->post('/test', function (Request $request, Response $response) use ($json) {
+            $push = Container::getInstance()->get(\CiInbox\App\Services\WebPushService::class);
+            $push->queue([(int) $request->getAttribute('user_id')], [
+                'title' => 'CI-Inbox',
+                'body' => function_exists('__') ? __('push.test_body') : 'Benachrichtigungen funktionieren.',
+                'url' => '/inbox.php',
+                'tag' => 'test',
+            ]);
+            $sent = $push->flush();
+            return $json($response, ['success' => $sent > 0, 'sent' => $sent]);
+        });
+    })->add($csrfMiddleware)->add($authMiddleware)->add($rateLimitMiddleware);
+
     // API info endpoint
     $app->get('/api', function (Request $request, Response $response) {
         $apiInfo = [

@@ -39,17 +39,16 @@ return [
     'track_job_history' => true,
     'job_history_retention_days' => 30,
     
-    // Security: IP-Whitelist für Webcron-Endpoint
-    'allowed_ips' => [
-        '127.0.0.1',      // Localhost (Dev)
-        '::1',            // Localhost IPv6
-        // '203.0.113.0',  // Production Webcron IP (z.B. cron-job.org)
-    ],
-    
-    // API-Key für Webcron-Endpoint Authentifizierung
-    // Wird via Query-Parameter übergeben: /webcron/poll?api_key=...
-    'api_key' => getenv('WEBCRON_API_KEY') ?: 'dev-secret-key-12345',
-    
+    // Security: optional IP allow-list for the webcron endpoints.
+    // Empty = any IP (token is still required). Set WEBCRON_ALLOWED_IPS in .env
+    // as a comma-separated list, e.g. the IPs of cron-job.org.
+    'allowed_ips' => array_values(array_filter(array_map('trim', explode(',',
+        (string) ($_ENV['WEBCRON_ALLOWED_IPS'] ?? getenv('WEBCRON_ALLOWED_IPS') ?: '')
+    )))),
+
+    // The webcron token lives in system_settings (Admin > Cron) or in
+    // WEBCRON_API_KEY in .env. There is no default on purpose.
+
     // Job-Locking (verhindert parallele Ausführung)
     'enable_job_lock' => true,
     'job_lock_timeout_seconds' => 300,  // Max. 5 Minuten

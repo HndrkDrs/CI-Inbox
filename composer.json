@@ -11,12 +11,15 @@
         }
     ],
     "require": {
-        "php": "^8.1",
+        "php": "^8.3",
+        "chillerlan/php-qrcode": "^5.0",
         "ezyang/htmlpurifier": "^4.16",
-        "illuminate/database": "^10.0",
+        "guzzlehttp/guzzle": "^7.9",
+        "illuminate/database": "^13.0",
+        "minishlink/web-push": "^11.0",
         "monolog/monolog": "^3.5",
         "php-di/php-di": "^7.0",
-        "phpmailer/phpmailer": "^6.9",
+        "phpmailer/phpmailer": "^7.4",
         "psr/container": "^2.0",
         "slim/psr7": "^1.6",
         "slim/slim": "^4.12",
@@ -29,6 +32,8 @@
     "autoload": {
         "psr-4": {
             "CiInbox\\": "src/",
+            "CiInbox\\App\\": "src/app/",
+            "CiInbox\\Core\\": "src/core/",
             "App\\": "src/app/",
             "CiInbox\\Modules\\Logger\\": "src/modules/logger/src/",
             "CiInbox\\Modules\\Config\\": "src/modules/config/src/",
@@ -38,10 +43,14 @@
             "CiInbox\\Modules\\Smtp\\": "src/modules/smtp/src/",
             "CiInbox\\Modules\\Webcron\\": "src/modules/webcron/src/",
             "CiInbox\\Modules\\Theme\\": "src/modules/theme/src/"
-        }
+        },
+        "files": [
+            "src/core/session.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {
+            "CiInbox\\Tests\\Unit\\": "tests/unit/",
             "CiInbox\\Tests\\": "tests/"
         }
     },

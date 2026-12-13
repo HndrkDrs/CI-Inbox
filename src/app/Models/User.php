@@ -41,6 +41,9 @@ class User extends BaseModel
         'oauth_token',
         'oauth_refresh_token',
         'password_reset_token',
+        // 2FA secrets must never leave the server via toArray()/JSON
+        'totp_secret',
+        'backup_codes',
     ];
 
     protected $casts = [
@@ -48,6 +51,9 @@ class User extends BaseModel
         'last_login_at' => 'datetime',
         'oauth_token_expires_at' => 'datetime',
         'password_reset_expires_at' => 'datetime',
+        'totp_verified_at' => 'datetime',
+        'last_2fa_at' => 'datetime',
+        'totp_enabled' => 'boolean',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];

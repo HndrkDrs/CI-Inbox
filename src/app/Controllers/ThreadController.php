@@ -201,7 +201,8 @@ class ThreadController
                 ], 400);
             }
 
-            $userId = $data['user_id'] ?? null;
+            // Author is always the logged-in user, never taken from the body
+            $userId = $this->currentUserId($request);
             $position = isset($data['position']) ? (int)$data['position'] : null;
             $note = $this->threadService->addNote($id, $data['content'], $userId, $position);
 
@@ -235,9 +236,13 @@ class ThreadController
                 'data' => $data
             ]);
 
-            // Extract content and user_id
+            // Editor is always the logged-in user, never taken from the body
             $content = $data['content'] ?? '';
-            $userId = $data['user_id'] ?? null;
+            $userId = $this->currentUserId($request);
+
+            if ($denied = $this->denyForeignNote($request, $response, $noteId)) {
+                return $denied;
+            }
             
             if (empty($content)) {
                 return $this->jsonResponse($response, [
@@ -275,6 +280,10 @@ class ThreadController
                 'thread_id' => $threadId,
                 'note_id' => $noteId
             ]);
+
+            if ($denied = $this->denyForeignNote($request, $response, $noteId)) {
+                return $denied;
+            }
 
             $this->threadService->deleteNote($threadId, $noteId);
 
@@ -762,7 +771,20 @@ class ThreadController
             }
             
             // Sync assignments (replaces all existing with new list)
-            $threadModel->assignedUsers()->sync($userIds);
+            $syncResult = $threadModel->assignedUsers()->sync($userIds);
+
+            // Notify newly assigned users (not the one who assigned); never fail the request
+            try {
+                \CiInbox\Core\Container::getInstance()
+                    ->get(\CiInbox\App\Services\NotificationService::class)
+                    ->onThreadAssigned(
+                        $threadModel,
+                        $syncResult['attached'] ?? [],
+                        ($uid = $request->getAttribute('user_id') ?? ($_SESSION['user_id'] ?? null)) !== null ? (int) $uid : null
+                    );
+            } catch (\Throwable $e) {
+                $this->logger->warning('Assignment notification failed', ['error' => $e->getMessage()]);
+            }
             
             // Trigger status update via service (injected via constructor in future)
             $statusService = \CiInbox\Core\Container::getInstance()->get(\CiInbox\App\Services\ThreadStatusService::class);
@@ -799,5 +821,37 @@ class ThreadController
         return $response
             ->withHeader('Content-Type', 'application/json')
             ->withStatus($status);
+    }
+    /**
+     * Logged-in user id from AuthMiddleware.
+     */
+    private function currentUserId(Request $request): ?int
+    {
+        $uid = $request->getAttribute('user_id') ?? ($_SESSION['user_id'] ?? null);
+        return $uid !== null ? (int) $uid : null;
+    }
+
+    /**
+     * Notes may only be changed by their author or an admin.
+     * System notes (no author) only by admins.
+     */
+    private function denyForeignNote(Request $request, Response $response, int $noteId): ?Response
+    {
+        $note = \CiInbox\App\Models\InternalNote::find($noteId);
+        if (!$note) {
+            return null; // service reports "not found"
+        }
+        $isAdmin = ($request->getAttribute('user_role') ?? ($_SESSION['user_role'] ?? 'user')) === 'admin';
+        $userId = $this->currentUserId($request);
+        if ($isAdmin || ($note->user_id !== null && (int) $note->user_id === $userId)) {
+            return null;
+        }
+        $this->logger->warning('Note change denied: not the author', [
+            'note_id' => $noteId,
+            'user_id' => $userId
+        ]);
+        return $this->jsonResponse($response, [
+            'error' => 'Only the author or an admin can change this note'
+        ], 403);
     }
 }

@@ -53,10 +53,11 @@
 @import url('6-components/_settings.css');
 @import url('6-components/_system-health.css');
 @import url('6-components/_user-management.css');
+@import url('6-components/_mobile.css');
 
 /* 7. Utilities - Helper classes */
 @import url('7-utilities/_utilities.css');
 @import url('7-utilities/_accessibility.css');
 
 /* Theme Module - Dark Mode Support */
-@import url('../../../modules/theme/assets/theme-dark.css');
+@import url('8-themes/_dark.css'); /* moved into the web root: the old path was unreachable (404), dark mode never loaded */

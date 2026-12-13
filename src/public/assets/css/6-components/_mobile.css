@@ -1,0 +1,165 @@
+/**
+ * Mobile Layout (Inbox)
+ *
+ * BEM: .c-header__menu-btn, .c-inbox__back-btn, .c-inbox__fab, .c-sidebar-backdrop
+ * State: body.is-detail-open (thread detail shown instead of list)
+ *
+ * Below 768px the inbox works as single screens:
+ * list  ->  tap thread  ->  detail (back button / browser back returns).
+ * Navigation and filters live in the slide-in sidebar (drawer).
+ * Behaviour: assets/js/modules/mobile-nav.js
+ */
+
+.c-header__menu-btn,
+.c-inbox__back-btn,
+.c-inbox__fab,
+.c-sidebar-backdrop {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  /* --- Header ---------------------------------------------------------- */
+  .c-header__menu-btn,
+  .c-inbox__back-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--border-radius-md);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  .c-header__menu-btn:hover,
+  .c-inbox__back-btn:hover {
+    background-color: var(--color-neutral-100);
+  }
+
+  /* "New email" moves to the floating button */
+  #new-email-btn {
+    display: none;
+  }
+
+  /* --- Drawer ---------------------------------------------------------- */
+  .c-sidebar-backdrop:not([hidden]) {
+    display: block;
+    position: fixed;
+    top: var(--header-height);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: rgba(15, 23, 42, 0.4);
+    z-index: calc(var(--z-index-dropdown) - 1);
+  }
+
+  .c-sidebar {
+    max-width: 85vw;
+    overflow-y: auto;
+  }
+
+  .c-sidebar__link {
+    min-height: 44px;
+  }
+
+  /* --- Inbox: single column ------------------------------------------- */
+  .l-app__main {
+    padding: 0;
+  }
+
+  .c-inbox {
+    grid-template-columns: 1fr;
+    height: calc(100vh - var(--header-height));
+    height: calc(100dvh - var(--header-height));
+    border-radius: 0;
+  }
+
+  .c-inbox__toolbar-list,
+  .c-inbox__thread-list,
+  .c-inbox__toolbar-detail,
+  .c-inbox__thread-detail {
+    grid-column: 1;
+  }
+
+  .c-inbox__toolbar-list {
+    border-right: 0;
+  }
+
+  .c-inbox__toolbar-list .c-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .c-inbox__thread-list {
+    border-right: 0;
+    padding-bottom: 88px; /* room for the floating button */
+  }
+
+  .c-inbox__toolbar-detail,
+  .c-inbox__thread-detail {
+    display: none;
+  }
+
+  body.is-detail-open .c-inbox__toolbar-list,
+  body.is-detail-open .c-inbox__thread-list {
+    display: none;
+  }
+
+  body.is-detail-open .c-inbox__toolbar-detail {
+    display: flex;
+    flex-wrap: wrap;
+    padding: var(--spacing-2) var(--spacing-3);
+    gap: var(--spacing-2);
+  }
+
+  body.is-detail-open .c-inbox__thread-detail {
+    display: block;
+    padding: var(--spacing-3);
+    overflow-y: auto;
+  }
+
+  /* Detail toolbar: [back] [subject .........] / [actions wrap below] */
+  .c-inbox__toolbar-detail > .c-inbox__title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .c-inbox__toolbar-detail > .c-inbox__actions {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+  }
+
+  .c-inbox__toolbar-detail .c-button {
+    min-height: 44px;
+  }
+
+  /* Email header: let sender, address and badges wrap instead of overlapping */
+  .c-email-message__sender {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .c-email-message__email {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  /* --- Floating "new email" ------------------------------------------- */
+  .c-inbox__fab {
+    display: flex;
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    right: 20px;
+  }
+
+  body.is-detail-open .c-inbox__fab {
+    display: none;
+  }
+}

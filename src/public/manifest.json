@@ -1,0 +1,20 @@
+{
+    "name": "CI-Inbox",
+    "short_name": "CI-Inbox",
+    "description": "Gemeinsames Team-Postfach: zuweisen, notieren, erledigen.",
+    "lang": "de",
+    "start_url": "/inbox.php?source=pwa",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "portrait-primary",
+    "background_color": "#ffffff",
+    "theme_color": "#2563eb",
+    "icons": [
+        { "src": "/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "/assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "/assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ],
+    "shortcuts": [
+        { "name": "Neue E-Mail", "url": "/inbox.php?compose=1&source=pwa" }
+    ]
+}

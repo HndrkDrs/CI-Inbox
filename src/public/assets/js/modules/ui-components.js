@@ -228,7 +228,7 @@ const UiComponents = (function() {
                             <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
                         </svg>
                     </div>
-                    <div class="c-label-picker__color" style="background-color: ${label.color}"></div>
+                    <div class="c-label-picker__color" style="background-color: ${escapeHtml(label.color)}"></div>
                     <div class="c-label-picker__name">${escapeHtml(label.name)}</div>
                 </li>
             `).join('');
@@ -295,6 +295,13 @@ const UiComponents = (function() {
         } catch (error) {
             console.error('Error showing label picker:', error);
             showErrorMessage(_t('label.load_error') + error.message);
+        }
+    }
+    
+    /**
+     * Show bulk label picker for multiple threads
+     * @param {number[]} threadIds - Array of thread IDs
+     */
     async function showBulkLabelPicker(threadIds) {
         const escapeHtml = ApiClient.escapeHtml;
         
@@ -310,7 +317,7 @@ const UiComponents = (function() {
                             <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
                         </svg>
                     </div>
-                    <div class="c-label-picker__color" style="background-color: ${label.color}"></div>
+                    <div class="c-label-picker__color" style="background-color: ${escapeHtml(label.color)}"></div>
                     <div class="c-label-picker__name">${escapeHtml(label.name)}</div>
                 </li>
             `).join('');

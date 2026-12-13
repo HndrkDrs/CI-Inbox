@@ -3,7 +3,8 @@
  * Dashboard - Main Inbox View
  */
 
-session_start();
+require_once __DIR__ . '/../core/session.php';
+ci_session_start();
 
 // Generate CSRF token if not exists
 if (!isset($_SESSION['csrf_token'])) {
@@ -75,378 +76,25 @@ foreach ($threads as $thread) {
 }
 
 ?>
+<?php
+// Same initials as on the settings pages: "Demo User" -> "DU"
+$__name = trim((string) ($_SESSION['user_name'] ?? ''));
+if ($__name !== '' && str_contains($__name, ' ')) {
+    $__parts = preg_split('/\s+/', $__name);
+    $currentUserInitials = mb_strtoupper(mb_substr($__parts[0], 0, 1) . mb_substr(end($__parts), 0, 1));
+} elseif ($__name !== '') {
+    $currentUserInitials = mb_strtoupper(mb_substr($__name, 0, 2));
+} else {
+    $currentUserInitials = mb_strtoupper(mb_substr((string) ($_SESSION['user_email'] ?? '?'), 0, 2));
+}
+?>
 <!DOCTYPE html>
 <html lang="<?= i18n_lang() ?>" data-user-theme="<?= htmlspecialchars($themeMode) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
-    <script src="/assets/js/csrf-protection.js<?= asset_version() ?>"></script>
-    <script src="/assets/js/utils.js<?= asset_version() ?>"></script>
-    <title><?= __('inbox.title') ?></title>
-    <!-- Main CSS with all components (ITCSS architecture) -->
-    <link rel="stylesheet" href="/assets/css/main.css<?= asset_version() ?>">
-    
-    <!-- Theme Module -->
-    <script src="/assets/js/theme-switcher.js<?= asset_version() ?>"></script>
-    
-    <!-- User session data for JavaScript -->
-    <script>
-        window.currentUserId = <?= json_encode($_SESSION['user_id'] ?? null) ?>;
-        window.currentUserEmail = <?= json_encode($_SESSION['user_email'] ?? null) ?>;
-        window.userHasPersonalImap = <?= json_encode($hasPersonalImap ?? false) ?>;
-    </script>
-    
-    <!-- Modular JavaScript Architecture -->
-    <!-- Load order: ErrorHandler → Accessibility → ApiClient → UiComponents → ThreadRenderer → InboxManager → Keyboard → Onboarding -->
-    <script src="/assets/js/modules/error-handler.js<?= asset_version() ?>"></script>
-    <script src="/assets/js/modules/accessibility.js<?= asset_version() ?>"></script>
-    <script src="/assets/js/modules/api-client.js<?= asset_version() ?>"></script>
-    <script src="/assets/js/modules/ui-components.js<?= asset_version() ?>"></script>
-    <script src="/assets/js/modules/thread-renderer.js<?= asset_version() ?>"></script>
-    <script src="/assets/js/modules/inbox-manager.js<?= asset_version() ?>"></script>
-    <script src="/assets/js/modules/skeleton-loader.js<?= asset_version() ?>"></script>
-    <script src="/assets/js/modules/keyboard-shortcuts.js<?= asset_version() ?>"></script>
-    <script src="/assets/js/modules/user-onboarding.js<?= asset_version() ?>"></script>
-    
-    <script src="/assets/js/email-composer.js<?= asset_version() ?>"></script>
-</head>
-<body class="l-app">
-    <!-- Header -->
-    <header class="c-header l-app__header">
-        <div class="c-header__left">
-            <a href="/inbox.php" class="c-header__logo-link">
-                <svg class="c-header__logo" width="32" height="32" viewBox="0 0 48 48" fill="none">
-                    <path d="M12 18L24 26L36 18M12 18V30C12 30.5304 12.2107 31.0391 12.5858 31.4142C12.9609 31.7893 13.4696 32 14 32H34C34.5304 32 35.0391 31.7893 35.4142 31.4142C35.7893 31.0391 36 30.5304 36 30V18M12 18C12 17.4696 12.2107 16.9609 12.5858 16.5858C12.9609 16.2107 13.4696 16 14 16H34C34.5304 16 35.0391 16.2107 35.4142 16.5858C35.7893 16.9609 36 17.4696 36 18Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <h1 class="c-header__title">CI-Inbox</h1>
-            </a>
-        </div>
-        
-        <div class="c-header__center">
-            <input type="search" class="c-header__search" id="global-search" placeholder="<?= __('inbox.search_placeholder') ?>">
-        </div>
-        
-        <div class="c-header__right">
-            <!-- New Email Button -->
-            <button class="c-button c-button--primary c-button--sm" id="new-email-btn" title="<?= __('inbox.new_email') ?>">
-                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                </svg>
-                <span><?= __('inbox.new_email') ?></span>
-            </button>
-            
-            <!-- User Dropdown -->
-            <div class="c-user-dropdown">
-                <button class="c-user-dropdown__trigger" id="user-dropdown-trigger" aria-expanded="false">
-                    <div class="c-avatar c-avatar--sm">
-                        <span class="c-avatar__initials"><?= strtoupper(substr($_SESSION['user_email'], 0, 2)) ?></span>
-                    </div>
-                    <svg class="c-user-dropdown__chevron" width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"/>
-                    </svg>
-                </button>
-                
-                <div class="c-user-dropdown__menu" id="user-dropdown-menu">
-                    <!-- User Section -->
-                    <div class="c-user-dropdown__header">
-                        <div class="c-avatar c-avatar--md">
-                            <span class="c-avatar__initials"><?= strtoupper(substr($_SESSION['user_email'], 0, 2)) ?></span>
-                        </div>
-                        <div class="c-user-dropdown__info">
-                            <div class="c-user-dropdown__name"><?= htmlspecialchars($_SESSION['user_name'] ?? 'User') ?></div>
-                            <div class="c-user-dropdown__email-small"><?= htmlspecialchars($_SESSION['user_email']) ?></div>
-                        </div>
-                    </div>
-                    
-                    <div class="c-user-dropdown__divider"></div>
-                    
-                    <!-- Menu Items -->
-                    
-                    <div class="c-user-dropdown__divider"></div>
-                    
-                    <a href="/inbox.php" class="c-user-dropdown__item c-user-dropdown__item--active">
-                        <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
-                            <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z"/>
-                            <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z"/>
-                        </svg>
-                        <span><?= __('nav.inbox') ?></span>
-                    </a>
-                    
-                    <a href="/settings.php" class="c-user-dropdown__item">
-                        <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/>
-                        </svg>
-                        <span><?= __('nav.profile') ?></span>
-                    </a>
-                    
-                    <?php if (isset($_SESSION['user_role']) && $_SESSION['user_role'] === 'admin'): ?>
-                    <a href="/admin-settings.php" class="c-user-dropdown__item">
-                        <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"/>
-                        </svg>
-                        <span><?= __('nav.admin_settings') ?></span>
-                    </a>
-                    <?php endif; ?>                    <div class="c-user-dropdown__divider"></div>
-                    
-                    <form method="POST" action="/logout.php" style="margin: 0;">
-                        <button type="submit" class="c-user-dropdown__item c-user-dropdown__item--danger">
-                            <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 001 1h12a1 1 0 001-1V4a1 1 0 00-1-1H3zm11 4.414l-4.293 4.293a1 1 0 01-1.414 0L4 7.414 5.414 6l3.293 3.293L13.586 6 15 7.414z" clip-rule="evenodd"/>
-                            </svg>
-                            <span><?= __('nav.logout') ?></span>
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </header>
-
-    <!-- Sidebar -->
-    <aside class="c-sidebar l-app__sidebar">
-            <button class="c-button c-button--primary c-button--block" id="sidebar-new-email-btn">
-                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                </svg>
-                <?= __('inbox.new_email') ?>
-            </button>
-            
-            <nav class="c-sidebar__nav">
-                <!-- Ordner Section -->
-                <a href="#" class="c-sidebar__link is-active" id="filter-inbox">
-                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
-                    </svg>
-                    <span><?= __('nav.inbox') ?></span>
-                    <span class="c-badge"><?= count($threads) ?></span>
-                </a>
-                
-                <a href="#" class="c-sidebar__link" id="show-archived-filter">
-                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
-                    </svg>
-                    <span><?= __('inbox.sidebar_archive') ?></span>
-                </a>
-                
-                <!-- Divider -->
-                <div class="c-sidebar__divider"></div>
-                
-                <!-- Filter Section -->
-                <a href="#" class="c-sidebar__link" id="status-filter-toggle">
-                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
-                    </svg>
-                    <span><?= __('inbox.sidebar_status') ?></span>
-                    <svg class="c-sidebar__dropdown-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin-left: auto;">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                    </svg>
-                </a>
-                
-                <div class="c-status-filter" id="status-filter-dropdown" style="display: none;">
-                    <div class="c-status-filter__item" data-status="open">
-                        <span class="c-badge c-badge--primary"><?= __('inbox.status.open') ?></span>
-                    </div>
-                    <div class="c-status-filter__item" data-status="assigned">
-                        <span class="c-badge c-badge--warning"><?= __('inbox.status.assigned') ?></span>
-                    </div>
-                    <div class="c-status-filter__item" data-status="closed">
-                        <span class="c-badge c-badge--success"><?= __('inbox.status.closed') ?></span>
-                    </div>
-                </div>
-                
-                <a href="#" class="c-sidebar__link" id="labels-filter-toggle">
-                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
-                    </svg>
-                    <span><?= __('inbox.sidebar_labels') ?></span>
-                    <svg class="c-sidebar__dropdown-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin-left: auto;">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                    </svg>
-                </a>
-                
-                <div class="c-label-filter" id="label-filter-dropdown" style="display: none;">
-                    <div class="c-label-filter__loading"><?= __('inbox.loading_labels') ?></div>
-                </div>
-                
-                <a href="#" class="c-sidebar__link" id="users-filter-toggle">
-                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
-                    </svg>
-                    <span><?= __('inbox.sidebar_assigned') ?></span>
-                    <svg class="c-sidebar__dropdown-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin-left: auto;">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                    </svg>
-                </a>
-                
-                <div class="c-label-filter" id="user-filter-dropdown" style="display: none;">
-                    <div class="c-label-filter__loading"><?= __('inbox.loading_users') ?></div>
-                </div>
-            </nav>
-        </aside>
-
-        <!-- Main Content -->
-        <main class="l-app__main">
-            <div class="c-inbox">
-                <!-- Toolbar: Split into List and Detail sections -->
-                <div class="c-inbox__toolbar-list">
-                    <h2 class="c-inbox__title"><?= __('nav.inbox') ?></h2>
-                    <div class="c-inbox__actions">
-                        <button class="c-button c-button--secondary c-button--sm c-button--icon" id="toggle-sort" title="<?= __('inbox.sort_reverse') ?>">
-                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" class="sort-icon-desc">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h9m5-4v12m0 0l-4-4m4 4l4-4"/>
-                            </svg>
-                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" class="sort-icon-asc" style="display: none;">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12"/>
-                            </svg>
-                        </button>
-                        <button class="c-button c-button--secondary c-button--sm c-button--icon" id="toggle-multiselect" title="<?= __('inbox.multiselect') ?>">
-                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
-                            </svg>
-                        </button>
-                        <button class="c-button c-button--secondary c-button--sm c-button--icon" id="refresh-threads-btn" title="<?= __('inbox.refresh') ?>">
-                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-                
-                <div class="c-inbox__toolbar-detail">
-                    <h2 class="c-inbox__title" id="detail-title"><?= __('inbox.select_thread') ?></h2>
-                    <div class="c-inbox__actions" id="detail-actions" style="display: none;">
-                        <!-- Will be populated when thread is selected -->
-                    </div>
-                </div>
-
-                <!-- Thread List (Left Panel) -->
-                <div class="c-inbox__thread-list">
-                    <div class="c-thread-list">
-                    <?php if (empty($threads)): ?>
-                        <div class="c-empty-state">
-                            <svg width="64" height="64" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
-                            </svg>
-                            <h3><?= __('inbox.no_emails') ?></h3>
-                            <p><?= __('inbox.inbox_empty') ?></p>
-                        </div>
-                    <?php else: ?>
-                        <?php foreach ($threads as $thread): ?>
-                            <div class="c-thread-item <?= $thread->is_read ? '' : 'is-unread' ?>" data-thread-id="<?= $thread->id ?>">
-                                <!-- Sender Avatars Stack -->
-                                <div class="c-thread-item__avatars">
-                                    <?php 
-                                    $maxAvatars = 3;
-                                    $senderCount = count($thread->senders);
-                                    $displaySenders = array_slice($thread->senders->toArray(), 0, $maxAvatars);
-                                    $colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
-                                    ?>
-                                    <?php foreach ($displaySenders as $index => $sender): ?>
-                                        <div class="c-avatar c-avatar--sm" 
-                                             style="--avatar-color: <?= $colors[$index % count($colors)] ?>; z-index: <?= $maxAvatars - $index ?>;"
-                                             title="<?= htmlspecialchars($sender['name']) ?>">
-                                            <?= htmlspecialchars($sender['initials']) ?>
-                                        </div>
-                                    <?php endforeach; ?>
-                                    <?php if ($senderCount > $maxAvatars): ?>
-                                        <div class="c-avatar c-avatar--sm c-avatar--more" title="<?= __('inbox.more_senders', ['count' => $senderCount - $maxAvatars]) ?>">
-                                            +<?= $senderCount - $maxAvatars ?>
-                                        </div>
-                                    <?php endif; ?>
-                                </div>
-                                
-                                <div class="c-thread-item__content">
-                                    <div class="c-thread-item__header">
-                                        <span class="c-thread-item__sender"><?= htmlspecialchars($thread->sender_name ?: $thread->sender_email) ?></span>
-                                        <span class="c-thread-item__time"><?= $thread->last_message_at?->diffForHumans() ?? 'N/A' ?></span>
-                                    </div>
-                                    
-                                    <div class="c-thread-item__subject">
-                                        <?php if ($thread->message_count > 1): ?>
-                                            <span class="c-badge c-badge--primary"><?= $thread->message_count ?></span>
-                                        <?php endif; ?>
-                                        <?= htmlspecialchars($thread->subject ?: __('inbox.no_subject')) ?>
-                                    </div>
-                                    
-                                    <div class="c-thread-item__preview">
-                                        <?= htmlspecialchars(mb_substr(strip_tags($thread->preview ?? ''), 0, 100)) ?>...
-                                    </div>
-                                    
-                                    <!-- Meta: Status, Labels, Assigned Users -->
-                                    <div class="c-thread-item__meta">
-                                        <!-- Status Badge -->
-                                        <?php 
-                                        $statusColors = [
-                                            'open' => 'primary',
-                                            'assigned' => 'warning',
-                                            'pending' => 'warning',
-                                            'closed' => 'success',
-                                            'archived' => 'neutral'
-                                        ];
-                                        $statusLabels = [
-                                            'open' => __('inbox.status.open'),
-                                            'assigned' => __('inbox.status.assigned'),
-                                            'pending' => __('inbox.status.pending'),
-                                            'closed' => __('inbox.status.closed'),
-                                            'archived' => __('inbox.status.archived')
-                                        ];
-                                        $statusColor = $statusColors[$thread->status] ?? 'neutral';
-                                        $statusLabel = $statusLabels[$thread->status] ?? ucfirst($thread->status);
-                                        ?>
-                                        <span class="c-badge c-badge--<?= $statusColor ?>"><?= $statusLabel ?></span>
-                                        
-                                        <!-- Labels -->
-                                        <?php if ($thread->labels && count($thread->labels) > 0): ?>
-                                            <?php foreach ($thread->labels as $label): ?>
-                                                <span class="c-label-tag" style="--label-color: <?= htmlspecialchars($label->color) ?>">
-                                                    <?= htmlspecialchars($label->name) ?>
-                                                </span>
-                                            <?php endforeach; ?>
-                                        <?php endif; ?>
-                                        
-                                        <!-- Assigned Users -->
-                                        <?php if ($thread->assignedUsers && count($thread->assignedUsers) > 0): ?>
-                                            <div class="c-thread-item__assigned">
-                                                <?php foreach ($thread->assignedUsers as $user): ?>
-                                                    <?php
-                                                    $name = $user->name ?? $user->email;
-                                                    $initials = strtoupper(substr($name, 0, 1));
-                                                    if (str_contains($name, ' ')) {
-                                                        $parts = explode(' ', $name);
-                                                        $initials = strtoupper(substr($parts[0], 0, 1) . substr(end($parts), 0, 1));
-                                                    }
-                                                    // Use avatar_color from database (with fallback)
-                                                    $colorNum = $user->avatar_color ?? (($user->id % 8) + 1);
-                                                    $colorClass = "c-avatar--color-{$colorNum}";
-                                                    ?>
-                                                    <div class="c-avatar c-avatar--xs <?= $colorClass ?>" title="<?= htmlspecialchars($name) ?>">
-                                                        <?= $initials ?>
-                                                    </div>
-                                                <?php endforeach; ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </div>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                    </div>
-                </div>
-
-                <!-- Thread Detail (Right Panel) -->
-                <div class="c-inbox__thread-detail">
-                    <div class="c-inbox__thread-detail-empty">
-                        <svg width="80" height="80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-                        </svg>
-                        <h3><?= __('inbox.no_email_selected') ?></h3>
-                        <p><?= __('inbox.no_email_selected_desc') ?></p>
-                    </div>
-                </div>
-                </div>
-            </div>
-        </main>
-</body>
+    <!-- i18n + user data: must load before modules that call _t() at load time -->
 <script>
 // Initialize global user settings for JavaScript
 window.currentUserSettings = <?= json_encode($userSettings) ?>;
@@ -493,6 +141,8 @@ window.i18n = <?= json_encode([
     'thread.show_details' => __('thread.show_details'),
     'thread.hide_details' => __('thread.hide_details'),
     'thread.show_full_message' => __('thread.show_full_message'),
+    'thread.remote_images_blocked' => __('thread.remote_images_blocked'),
+    'thread.load_remote_images' => __('thread.load_remote_images'),
     'thread.attachments' => __('thread.attachments'),
     'thread.download' => __('thread.download'),
     'thread.unknown' => __('thread.unknown'),
@@ -715,6 +365,14 @@ window.i18n = <?= json_encode([
     'a11y.loading' => __('a11y.loading'),
     'a11y.loading_default' => __('a11y.loading_default'),
     'a11y.button_loading' => __('a11y.button_loading'),
+    // Push notifications
+    'push.enable' => __('push.enable'),
+    'push.disable' => __('push.disable'),
+    'push.enabled' => __('push.enabled'),
+    'push.disabled' => __('push.disabled'),
+    'push.denied' => __('push.denied'),
+    'push.ios_hint' => __('push.ios_hint'),
+    'push.error' => __('push.error'),
 ]) ?>;
 
 // Helper: Get i18n translation in JavaScript (supports {placeholder} replacement)
@@ -735,7 +393,405 @@ window.currentUser = {
     email: <?= json_encode($currentUser->email) ?>
 };
 </script>
+    <script src="/assets/js/csrf-protection.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/utils.js<?= asset_version() ?>"></script>
+    <title><?= __('inbox.title') ?></title>
+    <!-- Main CSS with all components (ITCSS architecture) -->
+    <link rel="stylesheet" href="/assets/css/main.css<?= asset_version() ?>">
+    
+    <!-- Theme Module -->
+    <script src="/assets/js/theme-switcher.js<?= asset_version() ?>"></script>
+    
+    <!-- User session data for JavaScript -->
+    <script>
+        window.currentUserId = <?= json_encode($_SESSION['user_id'] ?? null) ?>;
+        window.currentUserEmail = <?= json_encode($_SESSION['user_email'] ?? null) ?>;
+        window.userHasPersonalImap = <?= json_encode($hasPersonalImap ?? false) ?>;
+    </script>
+    
+    <!-- Modular JavaScript Architecture -->
+    <!-- Load order: ErrorHandler → Accessibility → ApiClient → UiComponents → ThreadRenderer → InboxManager → Keyboard → Onboarding -->
+    <script src="/assets/js/modules/error-handler.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/modules/accessibility.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/modules/api-client.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/modules/ui-components.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/modules/thread-renderer.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/modules/inbox-manager.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/modules/skeleton-loader.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/modules/keyboard-shortcuts.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/modules/user-onboarding.js<?= asset_version() ?>"></script>
+    
+    <script src="/assets/js/email-composer.js<?= asset_version() ?>"></script>
+<?php include __DIR__ . '/../views/partials/pwa-head.php'; ?>
+</head>
+<body class="l-app">
+    <!-- Header -->
+    <header class="c-header l-app__header">
+        <div class="c-header__left">
+            <!-- Mobile: open navigation drawer -->
+            <button type="button" class="c-header__menu-btn" id="mobile-menu-btn"
+                    aria-label="<?= __('mobile.open_menu') ?>" aria-controls="app-sidebar" aria-expanded="false">
+                <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                </svg>
+            </button>
+            <a href="/inbox.php" class="c-header__logo-link">
+                <svg class="c-header__logo" width="32" height="32" viewBox="0 0 48 48" fill="none">
+                    <path d="M12 18L24 26L36 18M12 18V30C12 30.5304 12.2107 31.0391 12.5858 31.4142C12.9609 31.7893 13.4696 32 14 32H34C34.5304 32 35.0391 31.7893 35.4142 31.4142C35.7893 31.0391 36 30.5304 36 30V18M12 18C12 17.4696 12.2107 16.9609 12.5858 16.5858C12.9609 16.2107 13.4696 16 14 16H34C34.5304 16 35.0391 16.2107 35.4142 16.5858C35.7893 16.9609 36 17.4696 36 18Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <h1 class="c-header__title">CI-Inbox</h1>
+            </a>
+        </div>
+        
+        <div class="c-header__center">
+            <input type="search" class="c-header__search" id="global-search" placeholder="<?= __('inbox.search_placeholder') ?>">
+        </div>
+        
+        <div class="c-header__right">
+            <!-- New Email Button -->
+            <button class="c-button c-button--primary c-button--sm" id="new-email-btn" title="<?= __('inbox.new_email') ?>">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                </svg>
+                <span><?= __('inbox.new_email') ?></span>
+            </button>
+            
+            <!-- User Dropdown -->
+            <div class="c-user-dropdown">
+                <button class="c-user-dropdown__trigger" id="user-dropdown-trigger" aria-expanded="false">
+                    <div class="c-avatar c-avatar--sm">
+                        <span class="c-avatar__initials"><?= htmlspecialchars($currentUserInitials) ?></span>
+                    </div>
+                    <svg class="c-user-dropdown__chevron" width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"/>
+                    </svg>
+                </button>
+                
+                <div class="c-user-dropdown__menu" id="user-dropdown-menu">
+                    <!-- User Section -->
+                    <div class="c-user-dropdown__header">
+                        <div class="c-avatar c-avatar--md">
+                            <span class="c-avatar__initials"><?= htmlspecialchars($currentUserInitials) ?></span>
+                        </div>
+                        <div class="c-user-dropdown__info">
+                            <div class="c-user-dropdown__name"><?= htmlspecialchars($_SESSION['user_name'] ?? 'User') ?></div>
+                            <div class="c-user-dropdown__email-small"><?= htmlspecialchars($_SESSION['user_email']) ?></div>
+                        </div>
+                    </div>
+                    
+                    <div class="c-user-dropdown__divider"></div>
+                    
+                    <!-- Menu Items -->
+                    
+                    <div class="c-user-dropdown__divider"></div>
+                    
+                    <a href="/inbox.php" class="c-user-dropdown__item c-user-dropdown__item--active">
+                        <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+                            <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z"/>
+                            <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z"/>
+                        </svg>
+                        <span><?= __('nav.inbox') ?></span>
+                    </a>
+                    
+                    <a href="/settings.php" class="c-user-dropdown__item">
+                        <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/>
+                        </svg>
+                        <span><?= __('nav.profile') ?></span>
+                    </a>
+
+                    <!-- Push notifications for this device (hidden if unsupported) -->
+                    <button type="button" class="c-user-dropdown__item" id="push-toggle-btn" hidden>
+                        <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path d="M10 2a6 6 0 00-6 6v3.586l-.707.707A1 1 0 004 14h12a1 1 0 00.707-1.707L16 11.586V8a6 6 0 00-6-6zM10 18a3 3 0 01-3-3h6a3 3 0 01-3 3z"/>
+                        </svg>
+                        <span id="push-toggle-label"><?= __('push.enable') ?></span>
+                    </button>
+                    
+                    <?php if (isset($_SESSION['user_role']) && $_SESSION['user_role'] === 'admin'): ?>
+                    <a href="/admin-settings.php" class="c-user-dropdown__item">
+                        <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"/>
+                        </svg>
+                        <span><?= __('nav.admin_settings') ?></span>
+                    </a>
+                    <?php endif; ?>                    <div class="c-user-dropdown__divider"></div>
+                    
+                    <form method="POST" action="/logout.php" style="margin: 0;">
+                        <button type="submit" class="c-user-dropdown__item c-user-dropdown__item--danger">
+                            <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 001 1h12a1 1 0 001-1V4a1 1 0 00-1-1H3zm11 4.414l-4.293 4.293a1 1 0 01-1.414 0L4 7.414 5.414 6l3.293 3.293L13.586 6 15 7.414z" clip-rule="evenodd"/>
+                            </svg>
+                            <span><?= __('nav.logout') ?></span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Sidebar -->
+    <aside class="c-sidebar l-app__sidebar" id="app-sidebar">
+            <button class="c-button c-button--primary c-button--block" id="sidebar-new-email-btn">
+                <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                </svg>
+                <?= __('inbox.new_email') ?>
+            </button>
+            
+            <nav class="c-sidebar__nav">
+                <!-- Ordner Section -->
+                <a href="#" class="c-sidebar__link is-active" id="filter-inbox">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
+                    </svg>
+                    <span><?= __('nav.inbox') ?></span>
+                    <span class="c-badge"><?= count($threads) ?></span>
+                </a>
+                
+                <a href="#" class="c-sidebar__link" id="show-archived-filter">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
+                    </svg>
+                    <span><?= __('inbox.sidebar_archive') ?></span>
+                </a>
+                
+                <!-- Divider -->
+                <div class="c-sidebar__divider"></div>
+                
+                <!-- Filter Section -->
+                <a href="#" class="c-sidebar__link" id="status-filter-toggle">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                    </svg>
+                    <span><?= __('inbox.sidebar_status') ?></span>
+                    <svg class="c-sidebar__dropdown-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin-left: auto;">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </a>
+                
+                <div class="c-status-filter" id="status-filter-dropdown" style="display: none;">
+                    <div class="c-status-filter__item" data-status="open">
+                        <span class="c-badge c-badge--primary"><?= __('inbox.status.open') ?></span>
+                    </div>
+                    <div class="c-status-filter__item" data-status="assigned">
+                        <span class="c-badge c-badge--warning"><?= __('inbox.status.assigned') ?></span>
+                    </div>
+                    <div class="c-status-filter__item" data-status="closed">
+                        <span class="c-badge c-badge--success"><?= __('inbox.status.closed') ?></span>
+                    </div>
+                </div>
+                
+                <a href="#" class="c-sidebar__link" id="labels-filter-toggle">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
+                    </svg>
+                    <span><?= __('inbox.sidebar_labels') ?></span>
+                    <svg class="c-sidebar__dropdown-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin-left: auto;">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </a>
+                
+                <div class="c-label-filter" id="label-filter-dropdown" style="display: none;">
+                    <div class="c-label-filter__loading"><?= __('inbox.loading_labels') ?></div>
+                </div>
+                
+                <a href="#" class="c-sidebar__link" id="users-filter-toggle">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/>
+                    </svg>
+                    <span><?= __('inbox.sidebar_assigned') ?></span>
+                    <svg class="c-sidebar__dropdown-icon" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="margin-left: auto;">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </a>
+                
+                <div class="c-label-filter" id="user-filter-dropdown" style="display: none;">
+                    <div class="c-label-filter__loading"><?= __('inbox.loading_users') ?></div>
+                </div>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="l-app__main">
+            <div class="c-inbox">
+                <!-- Toolbar: Split into List and Detail sections -->
+                <div class="c-inbox__toolbar-list">
+                    <h2 class="c-inbox__title"><?= __('nav.inbox') ?></h2>
+                    <div class="c-inbox__actions">
+                        <button class="c-button c-button--secondary c-button--sm c-button--icon" id="toggle-sort" title="<?= __('inbox.sort_reverse') ?>">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" class="sort-icon-desc">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h9m5-4v12m0 0l-4-4m4 4l4-4"/>
+                            </svg>
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" class="sort-icon-asc" style="display: none;">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12"/>
+                            </svg>
+                        </button>
+                        <button class="c-button c-button--secondary c-button--sm c-button--icon" id="toggle-multiselect" title="<?= __('inbox.multiselect') ?>">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                            </svg>
+                        </button>
+                        <button class="c-button c-button--secondary c-button--sm c-button--icon" id="refresh-threads-btn" title="<?= __('inbox.refresh') ?>">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="c-inbox__toolbar-detail">
+                    <!-- Mobile: back to thread list -->
+                    <button type="button" class="c-inbox__back-btn" id="mobile-back-btn" aria-label="<?= __('mobile.back_to_list') ?>">
+                        <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                        </svg>
+                    </button>
+                    <h2 class="c-inbox__title" id="detail-title"><?= __('inbox.select_thread') ?></h2>
+                    <div class="c-inbox__actions" id="detail-actions" style="display: none;">
+                        <!-- Will be populated when thread is selected -->
+                    </div>
+                </div>
+
+                <!-- Thread List (Left Panel) -->
+                <div class="c-inbox__thread-list">
+                    <div class="c-thread-list">
+                    <?php if (empty($threads)): ?>
+                        <div class="c-empty-state">
+                            <svg width="64" height="64" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
+                            </svg>
+                            <h3><?= __('inbox.no_emails') ?></h3>
+                            <p><?= __('inbox.inbox_empty') ?></p>
+                        </div>
+                    <?php else: ?>
+                        <?php foreach ($threads as $thread): ?>
+                            <div class="c-thread-item <?= $thread->is_read ? '' : 'is-unread' ?>" data-thread-id="<?= $thread->id ?>">
+                                <!-- Sender Avatars Stack -->
+                                <div class="c-thread-item__avatars">
+                                    <?php 
+                                    $maxAvatars = 3;
+                                    $senderCount = count($thread->senders);
+                                    $displaySenders = array_slice($thread->senders->toArray(), 0, $maxAvatars);
+                                    $colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
+                                    ?>
+                                    <?php foreach ($displaySenders as $index => $sender): ?>
+                                        <div class="c-avatar c-avatar--sm" 
+                                             style="--avatar-color: <?= $colors[$index % count($colors)] ?>; z-index: <?= $maxAvatars - $index ?>;"
+                                             title="<?= htmlspecialchars($sender['name']) ?>">
+                                            <?= htmlspecialchars($sender['initials']) ?>
+                                        </div>
+                                    <?php endforeach; ?>
+                                    <?php if ($senderCount > $maxAvatars): ?>
+                                        <div class="c-avatar c-avatar--sm c-avatar--more" title="<?= __('inbox.more_senders', ['count' => $senderCount - $maxAvatars]) ?>">
+                                            +<?= $senderCount - $maxAvatars ?>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
+                                
+                                <div class="c-thread-item__content">
+                                    <div class="c-thread-item__header">
+                                        <span class="c-thread-item__sender"><?= htmlspecialchars($thread->sender_name ?: $thread->sender_email) ?></span>
+                                        <span class="c-thread-item__time"><?= $thread->last_message_at?->diffForHumans() ?? 'N/A' ?></span>
+                                    </div>
+                                    
+                                    <div class="c-thread-item__subject">
+                                        <?php if ($thread->message_count > 1): ?>
+                                            <span class="c-badge c-badge--primary"><?= $thread->message_count ?></span>
+                                        <?php endif; ?>
+                                        <?= htmlspecialchars($thread->subject ?: __('inbox.no_subject')) ?>
+                                    </div>
+                                    
+                                    <div class="c-thread-item__preview">
+                                        <?= htmlspecialchars(mb_substr(strip_tags($thread->preview ?? ''), 0, 100)) ?>...
+                                    </div>
+                                    
+                                    <!-- Meta: Status, Labels, Assigned Users -->
+                                    <div class="c-thread-item__meta">
+                                        <!-- Status Badge -->
+                                        <?php 
+                                        $statusColors = [
+                                            'open' => 'primary',
+                                            'assigned' => 'warning',
+                                            'pending' => 'warning',
+                                            'closed' => 'success',
+                                            'archived' => 'neutral'
+                                        ];
+                                        $statusLabels = [
+                                            'open' => __('inbox.status.open'),
+                                            'assigned' => __('inbox.status.assigned'),
+                                            'pending' => __('inbox.status.pending'),
+                                            'closed' => __('inbox.status.closed'),
+                                            'archived' => __('inbox.status.archived')
+                                        ];
+                                        $statusColor = $statusColors[$thread->status] ?? 'neutral';
+                                        $statusLabel = $statusLabels[$thread->status] ?? ucfirst($thread->status);
+                                        ?>
+                                        <span class="c-badge c-badge--<?= $statusColor ?>"><?= $statusLabel ?></span>
+                                        
+                                        <!-- Labels -->
+                                        <?php if ($thread->labels && count($thread->labels) > 0): ?>
+                                            <?php foreach ($thread->labels as $label): ?>
+                                                <span class="c-label-tag" style="--label-color: <?= htmlspecialchars($label->color) ?>">
+                                                    <?= htmlspecialchars($label->name) ?>
+                                                </span>
+                                            <?php endforeach; ?>
+                                        <?php endif; ?>
+                                        
+                                        <!-- Assigned Users -->
+                                        <?php if ($thread->assignedUsers && count($thread->assignedUsers) > 0): ?>
+                                            <div class="c-thread-item__assigned">
+                                                <?php foreach ($thread->assignedUsers as $user): ?>
+                                                    <?php
+                                                    $name = $user->name ?? $user->email;
+                                                    $initials = strtoupper(substr($name, 0, 1));
+                                                    if (str_contains($name, ' ')) {
+                                                        $parts = explode(' ', $name);
+                                                        $initials = strtoupper(substr($parts[0], 0, 1) . substr(end($parts), 0, 1));
+                                                    }
+                                                    // Use avatar_color from database (with fallback)
+                                                    $colorNum = $user->avatar_color ?? (($user->id % 8) + 1);
+                                                    $colorClass = "c-avatar--color-{$colorNum}";
+                                                    ?>
+                                                    <div class="c-avatar c-avatar--xs <?= $colorClass ?>" title="<?= htmlspecialchars($name) ?>">
+                                                        <?= $initials ?>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                    </div>
+                </div>
+
+                <!-- Thread Detail (Right Panel) -->
+                <div class="c-inbox__thread-detail">
+                    <div class="c-inbox__thread-detail-empty">
+                        <svg width="80" height="80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                        </svg>
+                        <h3><?= __('inbox.no_email_selected') ?></h3>
+                        <p><?= __('inbox.no_email_selected_desc') ?></p>
+                    </div>
+                </div>
+                </div>
+            </div>
+        </main>
+
+    <!-- Mobile: drawer backdrop + floating "new email" button -->
+    <div class="c-sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+    <button type="button" class="c-fab c-inbox__fab" id="mobile-new-email-btn" aria-label="<?= __('inbox.new_email') ?>">
+        <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+        </svg>
+    </button>
+</body>
 
 <!-- Inbox Application Logic -->
 <script src="/assets/js/inbox-app.js<?= asset_version() ?>"></script>
+<script src="/assets/js/modules/mobile-nav.js<?= asset_version() ?>"></script>
+<script src="/assets/js/modules/push-client.js<?= asset_version() ?>"></script>
 </html>

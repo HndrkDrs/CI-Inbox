@@ -539,7 +539,7 @@
                 // Use avatar_color from database (with fallback)
                 const colorNum = user.avatar_color || ((user.id % 8) + 1);
                 const colorClass = `c-avatar--color-${colorNum}`;
-                return `<div class="c-avatar c-avatar--xs ${colorClass}" title="${escapeHtml(name)}">${initials}</div>`;
+                return `<div class="c-avatar c-avatar--xs ${colorClass}" title="${escapeHtml(name)}">${escapeHtml(initials)}</div>`;
             }).join('');
             assignedHtml = `<div class="c-thread-item__assigned">${avatars}</div>`;
         }
@@ -785,8 +785,8 @@
             // Render label filter items
             const itemsHtml = allLabels.map(label => `
                 <div class="c-label-filter__item" data-label-id="${label.id}">
-                    <div class="c-label-filter__color" style="background-color: ${label.color}"></div>
-                    <div class="c-label-filter__name">${label.name}</div>
+                    <div class="c-label-filter__color" style="background-color: ${escapeHtml(label.color)}"></div>
+                    <div class="c-label-filter__name">${escapeHtml(label.name)}</div>
                 </div>
             `).join('');
 
@@ -869,8 +869,8 @@
                 const colorClass = `c-avatar--color-${colorNum}`;
                 return `
                     <div class="c-label-filter__item" data-user-id="${user.id}">
-                        <div class="c-avatar c-avatar--xs ${colorClass}">${initials}</div>
-                        <div class="c-label-filter__name">${name}</div>
+                        <div class="c-avatar c-avatar--xs ${colorClass}">${escapeHtml(initials)}</div>
+                        <div class="c-label-filter__name">${escapeHtml(name)}</div>
                     </div>
                 `;
             }).join('');

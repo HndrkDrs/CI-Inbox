@@ -5,7 +5,7 @@
 CI-Inbox verwandelt gemeinsam genutzte IMAP-Postfächer in kollaborative Aufgaben-Warteschlangen mit klarer Zuständigkeit, internen Notizen und vollständiger Nachvollziehbarkeit – ohne die Komplexität eines Ticketsystems.
 
 [![Status](https://img.shields.io/badge/Status-M3%20In%20Progress-yellow)](https://github.com/hndrk-fegko/CI-Inbox)
-[![PHP](https://img.shields.io/badge/PHP-8.1%2B-blue)](https://php.net)
+[![PHP](https://img.shields.io/badge/PHP-8.3%2B-blue)](https://php.net)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
@@ -23,6 +23,8 @@ CI-Inbox löst das Problem chaotischer Shared-Inbox-Verwaltung für kleine Teams
 - ✅ **Thread Management API** (M2.1) - 10 REST-Endpoints für CRUD-Operationen
 - ✅ **Email Send API** (M2.2) - SMTP-Integration für Senden/Antworten/Weiterleiten
 - ✅ **Webhook Integration** (M2.3) - Integration mit externen Systemen
+- ✅ **Handy-App als PWA** - Installierbar auf Android/iOS/Desktop, mobile Einzelscreen-Ansicht, Offline-Seite
+- ✅ **Push-Benachrichtigungen** - Bei neuer Mail und Zuweisung (Web Push/VAPID, ohne Mailinhalt)
 - ⏳ **Interne Notizen** (M3) - Kontext-Weitergabe im Team
 - ⏳ **Persönliche IMAP-Übernahme** (M4) - Für sensible Themen
 - ⏳ **100% Nachvollziehbarkeit** (M4) - Vollständiges Activity-Log
@@ -83,7 +85,7 @@ Die vollständige Entwicklerdokumentation finden Sie in `docs/dev/`:
 ## 🚀 Quick Start
 
 ### Voraussetzungen
-- PHP 8.1+
+- PHP 8.3+
 - Composer 2.5+
 - MySQL 8.0+ / MariaDB 10.6+
 - Apache 2.4+ / Nginx 1.18+
@@ -107,9 +109,14 @@ cp .env.example .env
 mysql -u root -p -e "CREATE DATABASE ci_inbox CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 php database/migrate.php
 
-# 5. Development-Server starten
-php -S localhost:8080 -t src/public
+# 5. Development-Server starten (Router bildet .htaccess nach)
+php -S localhost:8080 -t src/public scripts/dev-router.php
+
+# Optional: Testdaten (Login demo@ci-inbox.local / demo123)
+php database/seed-test-data.php
 ```
+
+Service Worker und Push funktionieren lokal über `http://localhost`, in Produktion nur über HTTPS (siehe [DEPLOYMENT.md](DEPLOYMENT.md), Schritt 7).
 
 **Oder mit XAMPP/Apache:**
 - DocumentRoot auf `src/public/` zeigen lassen
@@ -124,7 +131,7 @@ php -S localhost:8080 -t src/public
 ## 🏗️ Technologie-Stack
 
 **Backend:**
-- **PHP 8.1+** mit modernen Features (Property Promotion, Enums, Union Types)
+- **PHP 8.3+** mit modernen Features (Property Promotion, Enums, Union Types)
 - **Slim Framework 4** - Leichtgewichtiges HTTP-Framework
 - **Eloquent ORM** (Standalone) - Datenbankabstraktion ohne Laravel
 - **Monolog** - PSR-3 konformes Logging
@@ -184,11 +191,8 @@ ci-inbox/
 php src/modules/imap/tests/mercury-quick-test.php
 php src/modules/imap/tests/setup-autodiscover.php
 
-# Unit Tests (planned M5)
-./vendor/bin/phpunit tests/unit/
-
-# Integration Tests (planned M5)
-./vendor/bin/phpunit tests/integration/
+# Unit Tests (SQLite in-memory, keine Datenbank nötig)
+./vendor/bin/phpunit
 ```
 
 **Testing-Strategie:** Siehe [`docs/dev/codebase.md`](docs/dev/codebase.md) → Abschnitt 10.2

@@ -274,7 +274,7 @@ class TwoFactorAuthService
         }
         
         // Current timestamp counter
-        $timeCounter = floor(time() / self::TOTP_PERIOD);
+        $timeCounter = intdiv(time(), self::TOTP_PERIOD);
         
         // Check current period and allow clock drift
         for ($i = -self::DRIFT_WINDOW; $i <= self::DRIFT_WINDOW; $i++) {

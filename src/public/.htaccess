@@ -28,7 +28,10 @@
     Header set Referrer-Policy "strict-origin-when-cross-origin"
     
     # Content Security Policy (anpassen nach Bedarf)
-    Header set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';"
+    # img-src allows remote images because mail bodies (srcdoc iframes inherit
+    # this policy) may show them after the user clicks "Bilder laden"; the
+    # per-mail CSP inside the iframe blocks them by default.
+    Header set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self' data:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
 </IfModule>
 
 # Disable directory listing
@@ -45,4 +48,17 @@ Options -Indexes
     php_flag display_errors Off
     php_flag log_errors On
     php_value error_log ../../logs/php-error.log
+</IfModule>
+
+# PWA: service worker must always be revalidated so updates roll out
+<IfModule mod_headers.c>
+    <FilesMatch "^sw\.js$">
+        Header set Cache-Control "no-cache, must-revalidate"
+        Header set Service-Worker-Allowed "/"
+    </FilesMatch>
+</IfModule>
+
+# PWA: manifest MIME type (older Apache configs)
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
 </IfModule>

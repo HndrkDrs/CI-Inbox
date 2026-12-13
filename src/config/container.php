@@ -167,7 +167,7 @@ return [
     
     // SystemSettingRepositoryInterface â†’ SystemSettingRepository
     \CiInbox\App\Repositories\SystemSettingRepositoryInterface::class => function($container) {
-        return $container->get(\CiInbox\App\Repositories\SystemSettingRepositoryInterface::class);
+        return $container->get(\CiInbox\App\Repositories\SystemSettingRepository::class);
     },
     
     // SystemSettings Service
@@ -366,7 +366,7 @@ return [
     
     // ImapAccountRepositoryInterface â†’ ImapAccountRepository
     ImapAccountRepositoryInterface::class => function($container) {
-        return $container->get(ImapAccountRepositoryInterface::class);
+        return $container->get(ImapAccountRepository::class);
     },
     
     // Webhook Service
@@ -425,6 +425,33 @@ return [
         );
     },
     
+    // ========== PUSH NOTIFICATIONS (PWA) ==========
+
+    \CiInbox\App\Services\WebPushService::class => function($container) {
+        $config = $container->get(ConfigInterface::class);
+        $appUrl = (string) $config->get('APP_URL', '');
+        $host = parse_url($appUrl, PHP_URL_HOST) ?: 'localhost';
+        // VAPID subject must be an https URL or a mailto: address
+        $subject = str_starts_with($appUrl, 'https://') ? $appUrl : 'mailto:admin@' . $host;
+
+        return new \CiInbox\App\Services\WebPushService(
+            $container->get(\CiInbox\App\Repositories\SystemSettingRepositoryInterface::class),
+            $container->get(LoggerInterface::class),
+            $subject
+        );
+    },
+
+    \CiInbox\App\Services\PushSenderInterface::class => function($container) {
+        return $container->get(\CiInbox\App\Services\WebPushService::class);
+    },
+
+    \CiInbox\App\Services\NotificationService::class => function($container) {
+        return new \CiInbox\App\Services\NotificationService(
+            $container->get(\CiInbox\App\Services\PushSenderInterface::class),
+            $container->get(LoggerInterface::class)
+        );
+    },
+
     // ========== SYSTEM HEALTH MODULE (M5 Sprint 5.3) ==========
     
     // System Health Service
@@ -434,9 +461,14 @@ return [
         );
         
         // Register modules for health checks
-        $healthService->registerModule($container->get(LoggerInterface::class));
-        $healthService->registerModule($container->get(ConfigInterface::class));
-        $healthService->registerModule($container->get(EncryptionInterface::class));
+        // Only modules that implement ModuleHealthInterface can report health
+        // (ConfigService does not; registering it crashed the health page).
+        foreach ([LoggerInterface::class, ConfigInterface::class, EncryptionInterface::class] as $moduleId) {
+            $module = $container->get($moduleId);
+            if ($module instanceof \CiInbox\App\Interfaces\ModuleHealthInterface) {
+                $healthService->registerModule($module);
+            }
+        }
         
         return $healthService;
     },
@@ -460,7 +492,7 @@ return [
     
     // SignatureRepositoryInterface â†’ SignatureRepository
     \CiInbox\App\Repositories\SignatureRepositoryInterface::class => function($container) {
-        return $container->get(\CiInbox\App\Repositories\SignatureRepositoryInterface::class);
+        return $container->get(\CiInbox\App\Repositories\SignatureRepository::class);
     },
     
     // Signature Service

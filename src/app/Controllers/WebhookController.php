@@ -418,11 +418,10 @@ class WebhookController
         try {
             // Authentication check
             $token = $this->getAuthToken($request);
-            $expectedToken = getenv('WEBCRON_SECRET_TOKEN') ?: 'your-secret-token-here';
+            $cronMonitor = \CiInbox\Core\Container::getInstance()->get(\CiInbox\App\Services\CronMonitorService::class);
 
-            if ($token !== $expectedToken) {
+            if (!$cronMonitor->isValidWebhookToken($token)) {
                 $this->logger->warning('Webhook: Invalid authentication token', [
-                    'provided_token' => substr($token, 0, 8) . '***',
                     'ip' => $request->getServerParams()['REMOTE_ADDR'] ?? 'unknown'
                 ]);
 
@@ -512,7 +511,7 @@ class WebhookController
      * Extract authentication token from request
      * Checks: X-Webhook-Token header, Authorization header, 'token' in body/query
      */
-    private function getAuthToken(Request $request): string
+    public function getAuthToken(Request $request): string
     {
         // Check X-Webhook-Token header
         $headerToken = $request->getHeaderLine('X-Webhook-Token');
@@ -528,14 +527,18 @@ class WebhookController
 
         // Check request body
         $body = $request->getParsedBody();
-        if (is_array($body) && isset($body['token'])) {
+        if (is_array($body) && isset($body['token']) && is_string($body['token'])) {
             return $body['token'];
         }
 
         // Check query parameters
         $queryParams = $request->getQueryParams();
-        if (isset($queryParams['token'])) {
+        if (isset($queryParams['token']) && is_string($queryParams['token'])) {
             return $queryParams['token'];
+        }
+        // Legacy parameter name used by older webcron URLs
+        if (isset($queryParams['api_key']) && is_string($queryParams['api_key'])) {
+            return $queryParams['api_key'];
         }
 
         return '';

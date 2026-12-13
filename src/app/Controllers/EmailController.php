@@ -49,11 +49,13 @@ class EmailController
                 ], 400);
             }
 
-            if (empty($data['imap_account_id'])) {
-                return $this->jsonResponse($response, [
-                    'error' => 'IMAP account ID required'
-                ], 400);
-            }
+            $userId = $request->getAttribute('user_id');
+            $userId = $userId !== null ? (int) $userId : null;
+            $data['user_id'] = $userId; // never trust a user_id from the body
+            $data['imap_account_id'] = $this->emailSendService->resolveSendAccountId(
+                isset($data['imap_account_id']) ? (int) $data['imap_account_id'] : null,
+                $userId
+            );
 
             $email = $this->emailSendService->sendEmail($data);
 
@@ -96,7 +98,11 @@ class EmailController
                 ], 400);
             }
 
-            $imapAccountId = $data['imap_account_id'] ?? 4;
+            $imapAccountId = $this->emailSendService->resolveImapAccountId(
+                $threadId,
+                isset($data['imap_account_id']) ? (int) $data['imap_account_id'] : null,
+                $request->getAttribute('user_id') !== null ? (int) $request->getAttribute('user_id') : null
+            );
 
             $email = $this->emailSendService->replyToThread(
                 $threadId,
@@ -137,7 +143,11 @@ class EmailController
                 ], 400);
             }
 
-            $imapAccountId = $data['imap_account_id'] ?? 4;
+            $imapAccountId = $this->emailSendService->resolveImapAccountId(
+                $threadId,
+                isset($data['imap_account_id']) ? (int) $data['imap_account_id'] : null,
+                $request->getAttribute('user_id') !== null ? (int) $request->getAttribute('user_id') : null
+            );
 
             $email = $this->emailSendService->forwardThread(
                 $threadId,

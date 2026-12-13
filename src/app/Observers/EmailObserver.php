@@ -4,6 +4,7 @@ namespace CiInbox\App\Observers;
 
 use CiInbox\App\Models\Email;
 use CiInbox\App\Models\Thread;
+use CiInbox\App\Services\NotificationService;
 use CiInbox\App\Services\ThreadStatusService;
 use CiInbox\Core\Container;
 
@@ -30,7 +31,14 @@ class EmailObserver
         $thread = Thread::find($email->thread_id);
         
         if ($thread) {
-            $this->statusService->updateStatusOnNewEmail($thread);
+            $this->statusService->updateStatusOnNewEmail($thread, $email);
+        }
+
+        // Push notification; must never break mail sync
+        try {
+            Container::getInstance()->get(NotificationService::class)->onIncomingEmail($email);
+        } catch (\Throwable $e) {
+            error_log('Push notification for new email failed: ' . $e->getMessage());
         }
     }
 }

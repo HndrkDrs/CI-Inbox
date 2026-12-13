@@ -110,7 +110,7 @@ async function loadImapConfig() {
 }
 
 // Open IMAP configuration modal
-document.getElementById('imap-config-button').addEventListener('click', () => {
+document.getElementById('imap-config-button')?.addEventListener('click', () => {
     console.log('[AdminSettings] Opening IMAP config modal...');
     imapModalMode = 'edit';
     openModal('imapConfigModal');
@@ -171,7 +171,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // Test IMAP connection
-document.getElementById('imap-test-button').addEventListener('click', async () => {
+document.getElementById('imap-test-button')?.addEventListener('click', async () => {
     const button = document.getElementById('imap-test-button');
     const originalText = button.textContent;
     button.disabled = true;
@@ -214,7 +214,7 @@ document.getElementById('imap-test-button').addEventListener('click', async () =
 });
 
 // Save IMAP configuration
-document.getElementById('imap-save-button').addEventListener('click', async () => {
+document.getElementById('imap-save-button')?.addEventListener('click', async () => {
     const button = document.getElementById('imap-save-button');
     const originalText = button.textContent;
     button.disabled = true;
@@ -1024,13 +1024,19 @@ function formatRelativeDate(isoString) {
 document.addEventListener('DOMContentLoaded', () => {
     console.log('[AdminSettings] DOM loaded, initializing...');
     
-    // Load configurations
-    loadImapConfig();
-    loadSmtpConfig();
-    loadCronStatus();
-    
-    // Start cron auto-refresh
-    startCronAutoRefresh();
+    // Legacy overview widgets: only run when their markup exists. The admin
+    // modules (src/views/admin/modules) load their own data; calling these
+    // without the old elements only produced console errors and extra polling.
+    if (document.getElementById('imap-status-badge') && document.getElementById('imap-config-button')) {
+        loadImapConfig();
+    }
+    if (document.getElementById('smtp-status-badge') && document.getElementById('smtp-config-button')) {
+        loadSmtpConfig();
+    }
+    if (document.getElementById('cron-status-badge') && document.getElementById('cron-view-history-button')) {
+        loadCronStatus();
+        startCronAutoRefresh();
+    }
     
     // Cron history button
     const cronHistoryBtn = document.getElementById('cron-view-history-button');

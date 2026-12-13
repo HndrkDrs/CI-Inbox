@@ -174,12 +174,14 @@ class PasswordResetService
     private function buildResetUrl(string $token): string
     {
         // Prefer APP_URL from environment for security
-        $appUrl = getenv('APP_URL');
+        $appUrl = \CiInbox\Core\Env::get('APP_URL');
         if ($appUrl) {
             return rtrim($appUrl, '/') . '/reset-password.php?token=' . urlencode($token);
         }
         
-        // Fallback with validation
+        // Fallback with validation. The Host header is attacker-controlled,
+        // so this path is only a last resort: set APP_URL in .env.
+        $this->logger->warning('APP_URL not set - password reset link built from Host header');
         $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
         $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
         

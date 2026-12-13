@@ -8,6 +8,13 @@
 
 use Illuminate\Database\Capsule\Manager as Capsule;
 
+// Idempotent: only run once. Re-running would turn every legitimately
+// 'pending' thread into 'assigned'.
+$column = Capsule::selectOne("SHOW COLUMNS FROM threads LIKE 'status'");
+if ($column && str_contains((string) $column->Type, "'assigned'")) {
+    return;
+}
+
 // MySQL: Modify ENUM directly - keep 'archived' from migration 012
 Capsule::statement("
     ALTER TABLE threads 

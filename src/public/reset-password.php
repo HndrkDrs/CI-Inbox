@@ -9,7 +9,8 @@ require_once __DIR__ . '/../../vendor/autoload.php';
 require_once __DIR__ . '/../config/version.php';
 require_once __DIR__ . '/../config/i18n.php';
 
-session_start();
+require_once __DIR__ . '/../core/session.php';
+ci_session_start();
 i18n_init();
 
 // Redirect if already logged in
@@ -81,6 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $tokenValid) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= __('reset.title') ?></title>
     <link rel="stylesheet" href="/assets/css/main.css<?= asset_version() ?>">
+<?php include __DIR__ . '/../views/partials/pwa-head.php'; ?>
 </head>
 <body class="l-auth">
     <div class="l-auth__container">
