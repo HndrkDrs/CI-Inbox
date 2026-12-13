@@ -871,7 +871,7 @@ Dokumentiert in `ARCHITECTURE-MAP.md` §22. Stand: Dezember 2026.
 
 ### 12.2 Offen — Niedrig
 
-Keine. Ideen und Erweiterungen: `docs/dev/roadmap-2027.md`.
+Keine.
 
 ### 12.3 Behoben (Dezember 2026)
 
