@@ -114,4 +114,27 @@ class EloquentEmailRepository implements EmailRepositoryInterface
             ->limit($limit)
             ->get();
     }
+
+    public function findThreadIdByMessageIds(array $messageIds): ?int
+    {
+        // Stored ids normally look like "<id@host>"; also accept bare ids
+        $candidates = [];
+        foreach ($messageIds as $id) {
+            $bare = trim((string) $id, " <>");
+            if ($bare !== '') {
+                $candidates[] = '<' . $bare . '>';
+                $candidates[] = $bare;
+            }
+        }
+        if ($candidates === []) {
+            return null;
+        }
+
+        $threadId = Email::whereIn('message_id', array_unique($candidates))
+            ->whereNotNull('thread_id')
+            ->orderByDesc('sent_at')
+            ->value('thread_id');
+
+        return $threadId !== null ? (int) $threadId : null;
+    }
 }

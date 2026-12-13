@@ -92,7 +92,7 @@ return [
 
     // ========== IMAP ==========
 
-    // ImapClient throws without ext-imap, so only resolve it when needed
+    // Pure PHP IMAP client (directorytree/imapengine), no ext-imap needed
     Imap\ImapClientInterface::class => autowire(Imap\ImapClient::class),
     Imap\Parser\EmailParserInterface::class => autowire(Imap\Parser\EmailParser::class)
         ->constructorParameter('logger', get(LoggerInterface::class)),

@@ -4,49 +4,37 @@ declare(strict_types=1);
 
 namespace CiInbox\Modules\Imap;
 
+use CiInbox\Core\Env;
 use CiInbox\Modules\Imap\Exceptions\ImapException;
 use CiInbox\Modules\Logger\LoggerService;
-use CiInbox\Modules\Config\ConfigService;
+use DirectoryTree\ImapEngine\FolderInterface;
+use DirectoryTree\ImapEngine\Mailbox;
+use DirectoryTree\ImapEngine\MessageInterface as EngineMessage;
+use DirectoryTree\ImapEngine\MessageQueryInterface;
 
 /**
- * IMAP Client
- * 
- * Wraps php-imap extension with clean OOP interface.
- * Handles connection, folder operations, and message retrieval.
+ * IMAP client on top of directorytree/imapengine (pure PHP, no ext-imap).
+ *
+ * ext-imap is no longer part of PHP core since 8.4 and missing on many
+ * shared hosts, so the client speaks IMAP over a plain socket stream.
+ *
+ * Encryption: port 993 (or $ssl with any other port where STARTTLS is not
+ * offered) uses implicit TLS, other ports with $ssl use STARTTLS, $ssl=false
+ * connects unencrypted. Certificates are validated unless
+ * IMAP_VALIDATE_CERT=false is set in .env (self-signed test servers).
  */
 class ImapClient implements ImapClientInterface
 {
-    /** @var resource|false|null IMAP connection resource */
-    private $connection = null;
+    private ?Mailbox $mailbox = null;
 
-    /** @var string|null Current selected folder */
-    private ?string $currentFolder = null;
+    private ?FolderInterface $folder = null;
 
-    /** @var string|null Last error message */
     private ?string $lastError = null;
 
-    /** @var string Connection string (for reconnection) */
-    private string $connectionString = '';
-
-    /** @var string Username (for reconnection) */
-    private string $username = '';
-
-    /** @var string Password (for reconnection) */
-    private string $password = '';
-
     public function __construct(
-        private LoggerService $logger,
-        private ConfigService $config
-    ) {
-        // Check if IMAP extension is available
-        if (!extension_loaded('imap')) {
-            throw ImapException::extensionNotAvailable();
-        }
-    }
+        private LoggerService $logger
+    ) {}
 
-    /**
-     * {@inheritdoc}
-     */
     public function connect(
         string $host,
         int $port,
@@ -54,569 +42,404 @@ class ImapClient implements ImapClientInterface
         string $password,
         bool $ssl = true
     ): bool {
+        $this->disconnect();
+
+        $encryption = self::encryptionFor($port, $ssl);
+        $validateCert = self::validateCertificates();
+
         $this->logger->info('Connecting to IMAP server', [
             'host' => $host,
             'port' => $port,
-            'ssl' => $ssl
+            'encryption' => $encryption,
+            'validate_cert' => $validateCert,
         ]);
 
-        // Build connection string
-        $protocol = $ssl ? 'imap' : 'imap';
-        $flags = $ssl ? '/imap/ssl/novalidate-cert' : '/imap';
-        
-        $this->connectionString = "{{$host}:{$port}{$flags}}";
-        $this->username = $username;
-        $this->password = $password;
+        $mailbox = new Mailbox([
+            'host' => $host,
+            'port' => $port,
+            'username' => $username,
+            'password' => $password,
+            'encryption' => $encryption,
+            'validate_cert' => $validateCert,
+            'timeout' => (int) (Env::get('IMAP_TIMEOUT', '30') ?? 30),
+        ]);
 
-        // Attempt connection
         try {
-            $this->connection = @imap_open(
-                $this->connectionString,
-                $username,
-                $password
-            );
-
-            if ($this->connection === false) {
-                $error = $this->getImapLastError();
-                $this->logger->error('IMAP connection failed', [
-                    'host' => $host,
-                    'error' => $error
-                ]);
-                throw ImapException::connectionFailed($host, $port, $error);
-            }
-
-            $this->logger->info('Connected to IMAP server', [
-                'host' => $host,
-                'port' => $port
-            ]);
-
-            return true;
+            $mailbox->connect();
         } catch (\Throwable $e) {
+            $this->lastError = $e->getMessage();
             $this->logger->error('IMAP connection failed', [
                 'host' => $host,
-                'exception' => $e->getMessage()
+                'port' => $port,
+                'encryption' => $encryption,
+                'error' => $e->getMessage(),
             ]);
-            throw ImapException::connectionFailed($host, $port, $e->getMessage());
+
+            throw ImapException::connectionFailed($host, $port, self::explain($e, $validateCert));
         }
+
+        $this->mailbox = $mailbox;
+        $this->lastError = null;
+        $this->logger->info('IMAP connection established', ['host' => $host, 'port' => $port]);
+
+        return true;
     }
 
     /**
-     * {@inheritdoc}
+     * Encryption mode for ImapEngine: ssl = implicit TLS, starttls, or tcp.
      */
+    public static function encryptionFor(int $port, bool $ssl): string
+    {
+        if (!$ssl) {
+            return 'tcp';
+        }
+
+        return $port === 143 ? 'starttls' : 'ssl';
+    }
+
+    public static function validateCertificates(): bool
+    {
+        $value = strtolower(trim((string) Env::get('IMAP_VALIDATE_CERT', 'true')));
+
+        return !in_array($value, ['0', 'false', 'no', 'off'], true);
+    }
+
+    private static function explain(\Throwable $e, bool $validateCert): string
+    {
+        $message = $e->getMessage();
+        if ($validateCert && preg_match('/certificate|ssl|tls|crypto/i', $message)) {
+            $message .= ' (Zertifikat ungültig? Für selbstsignierte Server IMAP_VALIDATE_CERT=false in .env setzen.)';
+        }
+
+        return $message;
+    }
+
     public function disconnect(): void
     {
-        if ($this->connection) {
-            @imap_close($this->connection);
-            $this->connection = null;
-            $this->currentFolder = null;
-            $this->logger->info('Disconnected from IMAP server');
+        if ($this->mailbox !== null) {
+            try {
+                $this->mailbox->disconnect();
+            } catch (\Throwable $e) {
+                $this->logger->debug('IMAP disconnect failed', ['error' => $e->getMessage()]);
+            }
         }
+
+        $this->mailbox = null;
+        $this->folder = null;
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function isConnected(): bool
     {
-        return $this->connection !== null && $this->connection !== false;
+        return $this->mailbox !== null && $this->mailbox->connected();
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function getFolders(): array
     {
-        $this->ensureConnected();
+        $mailbox = $this->mailbox();
 
-        $this->logger->debug('Fetching IMAP folders');
-
-        $folders = @imap_list($this->connection, $this->connectionString, '*');
-
-        if ($folders === false) {
-            $error = $this->getImapLastError();
-            $this->logger->error('Failed to fetch folders', ['error' => $error]);
-            throw ImapException::operationFailed('getFolders', $error);
+        try {
+            return $mailbox->folders()->get()
+                ->map(fn (FolderInterface $folder) => $folder->path())
+                ->values()
+                ->all();
+        } catch (\Throwable $e) {
+            throw $this->fail('getFolders', $e);
         }
-
-        // Extract folder names (remove server prefix)
-        $folderNames = [];
-        foreach ($folders as $folder) {
-            // Remove server prefix: {host:port}FolderName -> FolderName
-            $folderName = mb_convert_encoding($folder, 'UTF-8', 'UTF7-IMAP');
-            $folderName = str_replace($this->connectionString, '', $folderName);
-            $folderNames[] = $folderName;
-        }
-
-        $this->logger->debug('Folders fetched', [
-            'count' => count($folderNames),
-            'folders' => $folderNames
-        ]);
-
-        return $folderNames;
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function selectFolder(string $folder): void
     {
-        $this->ensureConnected();
+        $mailbox = $this->mailbox();
 
-        $this->logger->debug('Selecting folder', ['folder' => $folder]);
+        try {
+            $found = strcasecmp($folder, 'INBOX') === 0
+                ? $mailbox->inbox()
+                : $mailbox->folders()->find($folder);
+        } catch (\Throwable $e) {
+            throw $this->fail('selectFolder', $e);
+        }
 
-        // UTF-7 encode folder name for IMAP
-        $folderEncoded = mb_convert_encoding($folder, 'UTF7-IMAP', 'UTF-8');
-        $fullPath = $this->connectionString . $folderEncoded;
-
-        $result = @imap_reopen($this->connection, $fullPath);
-
-        if ($result === false) {
-            $error = $this->getImapLastError();
-            $this->logger->error('Failed to select folder', [
-                'folder' => $folder,
-                'error' => $error
-            ]);
+        if ($found === null) {
             throw ImapException::folderNotFound($folder);
         }
 
-        $this->currentFolder = $folder;
-        $this->logger->debug('Folder selected', ['folder' => $folder]);
+        try {
+            $found->select(true);
+        } catch (\Throwable $e) {
+            throw ImapException::folderNotFound($folder);
+        }
+
+        $this->folder = $found;
+        $this->logger->debug('Folder selected', ['folder' => $found->path()]);
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function getCurrentFolder(): ?string
     {
-        return $this->currentFolder;
+        return $this->folder?->path();
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function getMessageCount(): int
     {
-        $this->ensureFolderSelected();
-
-        $check = @imap_check($this->connection);
-
-        if ($check === false) {
-            $error = $this->getImapLastError();
-            $this->logger->error('Failed to get message count', ['error' => $error]);
-            return 0;
+        try {
+            return $this->folder()->messages()->count();
+        } catch (\Throwable $e) {
+            throw $this->fail('getMessageCount', $e);
         }
-
-        return $check->Nmsgs ?? 0;
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function getMessages(int $limit = 100, bool $unreadOnly = false): array
     {
-        $this->ensureFolderSelected();
-
-        $this->logger->debug('Fetching messages', [
-            'limit' => $limit,
-            'unread_only' => $unreadOnly
-        ]);
-
-        $messageCount = $this->getMessageCount();
-
-        if ($messageCount === 0) {
-            return [];
+        $query = $this->query();
+        if ($unreadOnly) {
+            $query->unseen();
         }
 
-        // Calculate range (most recent first)
-        $start = max(1, $messageCount - $limit + 1);
-        $end = $messageCount;
-
-        // Get UIDs
-        $uids = @imap_fetch_overview($this->connection, "{$start}:{$end}", 0);
-
-        if ($uids === false) {
-            $error = $this->getImapLastError();
-            $this->logger->error('Failed to fetch message overview', ['error' => $error]);
-            return [];
+        try {
+            $uids = $query->uids()->all();
+        } catch (\Throwable $e) {
+            throw $this->fail('getMessages', $e);
         }
 
-        $messages = [];
-        foreach (array_reverse($uids) as $overview) {
-            // Skip if unreadOnly and message is read
-            if ($unreadOnly && isset($overview->seen) && $overview->seen == 1) {
-                continue;
-            }
+        rsort($uids);
 
-            try {
-                $messages[] = $this->getMessage((string)$overview->uid);
-            } catch (ImapException $e) {
-                $this->logger->warning('Failed to fetch message', [
-                    'uid' => $overview->uid,
-                    'error' => $e->getMessage()
-                ]);
-            }
-        }
-
-        $this->logger->debug('Messages fetched', ['count' => count($messages)]);
-
-        return $messages;
+        return $this->getMessagesByUids(array_slice($uids, 0, max(0, $limit)));
     }
 
-    /**
-     * {@inheritdoc}
-     */
+    public function getMessagesByUids(array $uids): array
+    {
+        $uids = array_values(array_unique(array_map('intval', $uids)));
+        if ($uids === []) {
+            return [];
+        }
+
+        try {
+            $query = $this->query();
+            $query->uid($uids);
+            $messages = $query->get();
+        } catch (\Throwable $e) {
+            throw $this->fail('getMessagesByUids', $e);
+        }
+
+        $byUid = [];
+        foreach ($messages as $message) {
+            /** @var EngineMessage $message */
+            $byUid[$message->uid()] = new ImapMessage($message);
+        }
+
+        // Keep the caller's order
+        $result = [];
+        foreach ($uids as $uid) {
+            if (isset($byUid[$uid])) {
+                $result[] = $byUid[$uid];
+            }
+        }
+
+        return $result;
+    }
+
     public function getMessage(string $uid): ImapMessageInterface
     {
-        $this->ensureFolderSelected();
+        try {
+            $message = $this->query()->find((int) $uid);
+        } catch (\Throwable $e) {
+            throw $this->fail('getMessage', $e);
+        }
 
-        $msgNo = @imap_msgno($this->connection, (int)$uid);
-
-        if ($msgNo === false || $msgNo === 0) {
+        if ($message === null) {
             throw ImapException::messageNotFound($uid);
         }
 
-        return new ImapMessage($this->connection, $uid, $msgNo, $this->logger);
+        return new ImapMessage($message);
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function moveMessage(string $uid, string $targetFolder): bool
     {
-        $this->ensureFolderSelected();
-
-        $this->logger->debug('Moving message', [
-            'uid' => $uid,
-            'target_folder' => $targetFolder
-        ]);
-
-        $msgNo = @imap_msgno($this->connection, (int)$uid);
-
-        if ($msgNo === false || $msgNo === 0) {
-            throw ImapException::messageNotFound($uid);
-        }
-
-        // UTF-7 encode target folder
-        $targetFolderEncoded = mb_convert_encoding($targetFolder, 'UTF7-IMAP', 'UTF-8');
-
-        $result = @imap_mail_move($this->connection, (string)$msgNo, $targetFolderEncoded);
-
-        if ($result === false) {
-            $error = $this->getImapLastError();
-            $this->logger->error('Failed to move message', [
-                'uid' => $uid,
-                'error' => $error
-            ]);
-            throw ImapException::operationFailed('moveMessage', $error);
-        }
-
-        // Expunge to actually move
-        @imap_expunge($this->connection);
-
-        $this->logger->debug('Message moved', [
-            'uid' => $uid,
-            'target_folder' => $targetFolder
-        ]);
-
-        return true;
+        return $this->attempt('moveMessage', function () use ($uid, $targetFolder) {
+            $message = $this->folder()->messages()->find((int) $uid);
+            if (!$message instanceof \DirectoryTree\ImapEngine\Message) {
+                throw ImapException::messageNotFound($uid);
+            }
+            $message->move($targetFolder, true);
+        });
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function deleteMessage(string $uid): bool
     {
-        $this->ensureFolderSelected();
-
-        $this->logger->debug('Deleting message', ['uid' => $uid]);
-
-        $msgNo = @imap_msgno($this->connection, (int)$uid);
-
-        if ($msgNo === false || $msgNo === 0) {
-            throw ImapException::messageNotFound($uid);
-        }
-
-        $result = @imap_delete($this->connection, (string)$msgNo);
-
-        if ($result === false) {
-            $error = $this->getImapLastError();
-            $this->logger->error('Failed to delete message', [
-                'uid' => $uid,
-                'error' => $error
-            ]);
-            throw ImapException::operationFailed('deleteMessage', $error);
-        }
-
-        // Expunge to actually delete
-        @imap_expunge($this->connection);
-
-        $this->logger->debug('Message deleted', ['uid' => $uid]);
-
-        return true;
+        return $this->attempt('deleteMessage', function () use ($uid) {
+            $this->folder()->messages()->destroy((int) $uid, true);
+        });
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function markAsRead(string $uid): bool
     {
-        return $this->setFlag($uid, '\\Seen');
+        return $this->store($uid, '\\Seen', '+');
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function markAsUnread(string $uid): bool
     {
-        return $this->clearFlag($uid, '\\Seen');
+        return $this->store($uid, '\\Seen', '-');
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function getLastError(): ?string
     {
         return $this->lastError;
     }
 
     /**
-     * Set IMAP flag on message
-     * 
-     * @param string $uid
-     * @param string $flag
-     * @return bool
-     */
-    private function setFlag(string $uid, string $flag): bool
-    {
-        $this->ensureFolderSelected();
-
-        $msgNo = @imap_msgno($this->connection, (int)$uid);
-
-        if ($msgNo === false || $msgNo === 0) {
-            throw ImapException::messageNotFound($uid);
-        }
-
-        $result = @imap_setflag_full($this->connection, (string)$msgNo, $flag);
-
-        if ($result === false) {
-            $error = $this->getImapLastError();
-            $this->logger->error('Failed to set flag', [
-                'uid' => $uid,
-                'flag' => $flag,
-                'error' => $error
-            ]);
-            return false;
-        }
-
-        return true;
-    }
-
-    /**
-     * Clear IMAP flag on message
-     * 
-     * @param string $uid
-     * @param string $flag
-     * @return bool
-     */
-    private function clearFlag(string $uid, string $flag): bool
-    {
-        $this->ensureFolderSelected();
-
-        $msgNo = @imap_msgno($this->connection, (int)$uid);
-
-        if ($msgNo === false || $msgNo === 0) {
-            throw ImapException::messageNotFound($uid);
-        }
-
-        $result = @imap_clearflag_full($this->connection, (string)$msgNo, $flag);
-
-        if ($result === false) {
-            $error = $this->getImapLastError();
-            $this->logger->error('Failed to clear flag', [
-                'uid' => $uid,
-                'flag' => $flag,
-                'error' => $error
-            ]);
-            return false;
-        }
-
-        return true;
-    }
-
-    /**
-     * {@inheritdoc}
+     * Supported criteria (space separated, combined with AND):
+     * ALL, SEEN, UNSEEN, FLAGGED, UNFLAGGED, ANSWERED, UNANSWERED,
+     * KEYWORD <atom>, UNKEYWORD <atom>.
      */
     public function search(string $criteria): array
     {
-        $this->ensureFolderSelected();
+        $query = $this->query();
+        $tokens = preg_split('/\s+/', trim($criteria)) ?: [];
 
-        $this->logger->debug('Searching messages', ['criteria' => $criteria]);
-
-        // IMAP search uses message numbers, we need UIDs
-        $messageNumbers = @imap_search($this->connection, $criteria, SE_UID);
-
-        if ($messageNumbers === false) {
-            // No matches is not an error
-            $this->logger->debug('No messages found for search criteria', ['criteria' => $criteria]);
-            return [];
+        for ($i = 0; $i < count($tokens); $i++) {
+            $token = strtoupper($tokens[$i]);
+            match ($token) {
+                '', 'ALL' => null,
+                'SEEN' => $query->seen(),
+                'UNSEEN' => $query->unseen(),
+                'FLAGGED' => $query->flagged(),
+                'UNFLAGGED' => $query->unflagged(),
+                'ANSWERED' => $query->answered(),
+                'UNANSWERED' => $query->unanswered(),
+                'KEYWORD' => $query->keyword($tokens[++$i] ?? ''),
+                'UNKEYWORD' => $query->unkeyword($tokens[++$i] ?? ''),
+                default => throw new \InvalidArgumentException("Unsupported IMAP search criterion: {$tokens[$i]}"),
+            };
         }
 
-        $this->logger->debug('Search completed', [
-            'criteria' => $criteria,
-            'count' => count($messageNumbers)
-        ]);
+        try {
+            $uids = $query->uids()->all();
+        } catch (\Throwable $e) {
+            throw $this->fail('search', $e);
+        }
 
-        return array_map('strval', $messageNumbers);
+        sort($uids);
+
+        return array_map('strval', $uids);
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function addKeyword(string $uid, string $keyword): bool
     {
-        try {
-            $result = $this->setFlag($uid, $keyword);
-            
-            if ($result) {
-                $this->logger->debug('Keyword added', [
-                    'uid' => $uid,
-                    'keyword' => $keyword
-                ]);
-            }
-            
-            return $result;
-        } catch (\Throwable $e) {
-            // Some IMAP servers don't support keywords
-            $this->logger->warning('Failed to add keyword (server may not support keywords)', [
-                'uid' => $uid,
-                'keyword' => $keyword,
-                'error' => $e->getMessage()
-            ]);
-            return false;
-        }
+        return $this->store($uid, $keyword, '+');
     }
 
-    /**
-     * {@inheritdoc}
-     */
+    public function addKeywordToMany(array $uids, string $keyword): bool
+    {
+        $uids = array_values(array_map('intval', $uids));
+        if ($uids === []) {
+            return true;
+        }
+
+        return $this->attempt('addKeyword', function () use ($uids, $keyword) {
+            $this->folder();
+            $this->mailbox()->connection()->store($keyword, $uids, mode: '+');
+        });
+    }
+
     public function removeKeyword(string $uid, string $keyword): bool
     {
-        try {
-            $result = $this->clearFlag($uid, $keyword);
-            
-            if ($result) {
-                $this->logger->debug('Keyword removed', [
-                    'uid' => $uid,
-                    'keyword' => $keyword
-                ]);
-            }
-            
-            return $result;
-        } catch (\Throwable $e) {
-            $this->logger->warning('Failed to remove keyword', [
-                'uid' => $uid,
-                'keyword' => $keyword,
-                'error' => $e->getMessage()
-            ]);
-            return false;
-        }
+        return $this->store($uid, $keyword, '-');
     }
 
-    /**
-     * {@inheritdoc}
-     */
     public function getKeywords(string $uid): array
     {
-        $this->ensureFolderSelected();
+        try {
+            $message = $this->folder()->messages()->withFlags()->find((int) $uid);
+        } catch (\Throwable $e) {
+            throw $this->fail('getKeywords', $e);
+        }
 
-        $msgNo = @imap_msgno($this->connection, (int)$uid);
-
-        if ($msgNo === false || $msgNo === 0) {
+        if ($message === null) {
             throw ImapException::messageNotFound($uid);
         }
 
-        $header = @imap_headerinfo($this->connection, $msgNo);
-
-        if ($header === false) {
-            return [];
-        }
-
-        // Parse keywords from header
-        $keywords = [];
-        
-        // Standard flags
-        if (isset($header->Unseen) && $header->Unseen === 'U') {
-            $keywords[] = '\Seen';
-        }
-        if (isset($header->Answered) && $header->Answered === 'A') {
-            $keywords[] = '\Answered';
-        }
-        if (isset($header->Flagged) && $header->Flagged === 'F') {
-            $keywords[] = '\Flagged';
-        }
-        if (isset($header->Deleted) && $header->Deleted === 'D') {
-            $keywords[] = '\Deleted';
-        }
-        if (isset($header->Draft) && $header->Draft === 'X') {
-            $keywords[] = '\Draft';
-        }
-
-        // Custom keywords (if available in Recent field)
-        if (isset($header->Recent) && is_string($header->Recent)) {
-            $customKeywords = explode(' ', trim($header->Recent));
-            foreach ($customKeywords as $kw) {
-                if (!empty($kw) && !in_array($kw, $keywords)) {
-                    $keywords[] = $kw;
-                }
-            }
-        }
-
-        return $keywords;
+        return array_values(array_filter(
+            $message->flags(),
+            fn (string $flag) => !str_starts_with($flag, '\\')
+        ));
     }
 
     /**
-     * Ensure connected to IMAP server
-     * 
-     * @return void
-     * @throws ImapException
+     * Query on the selected folder that fetches everything the import needs.
+     * Messages are read with BODY.PEEK, so they stay unread on the server.
      */
-    private function ensureConnected(): void
+    private function query(): MessageQueryInterface
     {
-        if (!$this->isConnected()) {
+        return $this->folder()->messages()
+            ->withHeaders()
+            ->withBody()
+            ->withFlags()
+            ->withSize()
+            ->leaveUnread();
+    }
+
+    private function store(string $uid, string $flag, string $mode): bool
+    {
+        return $this->attempt('store', function () use ($uid, $flag, $mode) {
+            $this->folder();
+            $this->mailbox()->connection()->store($flag, (int) $uid, mode: $mode);
+        });
+    }
+
+    /**
+     * Run a write operation, logging failures instead of throwing.
+     */
+    private function attempt(string $operation, callable $callback): bool
+    {
+        try {
+            $callback();
+
+            return true;
+        } catch (\Throwable $e) {
+            $this->lastError = $e->getMessage();
+            $this->logger->warning('IMAP operation failed', [
+                'operation' => $operation,
+                'folder' => $this->folder?->path(),
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
+    private function fail(string $operation, \Throwable $e): ImapException
+    {
+        $this->lastError = $e->getMessage();
+        $this->logger->error('IMAP operation failed', [
+            'operation' => $operation,
+            'folder' => $this->folder?->path(),
+            'error' => $e->getMessage(),
+        ]);
+
+        return ImapException::operationFailed($operation, $e->getMessage());
+    }
+
+    private function mailbox(): Mailbox
+    {
+        if ($this->mailbox === null) {
             throw ImapException::notConnected();
         }
+
+        return $this->mailbox;
     }
 
-    /**
-     * Ensure folder is selected
-     * 
-     * @return void
-     * @throws ImapException
-     */
-    private function ensureFolderSelected(): void
+    private function folder(): FolderInterface
     {
-        $this->ensureConnected();
-
-        if ($this->currentFolder === null) {
+        $this->mailbox();
+        if ($this->folder === null) {
             throw ImapException::noFolderSelected();
         }
+
+        // Re-select if another call (e.g. getFolders) changed the selection
+        $this->folder->select();
+
+        return $this->folder;
     }
 
-    /**
-     * Get last IMAP error
-     * 
-     * @return string
-     */
-    private function getImapLastError(): string
-    {
-        $errors = imap_errors();
-        $this->lastError = $errors ? implode(', ', $errors) : 'Unknown error';
-        return $this->lastError;
-    }
-
-    /**
-     * Destructor - close connection
-     */
     public function __destruct()
     {
         $this->disconnect();

@@ -31,22 +31,32 @@ function testImapConnection(string $host, int $port, bool $ssl, string $username
             }
         }
 
-        $connectionString = $ssl
-            ? "{{$host}:{$port}/imap/ssl/novalidate-cert}INBOX"
-            : "{{$host}:{$port}/imap/notls}INBOX";
+        $encryption = \CiInbox\Modules\Imap\ImapClient::encryptionFor($port, $ssl);
+        $mailbox = new \DirectoryTree\ImapEngine\Mailbox([
+            'host' => $host,
+            'port' => $port,
+            'username' => $username,
+            'password' => $password,
+            'encryption' => $encryption,
+            'validate_cert' => true,
+            'timeout' => 15,
+        ]);
 
-        $imap = @imap_open($connectionString, $username, $password);
-
-        if (!$imap) {
-            $error = imap_last_error() ?: 'Connection failed';
+        try {
+            $mailbox->connect();
+            $mailbox->inbox();
+            $mailbox->disconnect();
+        } catch (\Throwable $e) {
+            $error = $e->getMessage() ?: 'Connection failed';
+            if ($ssl && preg_match('/certificate|ssl|tls|crypto/i', $error)) {
+                $error .= ' (Zertifikat ungültig? Bei selbstsignierten Zertifikaten nach der Installation IMAP_VALIDATE_CERT=false in .env setzen.)';
+            }
             return ['success' => false, 'error' => $error];
         }
 
-        imap_close($imap);
-
         $result = [
             'success' => true,
-            'connection_string' => $connectionString,
+            'encryption' => $encryption,
             'host' => $host,
             'port' => $port,
             'ssl' => $ssl,
@@ -60,7 +70,7 @@ function testImapConnection(string $host, int $port, bool $ssl, string $username
 
         return $result;
 
-    } catch (Exception $e) {
+    } catch (\Throwable $e) {
         return ['success' => false, 'error' => $e->getMessage()];
     }
 }

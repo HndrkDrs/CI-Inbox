@@ -16,9 +16,8 @@ use CiInbox\Modules\Logger\LoggerInterface;
 class SystemSettingsService
 {
     /**
-     * @param \Closure(): ImapClientInterface $imapClientFactory Lazy, because
-     *        the IMAP client throws when ext-imap is missing and that must
-     *        not break the rest of the settings page.
+     * @param \Closure(): ImapClientInterface $imapClientFactory Lazy: only
+     *        the connection test needs an IMAP client.
      */
     public function __construct(
         private SystemSettingRepositoryInterface $repository,

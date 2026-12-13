@@ -476,12 +476,6 @@ function checkRequirements(): array
             'current' => extension_loaded('pdo_mysql') ? 'Enabled' : 'Disabled',
             'met' => extension_loaded('pdo_mysql'),
         ],
-        'imap' => [
-            'name' => 'IMAP Extension',
-            'required' => 'Enabled',
-            'current' => extension_loaded('imap') ? 'Enabled' : 'Disabled',
-            'met' => extension_loaded('imap'),
-        ],
         'openssl' => [
             'name' => 'OpenSSL Extension',
             'required' => 'Enabled',
@@ -645,15 +639,17 @@ function checkHostingEnvironment(): array
         'critical' => true
     ];
     
-    // 8. IMAP Extension
-    $imapAvailable = extension_loaded('imap');
+    // 8. IMAP: pure PHP client (no ext-imap), needs outgoing TLS sockets
+    $socketsAvailable = function_exists('stream_socket_client')
+        && extension_loaded('openssl')
+        && !in_array('stream_socket_client', array_map('trim', explode(',', (string) ini_get('disable_functions'))), true);
     $checks['imap'] = [
-        'name' => 'IMAP Extension',
-        'status' => $imapAvailable ? 'ok' : 'error',
-        'value' => $imapAvailable ? 'Aktiviert' : 'Deaktiviert',
+        'name' => 'IMAP-Verbindungen (Sockets + OpenSSL)',
+        'status' => $socketsAvailable ? 'ok' : 'error',
+        'value' => $socketsAvailable ? 'Verfügbar' : 'Nicht verfügbar',
         'required' => 'Für E-Mail-Empfang erforderlich',
-        'recommendation' => !$imapAvailable
-            ? 'KRITISCH: IMAP-Extension muss aktiviert werden (oft in Hosting-Panel verfügbar)'
+        'recommendation' => !$socketsAvailable
+            ? 'KRITISCH: stream_socket_client und die OpenSSL-Extension müssen verfügbar sein'
             : null,
         'critical' => true
     ];

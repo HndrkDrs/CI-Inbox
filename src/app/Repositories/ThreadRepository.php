@@ -88,12 +88,21 @@ class ThreadRepository implements ThreadRepositoryInterface
     {
         try {
             $normalized = $this->normalizeSubject($subject);
+            if ($normalized === '' || mb_strlen($normalized) < 4) {
+                return null; // too generic to group by
+            }
             $timeWindow = (clone $date)->modify("-{$windowDays} days");
-            
-            $thread = Thread::where('subject', 'LIKE', "%{$normalized}%")
+
+            // LIKE narrows the candidates, the exact comparison decides
+            // ("Test" must not match "Test 2").
+            $like = '%' . addcslashes($normalized, '%_\\') . '%';
+            $thread = Thread::where('subject', 'LIKE', $like)
                 ->where('last_message_at', '>=', $timeWindow)
-                ->first();
-            
+                ->orderByDesc('last_message_at')
+                ->limit(20)
+                ->get()
+                ->first(fn (Thread $t) => mb_strtolower($this->normalizeSubject((string) $t->subject)) === mb_strtolower($normalized));
+
             if ($thread) {
                 $this->logger->debug('ThreadRepository: Found thread by subject', [
                     'thread_id' => $thread->id,
@@ -258,9 +267,9 @@ class ThreadRepository implements ThreadRepositoryInterface
      */
     private function normalizeSubject(string $subject): string
     {
-        // Remove Re:, Fwd:, etc.
-        $subject = preg_replace('/^(Re|RE|Fwd|FWD|AW|Aw|WG|Wg):\s*/i', '', $subject);
-        $subject = preg_replace('/\s+/', ' ', $subject);
+        // Remove (repeated) reply/forward prefixes: Re:, AW:, Fwd:, WG:, Re[2]:
+        $subject = preg_replace('/^(\s*(re|aw|fwd?|wg|antw|sv|vs)(\[\d+\])?\s*:\s*)+/iu', '', $subject) ?? $subject;
+        $subject = preg_replace('/\s+/u', ' ', $subject) ?? $subject;
         $subject = trim($subject);
         
         return $subject;

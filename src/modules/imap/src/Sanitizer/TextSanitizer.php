@@ -22,6 +22,9 @@ class TextSanitizer {
             return '';
         }
         
+        // Ensure UTF-8 first: the /u regexes below fail on invalid UTF-8
+        $text = $this->ensureUtf8($text);
+
         // Remove control characters (except newlines, tabs)
         $text = $this->removeControlCharacters($text);
         
@@ -31,9 +34,6 @@ class TextSanitizer {
         // Normalize whitespace
         $text = $this->normalizeWhitespace($text);
         
-        // Ensure UTF-8 encoding
-        $text = $this->ensureUtf8($text);
-        
         return $text;
     }
     
@@ -42,7 +42,7 @@ class TextSanitizer {
      */
     private function removeControlCharacters(string $text): string {
         // Remove all control characters except \n (10), \r (13), \t (9)
-        return preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $text);
+        return preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $text) ?? $text;
     }
     
     /**

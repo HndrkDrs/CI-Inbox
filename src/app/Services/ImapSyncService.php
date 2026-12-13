@@ -23,6 +23,9 @@ use Psr\Log\LoggerInterface;
  */
 class ImapSyncService
 {
+    /** IMAP keyword that marks messages already imported */
+    public const SYNC_KEYWORD = 'CI-Synced';
+
     public function __construct(
         private ImapAccountRepositoryInterface $accountRepository,
         private EmailRepositoryInterface $emailRepository,
@@ -89,6 +92,7 @@ class ImapSyncService
             $folders = ['INBOX']; // TODO: Config oder Account-spezifisch
             $totalNewEmails = 0;
             $totalProcessed = 0;
+            $totalRemaining = 0;
             $errors = [];
 
             foreach ($folders as $folder) {
@@ -97,9 +101,10 @@ class ImapSyncService
                     $result = $this->fetchNewEmailsFromFolder($accountId, $folder);
 
                     $totalNewEmails += $result['new_emails'];
+                    $totalRemaining += $result['remaining'];
                     $totalProcessed += $result['processed'];
                     $errors = array_merge($errors, $result['errors']);
-                } catch (\Exception $e) {
+                } catch (\Throwable $e) {
                     $this->logger->error('Failed to sync folder', [
                         'account_id' => $accountId,
                         'folder' => $folder,
@@ -125,6 +130,7 @@ class ImapSyncService
                 'account_id' => $accountId,
                 'new_emails' => $totalNewEmails,
                 'processed' => $totalProcessed,
+                'remaining' => $totalRemaining,
                 'errors' => count($errors),
                 'duration' => round($duration, 2)
             ]);
@@ -134,11 +140,13 @@ class ImapSyncService
                 'email' => $account->email,
                 'new_emails' => $totalNewEmails,
                 'processed' => $totalProcessed,
+                'remaining' => $totalRemaining,
                 'failed' => count($errors),
                 'errors' => $errors,
                 'duration' => round($duration, 2)
             ];
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            $this->imapClient->disconnect();
             $duration = microtime(true) - $startTime;
 
             $this->logger->error('IMAP sync failed', [
@@ -155,129 +163,100 @@ class ImapSyncService
     }
 
     /**
-     * Ruft neue E-Mails aus einem bestimmten IMAP-Folder ab.
-     * Nutzt IMAP-Keyword "CI-Synced" als Performance-Filter (DB bleibt SSOT).
+     * Ruft neue E-Mails aus einem IMAP-Folder ab.
      *
-     * @param int $accountId
-     * @param string $folder
-     * @return array{new_emails: int, processed: int, errors: array}
+     * Kandidaten = Nachrichten ohne IMAP-Keyword "CI-Synced" (Performance-
+     * Filter; die DB bleibt Single Source of Truth über die Message-ID).
+     * Pro Lauf höchstens IMAP_SYNC_BATCH (Default 50) Nachrichten, älteste
+     * zuerst, damit ein Webcron-Aufruf auf Shared Hosting nicht in das
+     * PHP-Zeitlimit läuft und Antworten nach ihrem Ursprung importiert werden.
+     *
+     * @return array{new_emails: int, processed: int, skipped: int, remaining: int, errors: array}
      */
     private function fetchNewEmailsFromFolder(int $accountId, string $folder): array
     {
-        $this->logger->debug('Fetching emails from folder', [
-            'account_id' => $accountId,
-            'folder' => $folder
-        ]);
+        $batchSize = max(1, (int) (\CiInbox\Core\Env::get('IMAP_SYNC_BATCH', '50') ?? 50));
 
-        // Try to use keyword filter for performance (fallback to all messages)
-        $candidateUids = $this->imapClient->search('UNKEYWORD CI-Synced');
-
-        if (empty($candidateUids)) {
-            $this->logger->debug('No unsynced messages (all have CI-Synced tag)', [
-                'account_id' => $accountId,
-                'folder' => $folder
-            ]);
-
-            // Check if keyword search is supported by getting all messages
-            $allMessages = $this->imapClient->getMessages(10, false);
-            if (empty($allMessages)) {
-                return ['new_emails' => 0, 'processed' => 0, 'errors' => []];
-            }
-
-            $this->logger->warning('Keyword search returned empty but messages exist - server may not support keywords', [
-                'account_id' => $accountId,
-                'folder' => $folder
-            ]);
-
-            // Fallback: Get recent messages without keyword filter
-            $messages = $this->imapClient->getMessages(1000, false);
-        } else {
-            $this->logger->info('Found candidate messages without CI-Synced tag', [
+        try {
+            $candidateUids = $this->imapClient->search('UNKEYWORD ' . self::SYNC_KEYWORD);
+        } catch (\Throwable $e) {
+            // Server without keyword search: fall back to the newest messages
+            $this->logger->warning('Keyword search failed, falling back to newest messages', [
                 'account_id' => $accountId,
                 'folder' => $folder,
-                'candidates' => count($candidateUids)
+                'error' => $e->getMessage()
             ]);
-
-            // Fetch only candidate messages
-            $messages = [];
-            foreach ($candidateUids as $uid) {
-                try {
-                    $messages[] = $this->imapClient->getMessage($uid);
-                } catch (\Exception $e) {
-                    $this->logger->warning('Failed to fetch message', [
-                        'uid' => $uid,
-                        'error' => $e->getMessage()
-                    ]);
-                }
-            }
+            $candidateUids = array_map(
+                fn (ImapMessageInterface $m) => $m->getUid(),
+                $this->imapClient->getMessages($batchSize, false)
+            );
+            sort($candidateUids);
         }
 
-        // Process each message (DB = SSOT, Tag = marker)
+        $batch = array_slice($candidateUids, 0, $batchSize);
+        $remaining = max(0, count($candidateUids) - count($batch));
+
+        if ($batch === []) {
+            return ['new_emails' => 0, 'processed' => 0, 'skipped' => 0, 'remaining' => 0, 'errors' => []];
+        }
+
+        $messages = $this->imapClient->getMessagesByUids($batch);
+
         $processed = 0;
         $skipped = 0;
         $errors = [];
+        $done = [];
 
         foreach ($messages as $imapMessage) {
+            $uid = $imapMessage->getUid();
             try {
-                $messageId = $imapMessage->getMessageId();
-                $uid = $imapMessage->getUid();
-
-                // DB is SSOT: Check if email already exists
-                if ($this->emailRepository->existsByMessageId($messageId)) {
+                if ($this->emailRepository->existsByMessageId($imapMessage->getMessageId())) {
                     $skipped++;
-
-                    // Repair: Set tag if missing (idempotent)
-                    $this->imapClient->addKeyword($uid, 'CI-Synced');
-
-                    $this->logger->debug('Email exists - tag repaired', [
-                        'message_id' => substr($messageId, 0, 50),
-                        'uid' => $uid
-                    ]);
-
+                    $done[] = $uid; // repair missing keyword
                     continue;
                 }
 
-                // Process new email: Parse → Thread → Store
-                $emailId = $this->processEmail($imapMessage, $accountId, $folder);
-
-                // Set sync tag AFTER successful DB save (Tag = Backup marker)
-                $tagSet = $this->imapClient->addKeyword($uid, 'CI-Synced');
-
-                if (!$tagSet) {
-                    $this->logger->warning('Email saved but tag not set (server may not support keywords)', [
-                        'email_id' => $emailId,
-                        'uid' => $uid
-                    ]);
-                }
-
+                $this->processEmail($imapMessage, $accountId, $folder);
                 $processed++;
-            } catch (\Exception $e) {
+                $done[] = $uid;
+            } catch (\Throwable $e) {
+                // One broken mail must not stop the import of the others.
+                // It keeps no keyword, so the next run retries it.
                 $this->logger->error('Failed to process email', [
                     'account_id' => $accountId,
                     'folder' => $folder,
-                    'uid' => $imapMessage->getUid(),
-                    'error' => $e->getMessage()
+                    'uid' => $uid,
+                    'error' => $e->getMessage(),
+                    'file' => $e->getFile() . ':' . $e->getLine()
                 ]);
-
-                $errors[] = [
-                    'uid' => $imapMessage->getUid(),
-                    'error' => $e->getMessage()
-                ];
+                $errors[] = ['uid' => $uid, 'error' => $e->getMessage()];
             }
+        }
+
+        // Keyword AFTER the DB write (marker only, DB stays authoritative)
+        if ($done !== [] && !$this->imapClient->addKeywordToMany($done, self::SYNC_KEYWORD)) {
+            $this->logger->warning('Emails saved but CI-Synced keyword not set (server may not support keywords)', [
+                'account_id' => $accountId,
+                'folder' => $folder,
+                'count' => count($done)
+            ]);
         }
 
         $this->logger->info('Folder processing completed', [
             'account_id' => $accountId,
             'folder' => $folder,
-            'total_messages' => count($messages),
+            'fetched' => count($messages),
             'processed' => $processed,
             'skipped' => $skipped,
+            'remaining' => $remaining,
             'errors' => count($errors)
         ]);
 
         return [
             'new_emails' => $processed,
             'processed' => $processed,
+            'skipped' => $skipped,
+            'remaining' => $remaining,
             'errors' => $errors
         ];
     }
@@ -285,9 +264,6 @@ class ImapSyncService
     /**
      * Verarbeitet eine einzelne E-Mail: Parse → Thread → Store → Auto-Label
      *
-     * @param ImapMessageInterface $imapMessage
-     * @param int $accountId
-     * @param string $folder
      * @return int Gespeicherte Email-ID
      */
     private function processEmail(
@@ -295,68 +271,74 @@ class ImapSyncService
         int $accountId,
         string $folder
     ): int {
-        // 1. Parse email
         $parsedEmail = $this->emailParser->parseMessage($imapMessage);
 
-        // 2. Find or create thread
         $threadId = $this->findOrCreateThread($parsedEmail);
 
-        // 3. Store in database
-        $emailData = [
+        $attachments = array_map(
+            fn ($attachment) => [
+                'filename' => $attachment->filename,
+                'mime_type' => $attachment->mimeType,
+                'size' => $attachment->size,
+                'content_id' => $attachment->contentId,
+                'is_inline' => $attachment->isInline,
+            ],
+            $parsedEmail->attachments
+        );
+
+        $email = $this->emailRepository->create([
             'imap_account_id' => $accountId,
             'thread_id' => $threadId,
             'message_id' => $parsedEmail->messageId,
-            'in_reply_to' => $parsedEmail->threadingInfo->inReplyTo ?? null,
-            'references' => !empty($parsedEmail->threadingInfo->references)
-                ? json_encode($parsedEmail->threadingInfo->references)
-                : null,
-            'subject' => $parsedEmail->subject,
-            'from_email' => $parsedEmail->from['email'] ?? 'unknown@localhost',
-            'from_name' => $parsedEmail->from['name'] ?? 'Unknown Sender',
-            'to_addresses' => !empty($parsedEmail->to)
-                ? json_encode($parsedEmail->to)
-                : null,
-            'cc_addresses' => !empty($parsedEmail->cc)
-                ? json_encode($parsedEmail->cc)
-                : null,
+            'in_reply_to' => $parsedEmail->threadingInfo->inReplyTo,
+            'subject' => mb_substr($parsedEmail->subject, 0, 500),
+            'from_email' => $parsedEmail->from['email'] !== '' ? $parsedEmail->from['email'] : 'unknown@localhost',
+            'from_name' => $parsedEmail->from['name'] !== '' ? $parsedEmail->from['name'] : null,
+            'to_addresses' => $parsedEmail->to,
+            'cc_addresses' => $parsedEmail->cc !== [] ? $parsedEmail->cc : null,
             'sent_at' => $parsedEmail->date,
             'body_plain' => $parsedEmail->bodyText,
             'body_html' => $parsedEmail->bodyHtml,
-            'has_attachments' => !empty($parsedEmail->attachments),
-            'attachment_metadata' => !empty($parsedEmail->attachments)
-                ? json_encode($parsedEmail->attachments)
-                : null,
+            'has_attachments' => $attachments !== [],
+            'attachment_metadata' => $attachments !== [] ? $attachments : null,
             'direction' => 'incoming',
             'is_read' => false
-        ];
-
-        $email = $this->emailRepository->create($emailData);
+        ]);
 
         $this->logger->debug('Email stored', [
             'email_id' => $email->id,
             'thread_id' => $threadId,
-            'subject' => substr($parsedEmail->subject, 0, 50)
+            'subject' => mb_substr($parsedEmail->subject, 0, 50)
         ]);
 
-        // 4. Update thread metadata
         $this->updateThreadMetadata($threadId);
-
-        // 5. Auto-assign labels based on folder
         $this->autoAssignLabels($threadId, $folder);
 
         return $email->id;
     }
 
     /**
-     * Findet einen existierenden Thread oder erstellt einen neuen.
-     * Einfache Threading-Logik basierend auf Subject + Time-Window.
-     *
-     * @param ParsedEmail $parsedEmail
-     * @return int Thread-ID
+     * Thread-Zuordnung:
+     * 1. In-Reply-To/References verweisen auf eine gespeicherte Nachricht
+     *    (auch eigene, über die App gesendete Antworten).
+     * 2. Gleicher Betreff (ohne Re:/AW:/WG:) innerhalb von 30 Tagen.
+     * 3. Sonst neuer Thread.
      */
     private function findOrCreateThread(ParsedEmail $parsedEmail): int
     {
-        // Try to find thread by subject within 30 days
+        $referenced = array_filter(array_merge(
+            [$parsedEmail->threadingInfo->inReplyTo],
+            array_reverse($parsedEmail->threadingInfo->references)
+        ));
+
+        if ($referenced !== []) {
+            $threadId = $this->emailRepository->findThreadIdByMessageIds($referenced);
+            if ($threadId !== null) {
+                $this->logger->debug('Thread found via message references', ['thread_id' => $threadId]);
+                return $threadId;
+            }
+        }
+
         $threadId = $this->threadRepository->findBySubjectAndTimeWindow(
             $parsedEmail->subject,
             $parsedEmail->date,
@@ -364,45 +346,76 @@ class ImapSyncService
         );
 
         if ($threadId) {
-            $this->logger->debug('Found existing thread', [
-                'thread_id' => $threadId,
-                'subject' => substr($parsedEmail->subject, 0, 50)
-            ]);
+            $this->logger->debug('Thread found via subject', ['thread_id' => $threadId]);
             return $threadId;
         }
 
-        // Create new thread
         $thread = $this->threadRepository->create([
-            'subject' => $parsedEmail->subject,
+            'subject' => mb_substr($parsedEmail->subject, 0, 500),
+            'sender_email' => $parsedEmail->from['email'] ?: null,
+            'sender_name' => $parsedEmail->from['name'] ?: null,
+            'participants' => array_values(array_filter([$parsedEmail->from['email']])),
+            'status' => 'open',
             'last_message_at' => $parsedEmail->date,
-            'email_count' => 0
+            'message_count' => 0
         ]);
 
         $this->logger->debug('Created new thread', [
             'thread_id' => $thread->id,
-            'subject' => substr($parsedEmail->subject, 0, 50)
+            'subject' => mb_substr($parsedEmail->subject, 0, 50)
         ]);
 
         return $thread->id;
     }
 
     /**
-     * Aktualisiert Thread-Metadaten (E-Mail-Anzahl, letzte Aktivität).
-     *
-     * @param int $threadId
+     * Aktualisiert Thread-Metadaten: Anzahl, letzte Aktivität, Vorschau,
+     * Anhänge, Beteiligte. (Den Status setzt der EmailObserver über
+     * ThreadStatusService, z.B. Wiedereröffnen erledigter Threads.)
      */
     private function updateThreadMetadata(int $threadId): void
     {
-        $emails = $this->emailRepository->findByThreadId($threadId);
-        $emailCount = $emails->count();
-        $lastEmail = $emails->sortByDesc('sent_at')->first();
-
-        if ($lastEmail) {
-            $thread = $this->threadRepository->find($threadId);
-            $thread->email_count = $emailCount;
-            $thread->last_activity_at = $lastEmail->sent_at;
-            $thread->save();
+        $thread = $this->threadRepository->find($threadId);
+        if (!$thread) {
+            return;
         }
+
+        $emails = $this->emailRepository->findByThreadId($threadId);
+        $latest = $emails->sortByDesc('sent_at')->first();
+
+        $participants = [];
+        foreach ($emails as $email) {
+            if ($email->direction === 'incoming' && $email->from_email) {
+                $participants[] = strtolower($email->from_email);
+            }
+            foreach ((array) $email->to_addresses as $to) {
+                if (is_array($to) && !empty($to['email'])) {
+                    $participants[] = strtolower($to['email']);
+                }
+            }
+        }
+
+        $thread->message_count = $emails->count();
+        $thread->has_attachments = $emails->contains(fn ($e) => (bool) $e->has_attachments);
+        $thread->participants = array_values(array_unique($participants));
+
+        if ($latest) {
+            $thread->last_message_at = $latest->sent_at;
+            $thread->preview = self::preview($latest->body_plain, $latest->body_html);
+        }
+
+        $thread->save();
+    }
+
+    private static function preview(?string $text, ?string $html): string
+    {
+        $source = $text !== null && trim($text) !== ''
+            ? $text
+            : html_entity_decode(strip_tags((string) $html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        $source = trim(preg_replace('/\s+/u', ' ', $source) ?? '');
+
+        return mb_strlen($source) > 200 ? mb_substr($source, 0, 197) . '...' : $source;
     }
 
     /**

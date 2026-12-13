@@ -136,6 +136,23 @@ interface ImapClientInterface
     public function markAsUnread(string $uid): bool;
 
     /**
+     * Fetch several messages of the current folder in one round trip.
+     *
+     * @param array<int, int|string> $uids
+     * @return ImapMessageInterface[] In the order of $uids (missing UIDs are skipped)
+     * @throws ImapException On failure
+     */
+    public function getMessagesByUids(array $uids): array;
+
+    /**
+     * Set a keyword on several messages at once.
+     *
+     * @param array<int, int|string> $uids
+     * @return bool False if the server refused (e.g. no custom keywords)
+     */
+    public function addKeywordToMany(array $uids, string $keyword): bool;
+
+    /**
      * Search messages by IMAP search criteria
      * 
      * @param string $criteria IMAP search criteria (e.g., 'UNSEEN', 'UNKEYWORD CI-Synced')

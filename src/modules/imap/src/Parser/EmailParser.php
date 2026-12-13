@@ -2,6 +2,8 @@
 namespace CiInbox\Modules\Imap\Parser;
 
 use CiInbox\Modules\Imap\ImapMessage;
+use CiInbox\Modules\Imap\ImapMessageInterface;
+use DirectoryTree\ImapEngine\FileMessage;
 use CiInbox\Modules\Imap\Sanitizer\HtmlSanitizer;
 use CiInbox\Modules\Imap\Sanitizer\TextSanitizer;
 use CiInbox\Modules\Logger\LoggerService;
@@ -34,7 +36,7 @@ class EmailParser implements EmailParserInterface {
     /**
      * Parse an IMAP message
      */
-    public function parseMessage(ImapMessage $message): ParsedEmail {
+    public function parseMessage(ImapMessageInterface $message): ParsedEmail {
         $startTime = microtime(true);
         $uid = $message->getUid();
         
@@ -86,7 +88,7 @@ class EmailParser implements EmailParserInterface {
             
             return $parsed;
             
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             $duration = round((microtime(true) - $startTime) * 1000, 2);
             $this->logger->error('Failed to parse email', [
                 'uid' => $uid,
@@ -102,15 +104,13 @@ class EmailParser implements EmailParserInterface {
      * Parse raw email string (RFC 822)
      */
     public function parseRawEmail(string $rawEmail): ParsedEmail {
-        // This would require implementing a full RFC 822 parser
-        // For now, throw an exception
-        throw new \Exception('Raw email parsing not yet implemented');
+        return $this->parseMessage(new ImapMessage(new FileMessage($rawEmail)));
     }
     
     /**
      * Parse message without sanitization (for raw display)
      */
-    public function parseMessageUnsanitized(ImapMessage $message): ParsedEmail {
+    public function parseMessageUnsanitized(ImapMessageInterface $message): ParsedEmail {
         $headers = $this->headerParser->parseHeaders($message);
         $body = $this->bodyParser->parseBody($message);
         $attachments = $this->attachmentParser->parseAttachments($message);
