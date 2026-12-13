@@ -65,12 +65,14 @@ return [
     },
 
     // Logger Service
+    // Level: LOG_LEVEL from .env (default info). The admin setting
+    // 'logger.level' overrides it once the database is up (see 'database').
     LoggerInterface::class => function($container) {
-        $config = $container->get(ConfigInterface::class);
+        $container->get(ConfigInterface::class); // loads .env into $_ENV
         return new LoggerService(
-            $config->getString('log.path', __DIR__ . '/../../logs'),
-            $config->getString('log.level', 'debug'),
-            $config->getString('log.channel', 'app')
+            __DIR__ . '/../../logs',
+            \CiInbox\Core\Env::get('LOG_LEVEL', 'info'),
+            'app'
         );
     },
 
@@ -82,7 +84,20 @@ return [
     // Database Connection (Eloquent already initialized in bootstrap)
     'database' => function($container) {
         require_once __DIR__ . '/../bootstrap/database.php';
-        return initDatabase($container->get(ConfigInterface::class));
+        $capsule = initDatabase($container->get(ConfigInterface::class));
+
+        // Apply the log level chosen in the admin settings, if any
+        try {
+            $level = \CiInbox\App\Models\SystemSetting::where('setting_key', 'logger.level')->value('setting_value');
+            $logger = $container->get(LoggerInterface::class);
+            if ($level && $logger instanceof LoggerService) {
+                $logger->setLevel((string) $level);
+            }
+        } catch (\Throwable) {
+            // Table missing (fresh install) or DB down: keep the .env level
+        }
+
+        return $capsule;
     },
     
     // Repositories
@@ -173,7 +188,8 @@ return [
     \CiInbox\App\Services\SystemSettingsService::class => function($container) {
         return new \CiInbox\App\Services\SystemSettingsService(
             $container->get(\CiInbox\App\Repositories\SystemSettingRepositoryInterface::class),
-            $container->get(LoggerInterface::class)
+            $container->get(LoggerInterface::class),
+            fn () => $container->get(ImapClientInterface::class)
         );
     },
     

@@ -3,7 +3,7 @@
 namespace CiInbox\App\Services;
 
 use CiInbox\App\Repositories\SystemSettingRepositoryInterface;
-use CiInbox\Modules\Imap\ImapClient;
+use CiInbox\Modules\Imap\ImapClientInterface;
 use CiInbox\Modules\Smtp\PHPMailerSmtpClient;
 use CiInbox\Modules\Smtp\SmtpConfig;
 use CiInbox\Modules\Logger\LoggerInterface;
@@ -15,9 +15,15 @@ use CiInbox\Modules\Logger\LoggerInterface;
  */
 class SystemSettingsService
 {
+    /**
+     * @param \Closure(): ImapClientInterface $imapClientFactory Lazy, because
+     *        the IMAP client throws when ext-imap is missing and that must
+     *        not break the rest of the settings page.
+     */
     public function __construct(
         private SystemSettingRepositoryInterface $repository,
-        private LoggerInterface $logger
+        private LoggerInterface $logger,
+        private ?\Closure $imapClientFactory = null
     ) {}
     
     /**
@@ -100,16 +106,18 @@ class SystemSettingsService
                 'port' => $config['port']
             ]);
             
-            $imapClient = new ImapClient(
-                $config['host'],
-                $config['username'],
-                $config['password'],
-                $config['port'],
-                $config['ssl']
+            if ($this->imapClientFactory === null) {
+                throw new \RuntimeException('IMAP client not available');
+            }
+            $imapClient = ($this->imapClientFactory)();
+            $imapClient->connect(
+                (string) $config['host'],
+                (int) $config['port'],
+                (string) $config['username'],
+                (string) $config['password'],
+                (bool) $config['ssl']
             );
-            
-            $imapClient->connect();
-            $folders = $imapClient->listFolders();
+            $folders = $imapClient->getFolders();
             $imapClient->disconnect();
             
             $this->logger->info('[SUCCESS] IMAP connection successful', [
