@@ -6,6 +6,8 @@ namespace CiInbox\Tests\Unit;
 
 use DI\ContainerBuilder;
 use DI\Definition\Reference;
+use CiInbox\Modules\Config\ConfigInterface;
+use CiInbox\Modules\Config\ConfigService;
 use CiInbox\Modules\Smtp\SmtpConfig;
 use PHPUnit\Framework\TestCase;
 
@@ -36,15 +38,17 @@ final class ContainerDefinitionsTest extends TestCase
 
     public function testEveryControllerCanBeBuilt(): void
     {
-        if (!getenv('ENCRYPTION_KEY') && empty($_ENV['ENCRYPTION_KEY'])) {
-            $_ENV['ENCRYPTION_KEY'] = bin2hex(random_bytes(32));
-        }
+        // Isolated config: a throwaway .env instead of the developer's own
+        $envDir = sys_get_temp_dir() . '/ci-inbox-container-test';
+        @mkdir($envDir);
+        file_put_contents($envDir . '/.env', 'ENCRYPTION_KEY=' . bin2hex(random_bytes(32)) . "\n");
 
         $builder = new ContainerBuilder();
         $builder->addDefinitions(self::definitions());
         // No database in unit tests: replace the entries that query it
         $builder->addDefinitions([
             'database' => null,
+            ConfigInterface::class => fn () => new ConfigService($envDir, __DIR__ . '/../../src/config'),
             'smtp.config' => fn () => SmtpConfig::fromArray([
                 'host' => 'localhost', 'port' => 25, 'username' => '', 'password' => '',
                 'encryption' => 'none', 'from_email' => 'test@example.org', 'from_name' => 'Test',

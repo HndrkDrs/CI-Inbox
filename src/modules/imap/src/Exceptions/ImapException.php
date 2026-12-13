@@ -9,7 +9,7 @@ namespace CiInbox\Modules\Imap\Exceptions;
  * 
  * Thrown when IMAP operations fail.
  */
-class ImapException extends \Exception
+final class ImapException extends \Exception
 {
     /**
      * Create exception from IMAP error

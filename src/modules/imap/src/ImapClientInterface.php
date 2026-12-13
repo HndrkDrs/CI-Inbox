@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace CiInbox\Modules\Imap;
 
+use CiInbox\Modules\Imap\Exceptions\ImapException;
+
 /**
  * IMAP Client Interface
  * 

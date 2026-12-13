@@ -136,25 +136,25 @@ if (empty($issues)) {
     
     echo PHP_EOL . "=== Recommended Actions ===" . PHP_EOL;
     
-    if (!empty($orphanedThreads)) {
+    if ($orphanedThreads->isNotEmpty()) {
         echo "• Run: php scripts/maintenance/cleanup-orphaned-threads.php --archive --dry-run" . PHP_EOL;
         echo "  (Archives threads with message_count > 0 but no emails)" . PHP_EOL;
     }
     
-    if (!empty($wrongCounts)) {
+    if ($wrongCounts->isNotEmpty()) {
         echo "• Run: php scripts/maintenance/fix-message-counts.php" . PHP_EOL;
         echo "  (Corrects message_count based on actual email count)" . PHP_EOL;
     }
     
-    if (!empty($orphanedEmails)) {
+    if ($orphanedEmails->isNotEmpty()) {
         echo "• Manually investigate emails with invalid thread_id" . PHP_EOL;
     }
     
-    if (!empty($duplicates)) {
+    if ($duplicates->isNotEmpty()) {
         echo "• Manually investigate duplicate message_ids (should not happen with unique constraint)" . PHP_EOL;
     }
     
-    if (!empty($emptyThreads)) {
+    if ($emptyThreads->isNotEmpty()) {
         echo "• Consider deleting empty threads or leave them if created intentionally" . PHP_EOL;
     }
 }

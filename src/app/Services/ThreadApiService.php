@@ -700,7 +700,7 @@ class ThreadApiService
         });
 
         // Format notes with type and calculate position
-        $notesData = $thread->notes->map(function ($note) use ($emailsData) {
+        $notesData = $thread->notes->map(function ($note) {
             // If note has explicit position, use it; otherwise use created_at for sorting
             if ($note->position !== null) {
                 // Position is between emails (e.g., 150 = between email 1 and 2)

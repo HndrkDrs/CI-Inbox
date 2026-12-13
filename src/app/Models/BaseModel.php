@@ -33,7 +33,7 @@ abstract class BaseModel extends Model
      * The attributes that are mass assignable.
      * Override this in child models.
      * 
-     * @var array
+     * @var array<int, string>
      */
     protected $fillable = [];
 
@@ -41,7 +41,7 @@ abstract class BaseModel extends Model
      * The attributes that should be hidden for serialization.
      * Override this in child models.
      * 
-     * @var array
+     * @var array<int, string>
      */
     protected $hidden = [];
 }

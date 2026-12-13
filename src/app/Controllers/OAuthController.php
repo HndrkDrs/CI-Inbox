@@ -103,8 +103,9 @@ class OAuthController extends Controller
      */
     public function authorize(Request $request, Response $response, array $args): Response
     {
+        $provider = $args['provider'] ?? '';
+
         try {
-            $provider = $args['provider'] ?? '';
             
             if (empty($provider)) {
                 throw new \Exception('Provider not specified');
@@ -123,7 +124,7 @@ class OAuthController extends Controller
             
         } catch (\Exception $e) {
             $this->logger->error('OAuth authorization failed', [
-                'provider' => $provider ?? 'unknown',
+                'provider' => $provider ?: 'unknown',
                 'error' => $e->getMessage()
             ]);
             
@@ -140,8 +141,9 @@ class OAuthController extends Controller
      */
     public function callback(Request $request, Response $response, array $args): Response
     {
+        $provider = $args['provider'] ?? '';
+
         try {
-            $provider = $args['provider'] ?? '';
             $params = $request->getQueryParams();
             
             // Check for error from provider
@@ -189,7 +191,7 @@ class OAuthController extends Controller
             
         } catch (\Exception $e) {
             $this->logger->error('OAuth callback failed', [
-                'provider' => $provider ?? 'unknown',
+                'provider' => $provider ?: 'unknown',
                 'error' => $e->getMessage()
             ]);
             
@@ -246,8 +248,9 @@ class OAuthController extends Controller
      */
     public function updateProvider(Request $request, Response $response, array $args): Response
     {
+        $id = (int) ($args['id'] ?? 0);
+
         try {
-            $id = (int) ($args['id'] ?? 0);
             $data = $request->getParsedBody();
             $data['id'] = $id;
             
@@ -264,7 +267,7 @@ class OAuthController extends Controller
             
         } catch (\Exception $e) {
             $this->logger->error('Failed to update OAuth provider', [
-                'id' => $id ?? 0,
+                'id' => $id,
                 'error' => $e->getMessage()
             ]);
             
@@ -281,8 +284,9 @@ class OAuthController extends Controller
      */
     public function deleteProvider(Request $request, Response $response, array $args): Response
     {
+        $id = (int) ($args['id'] ?? 0);
+
         try {
-            $id = (int) ($args['id'] ?? 0);
             
             $this->oauthService->deleteProvider($id);
             
@@ -293,7 +297,7 @@ class OAuthController extends Controller
             
         } catch (\Exception $e) {
             $this->logger->error('Failed to delete OAuth provider', [
-                'id' => $id ?? 0,
+                'id' => $id,
                 'error' => $e->getMessage()
             ]);
             
