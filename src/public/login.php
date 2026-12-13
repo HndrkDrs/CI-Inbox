@@ -86,6 +86,14 @@ $completeLogin = function (array $user) use ($rateLimitFile): void {
     // Clear rate limit on successful login
     @unlink($rateLimitFile);
 
+    // Shown in user management and the user statistics
+    try {
+        \CiInbox\App\Models\User::where('id', $user['id'])
+            ->update(['last_login_at' => \Carbon\Carbon::now()]);
+    } catch (Throwable $e) {
+        error_log('Could not record last login: ' . $e->getMessage());
+    }
+
     header('Location: /inbox.php');
     exit;
 };
