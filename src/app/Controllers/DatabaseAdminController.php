@@ -178,4 +178,28 @@ class DatabaseAdminController extends Controller
             ], 500);
         }
     }
+
+    /**
+     * POST /api/admin/database/migrations/run
+     * Run pending migrations (database update after uploading a new version)
+     */
+    public function runMigrations(Request $request, Response $response): Response
+    {
+        try {
+            $ran = $this->service->runMigrations();
+
+            return $this->json($response, [
+                'success' => true,
+                'data' => ['ran' => $ran],
+                'message' => $ran === []
+                    ? 'Database is already up to date'
+                    : count($ran) . ' migration(s) applied',
+            ]);
+        } catch (\Throwable $e) {
+            return $this->json($response, [
+                'success' => false,
+                'error' => 'Migration failed: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
 }

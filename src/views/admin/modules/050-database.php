@@ -123,6 +123,22 @@ return [
             </div>
         </div>
         
+        <!-- Database Updates (migrations) -->
+        <div id="db-migrations-card" style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                <div>
+                    <h4 style="margin: 0 0 0.25rem 0;">Database Updates</h4>
+                    <p id="db-migrations-status" style="margin: 0; color: #666; font-size: 0.875rem;">Checking…</p>
+                </div>
+                <button type="button" id="db-migrate-btn" class="c-button c-button--primary" style="display: none;">
+                    Run database update
+                </button>
+            </div>
+            <p style="margin: 0.75rem 0 0 0; color: #666; font-size: 0.8125rem;">
+                After uploading a new CI-Inbox version, run the update here. Create a backup first (Backup tab).
+            </p>
+        </div>
+
         <!-- Table Overview -->
         <div style="background: white; border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 1.5rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
@@ -208,6 +224,11 @@ return [
                 if (analyzeBtn) {
                     analyzeBtn.addEventListener('click', () => this.analyzeTables());
                 }
+
+                const migrateBtn = document.getElementById('db-migrate-btn');
+                if (migrateBtn) {
+                    migrateBtn.addEventListener('click', () => this.runMigrations());
+                }
             },
             
             async loadStatus() {
@@ -220,8 +241,9 @@ return [
                         this.updateStatusDisplay(data.data);
                     }
                     
-                    // Load table info
+                    // Load table info and pending updates
                     this.loadTableInfo();
+                    this.loadMigrations();
                     
                 } catch (error) {
                     console.error('[Database] Failed to load status:', error);
@@ -341,6 +363,47 @@ return [
                 `;
             },
             
+            async loadMigrations() {
+                const status = document.getElementById('db-migrations-status');
+                const btn = document.getElementById('db-migrate-btn');
+                try {
+                    const response = await fetch('/api/admin/database/migrations');
+                    const data = await response.json();
+                    if (!data.success) throw new Error(data.error || 'Unknown error');
+
+                    const pending = data.data.pending || 0;
+                    status.textContent = pending === 0
+                        ? `Up to date (${data.data.total_applied} migrations applied)`
+                        : `${pending} update(s) pending: ${data.data.pending_files.join(', ')}`;
+                    status.style.color = pending === 0 ? '#4CAF50' : '#E65100';
+                    btn.style.display = pending === 0 ? 'none' : '';
+                } catch (error) {
+                    console.error('[Database] Failed to load migrations:', error);
+                    status.textContent = 'Could not check for database updates';
+                    status.style.color = '#f44336';
+                }
+            },
+
+            async runMigrations() {
+                const btn = document.getElementById('db-migrate-btn');
+                btn.disabled = true;
+                btn.textContent = 'Updating…';
+                try {
+                    const response = await fetch('/api/admin/database/migrations/run', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' }
+                    });
+                    const data = await response.json();
+                    this.showAlert('db-alert', data.success ? data.message : data.error, data.success ? 'success' : 'error');
+                } catch (error) {
+                    this.showAlert('db-alert', 'Database update failed: ' + error.message, 'error');
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = 'Run database update';
+                    this.loadStatus();
+                }
+            },
+
             async optimizeTables() {
                 const btn = document.getElementById('db-optimize-btn');
                 btn.disabled = true;

@@ -199,6 +199,7 @@ return function (App $app) {
         $group->post('/analyze',                            [DatabaseAdminController::class, 'analyze']);
         $group->get('/orphaned',                            [DatabaseAdminController::class, 'checkOrphaned']);
         $group->get('/migrations',                          [DatabaseAdminController::class, 'getMigrations']);
+        $group->post('/migrations/run',                     [DatabaseAdminController::class, 'runMigrations']);
     }));
 
     // Logs
