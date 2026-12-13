@@ -55,7 +55,6 @@ use CiInbox\App\Controllers\PersonalImapAccountController;
 use CiInbox\App\Services\UserProfileService;
 use CiInbox\App\Controllers\UserProfileController;
 use CiInbox\App\Services\SystemHealthService;
-use CiInbox\App\Controllers\SystemHealthController;
 use CiInbox\Modules\Theme\ThemeServiceInterface;
 use CiInbox\Modules\Theme\ThemeService;
 
@@ -471,14 +470,6 @@ return [
         }
         
         return $healthService;
-    },
-    
-    // System Health Controller
-    SystemHealthController::class => function($container) {
-        return new SystemHealthController(
-            $container->get(SystemHealthService::class),
-            $container->get(LoggerInterface::class)
-        );
     },
     
     // ========== SIGNATURE MODULE ==========

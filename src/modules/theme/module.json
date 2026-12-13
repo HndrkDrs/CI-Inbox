@@ -25,7 +25,7 @@
       "../../public/assets/css/8-themes/_dark.css"
     ],
     "js": [
-      "assets/theme-switcher.js"
+      "../../public/assets/js/theme-switcher.js"
     ]
   },
   "authors": [

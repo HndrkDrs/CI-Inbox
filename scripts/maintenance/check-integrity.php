@@ -8,16 +8,16 @@
  * - Emails without valid thread_id
  * - Duplicate message_ids
  * 
- * Usage: php database/check-integrity.php
+ * Usage: php scripts/maintenance/check-integrity.php
  */
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/../../vendor/autoload.php';
 
 use CiInbox\Modules\Config\ConfigService;
 use Illuminate\Database\Capsule\Manager as DB;
 
-$config = new ConfigService(__DIR__ . '/../');
-require_once __DIR__ . '/../src/bootstrap/database.php';
+$config = new ConfigService(__DIR__ . '/../../');
+require_once __DIR__ . '/../../src/bootstrap/database.php';
 initDatabase($config);
 
 echo "=== Database Integrity Check ===" . PHP_EOL . PHP_EOL;
@@ -137,12 +137,12 @@ if (empty($issues)) {
     echo PHP_EOL . "=== Recommended Actions ===" . PHP_EOL;
     
     if (!empty($orphanedThreads)) {
-        echo "• Run: php database/cleanup-orphaned-threads.php --archive --dry-run" . PHP_EOL;
+        echo "• Run: php scripts/maintenance/cleanup-orphaned-threads.php --archive --dry-run" . PHP_EOL;
         echo "  (Archives threads with message_count > 0 but no emails)" . PHP_EOL;
     }
     
     if (!empty($wrongCounts)) {
-        echo "• Run: php database/fix-message-counts.php" . PHP_EOL;
+        echo "• Run: php scripts/maintenance/fix-message-counts.php" . PHP_EOL;
         echo "  (Corrects message_count based on actual email count)" . PHP_EOL;
     }
     

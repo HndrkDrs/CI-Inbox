@@ -4,16 +4,16 @@
  * Insert missing system settings
  */
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/../../vendor/autoload.php';
 
 use CiInbox\Modules\Config\ConfigService;
 use Illuminate\Database\Capsule\Manager as Capsule;
 
 // Load config
-$config = new ConfigService(__DIR__ . '/../');
+$config = new ConfigService(__DIR__ . '/../../');
 
 // Initialize database
-require_once __DIR__ . '/../src/bootstrap/database.php';
+require_once __DIR__ . '/../../src/bootstrap/database.php';
 initDatabase($config);
 
 echo "=== Adding missing system settings ===" . PHP_EOL . PHP_EOL;

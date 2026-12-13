@@ -12,12 +12,12 @@
  * - --dry-run: Show what would be done without making changes
  * 
  * Usage: 
- *   php database/cleanup-orphaned-threads.php --archive --dry-run
- *   php database/cleanup-orphaned-threads.php --delete
- *   php database/cleanup-orphaned-threads.php --fix-count
+ *   php scripts/maintenance/cleanup-orphaned-threads.php --archive --dry-run
+ *   php scripts/maintenance/cleanup-orphaned-threads.php --delete
+ *   php scripts/maintenance/cleanup-orphaned-threads.php --fix-count
  */
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/../../vendor/autoload.php';
 
 use CiInbox\Modules\Config\ConfigService;
 use CiInbox\Modules\Logger\LoggerService;
@@ -37,9 +37,9 @@ if (isset($options['help'])) {
     echo "  --dry-run    Show what would be done without changes" . PHP_EOL;
     echo "  --help       Show this help message" . PHP_EOL . PHP_EOL;
     echo "Examples:" . PHP_EOL;
-    echo "  php database/cleanup-orphaned-threads.php --dry-run" . PHP_EOL;
-    echo "  php database/cleanup-orphaned-threads.php --archive" . PHP_EOL;
-    echo "  php database/cleanup-orphaned-threads.php --delete --dry-run" . PHP_EOL;
+    echo "  php scripts/maintenance/cleanup-orphaned-threads.php --dry-run" . PHP_EOL;
+    echo "  php scripts/maintenance/cleanup-orphaned-threads.php --archive" . PHP_EOL;
+    echo "  php scripts/maintenance/cleanup-orphaned-threads.php --delete --dry-run" . PHP_EOL;
     exit(0);
 }
 
@@ -54,10 +54,10 @@ if (isset($options['delete'])) {
 $dryRun = isset($options['dry-run']);
 
 // Initialize
-$config = new ConfigService(__DIR__ . '/../');
-$logger = new LoggerService(__DIR__ . '/../logs/');
+$config = new ConfigService(__DIR__ . '/../../');
+$logger = new LoggerService(__DIR__ . '/../../logs/');
 
-require_once __DIR__ . '/../src/bootstrap/database.php';
+require_once __DIR__ . '/../../src/bootstrap/database.php';
 initDatabase($config);
 
 echo "=== Cleanup Orphaned Threads ===" . PHP_EOL . PHP_EOL;

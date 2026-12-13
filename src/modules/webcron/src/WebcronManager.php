@@ -387,7 +387,7 @@ class WebcronManager implements WebcronManagerInterface
             if (!empty($issues)) {
                 $this->logger->warning('Database integrity issues found', [
                     'issues' => $issues,
-                    'recommendation' => 'Run: php database/cleanup-orphaned-threads.php --archive'
+                    'recommendation' => 'Run: php scripts/maintenance/cleanup-orphaned-threads.php --archive'
                 ]);
             } else {
                 $this->logger->info('Database integrity check passed');

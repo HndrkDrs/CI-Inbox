@@ -6,11 +6,11 @@
  * Run after data migrations or if counts become out of sync.
  * 
  * Usage: 
- *   php database/fix-message-counts.php --dry-run
- *   php database/fix-message-counts.php
+ *   php scripts/maintenance/fix-message-counts.php --dry-run
+ *   php scripts/maintenance/fix-message-counts.php
  */
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/../../vendor/autoload.php';
 
 use CiInbox\Modules\Config\ConfigService;
 use CiInbox\Modules\Logger\LoggerService;
@@ -18,10 +18,10 @@ use Illuminate\Database\Capsule\Manager as DB;
 
 $dryRun = in_array('--dry-run', $argv);
 
-$config = new ConfigService(__DIR__ . '/../');
-$logger = new LoggerService(__DIR__ . '/../logs/');
+$config = new ConfigService(__DIR__ . '/../../');
+$logger = new LoggerService(__DIR__ . '/../../logs/');
 
-require_once __DIR__ . '/../src/bootstrap/database.php';
+require_once __DIR__ . '/../../src/bootstrap/database.php';
 initDatabase($config);
 
 echo "=== Fix Thread Message Counts ===" . PHP_EOL;

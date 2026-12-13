@@ -244,12 +244,11 @@ try {
     if ($envExists) {
         // Initialize application
         require_once $root . '/vendor/autoload.php';
-        require_once $root . '/src/bootstrap/database.php';
-        
         $container = CiInbox\Core\Container::getInstance();
+        $container->get('database'); // boots Eloquent
         
         try {
-            $healthService = $container->get(\App\Services\SystemHealthService::class);
+            $healthService = $container->get(\CiInbox\App\Services\SystemHealthService::class);
             
             // Get detailed health
             $health = $healthService->getDetailedHealth();
