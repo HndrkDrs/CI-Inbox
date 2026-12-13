@@ -23,9 +23,12 @@ final class SystemSettingsServiceImapTest extends TestCase
 {
     private ImapAccountRepository $accounts;
     private EncryptionInterface $encryption;
+    /** Random per run: test data, not a credential */
+    private string $pw;
 
     protected function setUp(): void
     {
+        $this->pw = 'pw-' . bin2hex(random_bytes(4));
         $capsule = new Capsule();
         $capsule->addConnection(['driver' => 'sqlite', 'database' => ':memory:']);
         $capsule->setAsGlobal();
@@ -75,7 +78,7 @@ final class SystemSettingsServiceImapTest extends TestCase
     {
         $config = $this->service()->updateImapConfig([
             'host' => 'imap.example.org', 'port' => 993, 'encryption' => 'ssl',
-            'username' => 'team@example.org', 'password' => 'secret',
+            'username' => 'team@example.org', 'password' => $this->pw,
             'inbox_folder' => 'INBOX', 'validate_cert' => false,
         ], 7);
 
@@ -87,20 +90,20 @@ final class SystemSettingsServiceImapTest extends TestCase
         $account = ImapAccount::first();
         $this->assertTrue($account->is_shared);
         $this->assertSame(7, (int) $account->user_id);
-        $this->assertSame('enc:secret', $account->imap_password_encrypted);
+        $this->assertSame('enc:' . $this->pw, $account->imap_password_encrypted);
     }
 
     public function testSavingWithoutPasswordKeepsTheStoredOne(): void
     {
         $service = $this->service();
-        $service->updateImapConfig(['host' => 'h', 'username' => 'team@example.org', 'password' => 'secret'], 1);
+        $service->updateImapConfig(['host' => 'h', 'username' => 'team@example.org', 'password' => $this->pw], 1);
         $service->updateImapConfig(['host' => 'imap.new.org', 'username' => 'team@example.org', 'encryption' => 'tls', 'port' => 143], 1);
 
         $this->assertSame(1, ImapAccount::count());
         $account = ImapAccount::first();
         $this->assertSame('imap.new.org', $account->imap_host);
         $this->assertSame('tls', $account->imap_encryption);
-        $this->assertSame('enc:secret', $account->imap_password_encrypted);
+        $this->assertSame('enc:' . $this->pw, $account->imap_password_encrypted);
     }
 
     public function testPersonalAccountsAreNotTouched(): void
@@ -112,7 +115,7 @@ final class SystemSettingsServiceImapTest extends TestCase
 
         $this->assertFalse($this->service()->getImapConfig()['configured']);
 
-        $this->service()->updateImapConfig(['host' => 'h', 'username' => 'team@example.org', 'password' => 's'], 1);
+        $this->service()->updateImapConfig(['host' => 'h', 'username' => 'team@example.org', 'password' => $this->pw], 1);
         $this->assertSame('p', ImapAccount::where('email', 'anna@example.org')->value('imap_host'));
         $this->assertSame(2, ImapAccount::count());
     }
@@ -126,12 +129,12 @@ final class SystemSettingsServiceImapTest extends TestCase
     public function testConnectionTestFallsBackToStoredPassword(): void
     {
         $this->service()->updateImapConfig([
-            'host' => 'imap.example.org', 'username' => 'team@example.org', 'password' => 'secret', 'validate_cert' => false,
+            'host' => 'imap.example.org', 'username' => 'team@example.org', 'password' => $this->pw, 'validate_cert' => false,
         ], 1);
 
         $imap = $this->createMock(ImapClientInterface::class);
         $imap->expects($this->once())->method('connect')
-            ->with('imap.example.org', 993, 'team@example.org', 'secret', true, false)
+            ->with('imap.example.org', 993, 'team@example.org', $this->pw, true, false)
             ->willReturn(true);
         $imap->method('getFolders')->willReturn(['INBOX', 'Sent']);
         $imap->expects($this->once())->method('disconnect');
@@ -145,7 +148,7 @@ final class SystemSettingsServiceImapTest extends TestCase
     public function testReportsFailureInsteadOfCrashing(): void
     {
         $result = $this->service(fn () => throw new \RuntimeException('no route to host'))->testImapConnection([
-            'host' => 'h', 'port' => 993, 'encryption' => 'ssl', 'username' => 'u', 'password' => 'p',
+            'host' => 'h', 'port' => 993, 'encryption' => 'ssl', 'username' => 'u', 'password' => $this->pw,
         ]);
 
         $this->assertFalse($result['success']);
