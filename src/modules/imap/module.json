@@ -18,9 +18,6 @@
   "hooks": [],
   "config": "config/imap.config.php",
   "status": "completed",
-  "tests": {
-    "manual": "tests/manual-test.php"
-  },
   "features": [
     "Connection management",
     "Folder operations",

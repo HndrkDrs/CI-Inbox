@@ -300,24 +300,9 @@ IMAP_FETCH_LIMIT=100
 
 ## Testing
 
-### Manual Test
+Automatisierte Tests laufen mit PHPUnit vom Projekt-Root aus (`composer test`):
 
-Interactive test with real IMAP server:
-
-```bash
-php src/modules/imap/tests/manual-test.php
-```
-
-**Test Coverage:**
-1. ✅ IMAP extension check
-2. ✅ Connect to IMAP server
-3. ✅ Fetch folders
-4. ✅ Select INBOX
-5. ✅ Get message count
-6. ✅ Fetch messages
-7. ✅ Get single message
-8. ✅ Message operations (read, move)
-9. ✅ Disconnect
+- `tests/unit/Modules/HtmlSanitizerTest.php` (Sanitizer); IMAP-Verbindungen testet man mit Admin > IMAP > Test bzw. Admin > System Health
 
 ---
 

@@ -1,6 +1,6 @@
 # CI-Inbox Architektur-Karte (Architecture Map)
 
-> **Stand:** Dezember 2025 | **Zweck:** Grundlage für die nächste Überarbeitung  
+> **Stand:** Dezember 2025, Abschnitte 18–22 und Zusammenfassung aktualisiert am 13.12.2026 (Revision) | **Zweck:** Grundlage für die nächste Überarbeitung  
 > **Umfang:** Alle Programmteile, Funktionen und ihre Beziehungen zueinander
 
 ---
@@ -902,25 +902,29 @@ JS-Dateien:
 | `create-vendor-zip.ps1` | PowerShell-Version |
 | `encrypt-password.php` | CLI: Passwort verschlüsseln |
 | `verify-installation.php` | Produktions-Readiness-Check |
+| `dev-router.php` | Router für `php -S` (bildet die .htaccess nach) |
 
-### `scripts/debug/`
+### `scripts/maintenance/`
 
 | Datei | Zweck |
 |-------|-------|
-| `check-apache.php` | Apache-Module auflisten |
-| `debug-routes.php` | Alle Slim-Routen ausgeben |
-| `test-routes.php` | Quick Route-Test |
+| `check-integrity.php` | Datenbank-Konsistenz prüfen |
+| `cleanup-orphaned-threads.php` | Threads ohne Mails archivieren/löschen |
+| `fix-message-counts.php` | `message_count` neu berechnen |
+| `seed-system-settings.php` | Standard-Einstellungen anlegen |
+
+`scripts/debug/` wurde entfernt (Routen-Liste: `GET /api` als Admin, Routen-Test: `tests/unit/RoutesTest.php`).
 
 ---
 
 ## 19. Tests
 
-| Verzeichnis | Dateien | Status |
-|-------------|---------|--------|
-| `tests/unit/` | 0 | ❌ Leer |
-| `tests/integration/` | 0 | ❌ Leer |
-| `tests/e2e/` | 0 | ❌ Leer |
-| `tests/manual/` | ~43 | ✅ Manuelle Test-Skripte |
+| Verzeichnis | Inhalt | Status |
+|-------------|--------|--------|
+| `tests/unit/` | 58 PHPUnit-Tests: Routen, DI-Container, MigrationRunner, Verschlüsselung, HTML-Sanitizer (XSS), Setup-`.env`, Services (Passwort-Reset, Push, Status, IMAP-Test, Cron-Token, ...) | ✅ CI auf PHP 8.3/8.4/8.5 |
+| statische Analyse | `phpstan.neon`, Level 2 | ✅ fehlerfrei, läuft in CI |
+
+`tests/manual/`, `tests/integration/` und `tests/e2e/` wurden entfernt (Ad-hoc-Skripte gegen lokale Mailserver, nicht lauffähig).
 
 ---
 
@@ -929,23 +933,20 @@ JS-Dateien:
 ### Wurzel-Doku
 | Datei | Zweck |
 |-------|-------|
-| `README.md` | Projekt-Übersicht |
+| `README.md` | Projekt-Übersicht, Schnellstart |
 | `CONTRIBUTING.md` | Beitrags-Richtlinien |
-| `DEPLOYMENT.md` | Deployment-Dokumentation |
-| `INSTALLATION-COMPARISON.md` | Installations-Vergleich |
-| `INSTALLATION-REVIEW.md` | Installations-Review |
-| `INSTALLATION-REVIEW-IONOS.md` | IONOS-spezifisches Review |
-| `VENDOR-INSTALLATION.md` | Vendor-Installation |
 | `basics.txt` | Kern-Entwicklungsprinzipien |
 
-### `docs/dev/` (~40 Dateien)
-Architektur, API, Roadmap, Inventar, Vision, Sprint-Docs, Setup-Analysen, Migration-Reports, Module-Visions
+### `docs/`
+| Datei | Zweck |
+|-------|-------|
+| `installation.md` | Installation auf Shared Hosting, Webcron, PWA, Updates (ersetzt DEPLOYMENT.md, VENDOR-INSTALLATION.md) |
+| `development.md` | Lokale Entwicklung, Tests, Konventionen (ersetzt GETTING-STARTED.md) |
+| `admin/admin-settings-guide.md` | Admin-Oberfläche |
+| `LICENSE-COMPLIANCE.md` | Lizenzen der Abhängigkeiten |
+| `dev/` | architecture.md, ARCHITECTURE-MAP.md (diese Datei), api.md, frontend-js-architecture.md, vision.md |
 
-### `docs/modules/` (7 Module)
-README-Dateien für: config, encryption, health, imap, logger, smtp, webcron
-
-### `docs/admin/`
-admin-settings-guide.md
+Sprint-Berichte, WIP-Notizen und Analyse-Dokumente (~70 Dateien) wurden im Dezember 2026 entfernt; sie sind in der Git-Historie erhalten.
 
 ---
 
@@ -1012,13 +1013,13 @@ admin-settings-guide.md
 
 ## 22. Architektur-Probleme & Schulden
 
-> **✅ Stand (2025-07-16):** 16 von 18 Problemen behoben. Verbleibend: #1, #9, #11, #18.
+> **✅ Stand (2026-12-13):** #11 und #18 erledigt, #1 entschärft (gemeinsamer Seiten-Bootstrap). Offen: #1 (Slim für Seiten), #9 (JS-Module). Neue Punkte siehe 22.5.
 
 ### 22.1 Kritisch
 
 | # | Problem | Betroffene Dateien | Impact | Status |
 |---|---------|-------------------|--------|--------|
-| 1 | **11 Seiten bypassen Slim** | Alle PHP-Seiten außer index.php | Kein zentrales Routing, duplizierte Auth-Prüfungen | ⬜ Offen (strukturelle Schuld) |
+| 1 | **11 Seiten bypassen Slim** | Alle PHP-Seiten außer index.php | Kein zentrales Routing, duplizierte Auth-Prüfungen | 🟨 Teilweise: Auth/Session/CSRF zentral in `src/bootstrap/page.php`; Routing weiter ohne Slim |
 | 2 | **AuthController nutzt `header()`/`exit`** | AuthController.php | Bricht Slim-Response-Kette, untestbar | ✅ Slim-Auth-Routes leiten auf standalone login.php um, AuthController nutzt LoggerInterface + strict_types |
 | 3 | **AuthController liest `$_POST` direkt** | AuthController.php | Statt Slim PSR-7 Request | ✅ Slim-Routes rufen login()/logout() nicht mehr auf, redirect zu standalone Pages |
 | 4 | **4 Repos ohne Interface** | LabelRepo, ImapAccountRepo, SystemSettingRepo, SignatureRepo | Verletzt Layer-Abstraction-Prinzip (basics.txt) | ✅ 4 Interfaces erstellt, Repos implementieren sie, DI-Bindings ergänzt |
@@ -1033,7 +1034,7 @@ admin-settings-guide.md
 | 8 | **~500 Z. Inline-JS in inbox.php** | inbox.php | Nicht cachebar, schwer testbar | ✅ ~960 Z. extrahiert nach inbox-app.js (IIFE), nur PHP-Datenbrücken inline |
 | 9 | **Alle JS-Module als `window.*` Globals** | Alle 11 JS-Dateien | Kein echtes Module-System, Namespace-Kollisionen | ⬜ Offen (strukturelles Pattern) |
 | 10 | **`escapeHtml()` in 5+ Dateien dupliziert** | ui-components, thread-renderer, etc. | DRY-Verletzung | ✅ Zentralisiert in utils.js, lokale Kopien durch Referenz ersetzt |
-| 11 | **Bootstrap 5.3 CDN nur auf user-management.php** | user-management.php | Inkonsistentes CSS-Framework | ⬜ Offen (Entfernung könnte Layout brechen) |
+| 11 | **Bootstrap 5.3 CDN nur auf user-management.php** | user-management.php | Inkonsistentes CSS-Framework | ✅ Seite ist nur noch eine Weiterleitung auf Admin > Users |
 | 12 | **`views/auth/login.php` ohne Cache-Busting** | views/auth/login.php | 9 `<link>` Tags ohne `asset_version()` | ✅ Datei gelöscht, standalone login.php hat Cache-Busting |
 
 ### 22.3 Mittel
@@ -1045,7 +1046,7 @@ admin-settings-guide.md
 | 15 | **Duplizierte Theme-Dateien** | src/modules/theme/, src/public/modules/theme/ | 3 Kopien von theme-switcher.js, 2 von theme-dark.css | ✅ Duplikate in src/public/modules/theme/ gelöscht |
 | 16 | **ImapController ohne Service-Schicht** | ImapController.php | Direkte Modul-Nutzung statt Service | ✅ ImapSyncService extrahiert (~370 Z.), Controller auf ~80 Z. reduziert, alle Dependencies via Interfaces |
 | 17 | **`sabre/dav` ungenutzt** | composer.json | Unnötige Dependency | ✅ Aus composer.json entfernt |
-| 18 | **Leere Test-Verzeichnisse** | tests/unit/, integration/, e2e/ | Keine automatisierten Tests | ⬜ Offen (geplant für M5) |
+| 18 | **Leere Test-Verzeichnisse** | tests/unit/, integration/, e2e/ | Keine automatisierten Tests | ✅ 58 PHPUnit-Tests + PHPStan in CI |
 
 ### 22.4 Neue Verbesserungen (2025-07-15)
 
@@ -1065,6 +1066,27 @@ admin-settings-guide.md
 | L | **ThreadRepositoryInterface** | 3 fehlende Methoden ergänzt: `find()`, `create()`, `findBySubjectAndTimeWindow()` |
 | M | **CronMonitorService Fix** | Service-Locator Anti-Pattern → Proper Constructor Injection |
 | N | **ThreadController Bugfixes** | `$threadApiService` → `$threadService`, `$id` in catch-Blöcken |
+
+### 22.5 Revision (2026-12-13)
+
+| # | Verbesserung | Details |
+|---|-------------|---------|
+| O | **Setup-Wizard repariert** | Schrieb `DB_NAME`/`DB_USER`/`DB_PASS`, App liest `DB_DATABASE`/`DB_USERNAME`/`DB_PASSWORD`; Admin-Insert scheiterte an `avatar_color`. Ende-zu-Ende im Browser getestet. |
+| P | **MigrationRunner** | Eine Tabelle `migrations`, idempotente Migrationen, CLI (`--status`), Wizard und Admin > Database ("Run database update") |
+| Q | **api.php** | 1.829 → ~320 Zeilen, `[Controller::class, 'method']`, Middleware-Helfer `$user`/`$admin` |
+| R | **Controller-Basis** | `Controller::json()/success()/error()`, keine 17 Kopien von `jsonResponse()` mehr |
+| S | **container.php** | 732 → ~220 Zeilen Autowiring; aufgelöster Objektgraph vorher/nachher identisch |
+| T | **Seiten-Bootstrap** | `src/bootstrap/page.php`: `ci_require_user()`, `ci_csrf_token()`, `ci_end_session()` |
+| U | **Bugs** | Rollen-Enum agent/user, Passwort-Reset-Mail, IMAP-Test, Log-Level-Einstellung, fehlende Webhook-Tabellen, Health-DB-Check, `.env`-Escapes, leerer Inbox-Zustand nie sichtbar |
+
+Neu erkannte offene Punkte:
+
+| # | Problem | Empfehlung |
+|---|---------|-----------|
+| 19 | ext-imap ist seit PHP 8.4 nicht mehr im Kern (PECL) | Mittelfristig auf eine reine PHP-IMAP-Bibliothek umstellen |
+| 20 | Admin > IMAP (`system_settings`) wird vom Polling nicht genutzt, das liest `imap_accounts` | Eine Quelle festlegen |
+| 21 | RateLimitMiddleware vertraut `X-Forwarded-For` | Nur hinter bekanntem Proxy auswerten |
+| 22 | Logout per GET | Auf POST mit CSRF umstellen |
 
 ---
 
@@ -1162,25 +1184,26 @@ window.i18n (_t helper)
 
 | Metrik | Wert |
 |--------|------|
-| PHP-Controller | 19 |
-| PHP-Services | 24 (+ImapSyncService) |
+| PHP-Controller | 23 (+ abstrakte Basis `Controller`) |
+| PHP-Services | 27 |
 | PHP-Repositories | 7 (alle mit Interface) |
-| Eloquent Models | 14 |
+| Eloquent Models | 15 |
 | Middleware | 5 (alle aktiv) |
 | Module | 8 |
-| DI-Bindings | ~56 |
-| API-Routen | ~130 |
+| DI-Einträge | ~35 (Rest per Autowiring) |
+| Slim-Routen | 160 (`GET /api` listet sie) |
 | JS-Dateien | 18 (+inbox-app.js) |
 | CSS-Dateien | 44 (+_system-health.css, +_user-management.css) |
 | i18n-Keys | 438 (DE/EN) |
 | Inline-CSS | ~0 Zeilen (war ~774) |
 | Inline-JS | ~290 Z. PHP-Datenbrücken (war ~1250+) |
-| Standalone PHP-Seiten | 11 (bypassen Slim) |
-| Automatisierte Tests | 0 |
+| Standalone PHP-Seiten | 11 (gemeinsamer Bootstrap, ohne Slim) |
+| Automatisierte Tests | 58 PHPUnit + PHPStan Level 2 |
 
 ### Top-Prioritäten für Überarbeitung
 
-1. **Slim-Routing konsolidieren** — Standalone-Seiten in Slim-Router integrieren (#1)
-2. **JS-Module-System** — `window.*` Globals durch ES-Module oder Event-Bus ersetzen (#9)
-3. **Bootstrap CDN entfernen** — user-management.php auf eigenes Design-System migrieren (#11)
-4. **Automatisierte Tests** — PHPUnit-Suite aufbauen (#18)
+1. **IMAP-Zukunft klären** — ext-imap (PECL seit PHP 8.4) durch reine PHP-Bibliothek ersetzen (#19)
+2. **Eine IMAP-Konfiguration** — Admin > IMAP und `imap_accounts` zusammenführen (#20)
+3. **Slim-Routing konsolidieren** — Seiten als Slim-Routen, Bootstrap ist schon zentral (#1)
+4. **JS-Module-System** — `window.*` Globals durch ES-Module ersetzen (#9)
+5. ~~Bootstrap CDN entfernen (#11)~~, ~~Automatisierte Tests (#18)~~ — erledigt Dez. 2026

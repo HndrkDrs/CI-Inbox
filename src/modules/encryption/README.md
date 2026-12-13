@@ -279,44 +279,9 @@ AES-256-CBC requires a unique IV for each encryption. The IV:
 
 ## Testing
 
-### Manual Test
+Automatisierte Tests laufen mit PHPUnit vom Projekt-Root aus (`composer test`):
 
-Run the standalone test:
-
-```bash
-php src/modules/encryption/tests/manual-test.php
-```
-
-**Expected Output:**
-```
-=== CI-Inbox Encryption Module - Manual Test ===
-
-1. Creating ConfigService and EncryptionService...
-   ✅ EncryptionService created
-   Cipher: AES-256-CBC
-
-2. Testing basic encryption...
-   ✅ Encryption works
-
-3. Testing decryption...
-   ✅ Decryption works
-
-[... 10 tests total ...]
-
-===========================================
-✅ ALL TESTS PASSED
-===========================================
-```
-
-### Test Coverage
-
-- ✅ Basic encryption/decryption
-- ✅ Round-trip verification
-- ✅ Special characters (UTF-8, emojis)
-- ✅ IMAP password use case
-- ✅ Unique IVs per encryption
-- ✅ Key validation
-- ✅ Exception handling (invalid format, empty string)
+- `tests/unit/Modules/EncryptionServiceTest.php`
 
 ---
 
@@ -405,8 +370,6 @@ src/modules/encryption/
 │   ├── EncryptionService.php       # Implementation (220 lines)
 │   └── Exceptions/
 │       └── EncryptionException.php # Custom exceptions
-├── tests/
-│   └── manual-test.php             # Standalone test (10 tests)
 └── README.md                       # This file
 ```
 

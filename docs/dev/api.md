@@ -2,7 +2,9 @@
 
 **Version:** 0.3.0  
 **Base URL:** `http://ci-inbox.local/api`  
-**Last Updated:** 6. Dezember 2025  
+**Last Updated:** 6. Dezember 2025 (webcron section 13.12.2026)
+
+> The authoritative route list is the code: `src/routes/api.php`, or `GET /api` while logged in as admin. All write requests need the `X-CSRF-Token` header (see `csrf-protection.js`); `/api/admin/*` needs the admin role.  
 **Autor:** Hendrik Dreis ([hendrik.dreis@feg-koblenz.de](mailto:hendrik.dreis@feg-koblenz.de))  
 **Lizenz:** MIT License
 
@@ -130,7 +132,7 @@ This document provides a complete reference for all REST API endpoints in CI-Inb
     "database": { "status": "ok" }
   },
   "system": {
-    "php_version": "8.1.0",
+    "php_version": "8.3.0",
     "extensions": ["imap", "openssl", "pdo_mysql"]
   }
 }
@@ -1390,7 +1392,7 @@ This document provides a complete reference for all REST API endpoints in CI-Inb
 - Request body: `{"token": "..."}`
 - Query parameter: `?token=...`
 
-**Secret Token:** Set via environment variable `WEBCRON_SECRET_TOKEN`
+**Token:** the same webcron token as `GET /webcron/poll?token=...` (generated in Admin > Cron, or `WEBCRON_API_KEY` in `.env`). For most cron services the simpler `GET /webcron/poll?token=...` URL shown in Admin > Cron is enough.
 
 **Request Example:**
 ```bash

@@ -294,7 +294,7 @@ composer install --no-dev --optimize-autoloader</pre>
                         <li><strong>Windows-Server:</strong> Erstellen Sie vendor-windows.zip lokal mit <code>php scripts\create-vendor-zip-windows.php</code></li>
                     </ul>
                     <p class="doc-link">
-                        📖 <a href="https://github.com/hndrk-fegko/CI-Inbox/blob/main/DEPLOYMENT.md" target="_blank">Ausführliche Deployment-Dokumentation</a>
+                        📖 <a href="https://github.com/hndrk-fegko/CI-Inbox/blob/main/docs/installation.md" target="_blank" rel="noopener">Installationsanleitung</a>
                     </p>
                 </div>
             </div>

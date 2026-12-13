@@ -1,51 +1,40 @@
-# CI-Inbox Production Deployment Ignore List
-# Diese Dateien/Ordner werden NICHT ins Production-Release-Paket aufgenommen
+# CI-Inbox: files NOT included in the production release
+# (used by scripts/create-production-release.php)
 
-# Development Documentation
+# Development documentation and tooling
 /docs/dev/
+/docs/development.md
 /basics.txt
+/CONTRIBUTING.md
 /.github/
-
-# Development Tools & Scripts
 /tests/
-/scripts/debug/
+/phpunit.xml
+/phpunit.xml.dist
+/.phpunit.result.cache
+/phpstan.neon
+/scripts/dev-router.php
 /scripts/create-vendor-zip.php
+/scripts/create-vendor-zip-windows.php
 /scripts/create-vendor-zip.ps1
+/scripts/create-production-release.php
+/database/seed-test-data.php
 
-# Git Files
+# Kept on purpose:
+#   README.md, LICENSE, docs/installation.md, docs/admin/, docs/LICENSE-COMPLIANCE.md
+#   composer.json + composer.phar (the setup wizard runs composer install)
+#   scripts/verify-installation.php, scripts/maintenance/
+
+# Git
 /.git/
 /.gitignore
 /.gitattributes
 
-# IDE & Editor Files
+# IDE & editor files
 /.vscode/
 /.idea/
 *.sublime-*
 
-# Development Configuration
-/phpunit.xml
-/phpunit.xml.dist
-/.phpunit.result.cache
-
-# CI/CD Files
-/.github/
-/CONTRIBUTING.md
-
-# Documentation (keep only user-facing docs)
-/VENDOR-INSTALLATION.md
-/INSTALLATION-COMPARISON.md
-/INSTALLATION-REVIEW-IONOS.md
-/INSTALLATION-REVIEW.md
-
-# Keep Essential Files:
-# ✅ README.md (user installation guide)
-# ✅ LICENSE
-# ✅ DEPLOYMENT.md (deployment instructions)
-# ✅ docs/user/ (user documentation)
-# ✅ docs/admin/ (admin documentation)
-# ✅ GETTING-STARTED.md
-
-# Runtime Data (never in releases anyway)
+# Runtime data
 /data/cache/*
 /data/sessions/*
 /data/uploads/*
@@ -60,28 +49,29 @@
 /logs/*.txt
 !/logs/.gitkeep
 
-# Environment Files (users create their own)
+# Environment (the wizard writes .env; .env.example is added by the release script)
 /.env
 /.env.example
 
-# Composer (vendor is platform-specific, installed on target system)
+# Composer (vendor is installed on the target system)
 /vendor/
 /composer.lock
 
-# Temporary Files
+# Temporary files
 *.tmp
 *.bak
 ~*
 *.swp
 *.swo
 
-# OS Files
+# OS files
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# Build Artifacts
+# Build artifacts
 /build/
 /dist/
 vendor.zip
+vendor-windows.zip
 ci-inbox-production.zip

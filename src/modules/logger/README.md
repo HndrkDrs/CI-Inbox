@@ -186,25 +186,9 @@ Logs werden gespeichert in: `logs/app-YYYY-MM-DD.log`
 
 ## Testing
 
-### Manual Test (Standalone)
+Automatisierte Tests laufen mit PHPUnit vom Projekt-Root aus (`composer test`):
 
-```bash
-# Von Project Root aus
-php src/modules/logger/tests/manual-test.php
-```
-
-**Erwartete Ausgabe:**
-- ✅ 8 Log-Einträge geschrieben
-- ✅ JSON-Format validiert
-- ✅ Log-Datei in `logs/app-YYYY-MM-DD.log`
-
-### Unit Tests (PHPUnit)
-
-```bash
-./vendor/bin/phpunit src/modules/logger/tests/
-```
-
-*(PHPUnit-Tests kommen später in Phase 3)*
+- `tests/unit/Modules/LoggerServiceTest.php`
 
 ---
 
