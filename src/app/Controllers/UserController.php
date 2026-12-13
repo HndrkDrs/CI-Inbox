@@ -273,6 +273,22 @@ class UserController
     }
 
     /**
+     * GET /api/admin/users/stats
+     */
+    public function stats(Request $request, Response $response): Response
+    {
+        try {
+            return $this->jsonResponse($response, [
+                'success' => true,
+                'data' => $this->userService->getUserStats(),
+            ]);
+        } catch (\Exception $e) {
+            $this->logger->error('Get user stats failed', ['error' => $e->getMessage()]);
+            return $this->jsonResponse($response, ['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
      * Helper: JSON response
      */
     private function jsonResponse(Response $response, array $data, int $status = 200): Response
