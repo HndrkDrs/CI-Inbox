@@ -9,7 +9,7 @@ namespace CiInbox\Modules\Imap\Exceptions;
  * 
  * Thrown when IMAP operations fail.
  */
-class ImapException extends \Exception
+final class ImapException extends \Exception
 {
     /**
      * Create exception from IMAP error
@@ -24,12 +24,6 @@ class ImapException extends \Exception
         int $code = 0,
         ?\Throwable $previous = null
     ): static {
-        // Get last IMAP error if available
-        $imapErrors = imap_errors();
-        if ($imapErrors && is_array($imapErrors)) {
-            $message .= ' | IMAP Errors: ' . implode(', ', $imapErrors);
-        }
-
         return new static($message, $code, $previous);
     }
 
@@ -106,17 +100,5 @@ class ImapException extends \Exception
             $message .= " - {$reason}";
         }
         return static::fromImapError($message);
-    }
-
-    /**
-     * Extension not available exception
-     * 
-     * @return static
-     */
-    public static function extensionNotAvailable(): static
-    {
-        return new static(
-            'PHP IMAP extension is not available. Install with: sudo apt-get install php-imap'
-        );
     }
 }

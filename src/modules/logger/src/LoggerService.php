@@ -62,6 +62,29 @@ class LoggerService implements LoggerInterface, ModuleHealthInterface
     }
 
     /**
+     * Change the minimum level at runtime (e.g. from the admin setting).
+     * Unknown level names are ignored.
+     */
+    public function setLevel(string $level): void
+    {
+        $level = strtolower($level);
+        if (!in_array($level, ['debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'], true)) {
+            return;
+        }
+        $this->logLevel = $level;
+        foreach ($this->logger->getHandlers() as $handler) {
+            if ($handler instanceof \Monolog\Handler\AbstractHandler) {
+                $handler->setLevel($this->getLevelFromString($level));
+            }
+        }
+    }
+
+    public function getLevel(): string
+    {
+        return $this->logLevel;
+    }
+
+    /**
      * Convert log level string to Monolog Level enum
      * 
      * @param string $level
@@ -199,7 +222,8 @@ class LoggerService implements LoggerInterface, ModuleHealthInterface
      */
     public function getHealthStatus(): ModuleHealthDTO
     {
-        $logFile = $this->logPath . '/app.log';
+        // RotatingFileHandler writes app-YYYY-MM-DD.log, never app.log itself
+        $logFile = $this->logPath . '/app-' . date('Y-m-d') . '.log';
         $writable = is_writable(dirname($logFile));
         $exists = file_exists($logFile);
         $size = $exists ? filesize($logFile) : 0;

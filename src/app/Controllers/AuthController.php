@@ -53,10 +53,11 @@ class AuthController
      */
     public function login(): void
     {
+        $email = $_POST['email'] ?? '';
+        $password = $_POST['password'] ?? '';
+        $remember = isset($_POST['remember']);
+
         try {
-            $email = $_POST['email'] ?? '';
-            $password = $_POST['password'] ?? '';
-            $remember = isset($_POST['remember']);
             
             // Validation
             if (empty($email) || empty($password)) {
@@ -87,14 +88,14 @@ class AuthController
             
         } catch (\Exception $e) {
             $this->logger->warning('Login failed', [
-                'email' => $email ?? 'unknown',
+                'email' => $email ?: 'unknown',
                 'error' => $e->getMessage()
             ]);
             
             // Store error and old input
             $_SESSION['_error'] = $e->getMessage();
-            $_SESSION['_old_email'] = $email ?? '';
-            $_SESSION['_old_remember'] = $remember ?? false;
+            $_SESSION['_old_email'] = $email;
+            $_SESSION['_old_remember'] = $remember;
             
             // Redirect back to login form
             header('Location: /auth/login');

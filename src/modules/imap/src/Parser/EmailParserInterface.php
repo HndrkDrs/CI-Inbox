@@ -1,7 +1,7 @@
 <?php
 namespace CiInbox\Modules\Imap\Parser;
 
-use CiInbox\Modules\Imap\ImapMessage;
+use CiInbox\Modules\Imap\ImapMessageInterface;
 
 /**
  * Email Parser Interface
@@ -12,11 +12,11 @@ interface EmailParserInterface {
     /**
      * Parse an IMAP message
      * 
-     * @param ImapMessage $message The IMAP message to parse
+     * @param ImapMessageInterface $message The IMAP message to parse
      * @return ParsedEmail The parsed email data
      * @throws \Exception If parsing fails
      */
-    public function parseMessage(ImapMessage $message): ParsedEmail;
+    public function parseMessage(ImapMessageInterface $message): ParsedEmail;
     
     /**
      * Parse raw email string (RFC 822)

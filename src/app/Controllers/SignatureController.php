@@ -6,7 +6,7 @@ use CiInbox\App\Services\SignatureService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
-class SignatureController
+class SignatureController extends Controller
 {
     private SignatureService $service;
     
@@ -49,10 +49,7 @@ class SignatureController
         // Return all signatures (personal + global) for this user
         $result = $this->service->getAllSignaturesForUser($userId);
         
-        $response->getBody()->write(json_encode($result));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($result['success'] ? 200 : 500);
+        return $this->json($response, $result, $result['success'] ? 200 : 500);
     }
     
     /**
@@ -64,10 +61,7 @@ class SignatureController
         // Return ALL signatures for admin (global + personal for monitoring)
         $result = $this->service->getAllSignatures();
         
-        $response->getBody()->write(json_encode($result));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($result['success'] ? 200 : 500);
+        return $this->json($response, $result, $result['success'] ? 200 : 500);
     }
     
     /**
@@ -81,10 +75,7 @@ class SignatureController
         
         $result = $this->service->getSignature($id, $userId);
         
-        $response->getBody()->write(json_encode($result));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($result['success'] ? 200 : 404);
+        return $this->json($response, $result, $result['success'] ? 200 : 404);
     }
     
     /**
@@ -98,10 +89,7 @@ class SignatureController
         
         $result = $this->service->createPersonalSignature($userId, $data);
         
-        $response->getBody()->write(json_encode($result));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($result['success'] ? 201 : 400);
+        return $this->json($response, $result, $result['success'] ? 201 : 400);
     }
     
     /**
@@ -114,10 +102,7 @@ class SignatureController
         
         $result = $this->service->createGlobalSignature($data);
         
-        $response->getBody()->write(json_encode($result));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($result['success'] ? 201 : 400);
+        return $this->json($response, $result, $result['success'] ? 201 : 400);
     }
     
     /**
@@ -132,10 +117,7 @@ class SignatureController
         
         $result = $this->service->updateSignature($id, $data, $userId);
         
-        $response->getBody()->write(json_encode($result));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($result['success'] ? 200 : 400);
+        return $this->json($response, $result, $result['success'] ? 200 : 400);
     }
     
     /**
@@ -149,10 +131,7 @@ class SignatureController
         
         $result = $this->service->updateSignature($id, $data, null);
         
-        $response->getBody()->write(json_encode($result));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($result['success'] ? 200 : 400);
+        return $this->json($response, $result, $result['success'] ? 200 : 400);
     }
     
     /**
@@ -166,10 +145,7 @@ class SignatureController
         
         $result = $this->service->deleteSignature($id, $userId);
         
-        $response->getBody()->write(json_encode($result));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($result['success'] ? 200 : 404);
+        return $this->json($response, $result, $result['success'] ? 200 : 404);
     }
     
     /**
@@ -182,10 +158,7 @@ class SignatureController
         
         $result = $this->service->deleteSignature($id, null);
         
-        $response->getBody()->write(json_encode($result));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($result['success'] ? 200 : 404);
+        return $this->json($response, $result, $result['success'] ? 200 : 404);
     }
     
     /**
@@ -199,10 +172,7 @@ class SignatureController
         
         $result = $this->service->setAsDefault($id, $userId);
         
-        $response->getBody()->write(json_encode($result));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($result['success'] ? 200 : 404);
+        return $this->json($response, $result, $result['success'] ? 200 : 404);
     }
     
     /**
@@ -215,10 +185,7 @@ class SignatureController
         
         $result = $this->service->setAsDefault($id, null);
         
-        $response->getBody()->write(json_encode($result));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($result['success'] ? 200 : 404);
+        return $this->json($response, $result, $result['success'] ? 200 : 404);
     }
     
     /**
@@ -234,7 +201,6 @@ class SignatureController
             'smtp_configured' => $configured
         ];
         
-        $response->getBody()->write(json_encode($result));
-        return $response->withHeader('Content-Type', 'application/json');
+        return $this->json($response, $result);
     }
 }

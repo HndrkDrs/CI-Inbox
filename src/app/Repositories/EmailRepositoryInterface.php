@@ -58,4 +58,12 @@ interface EmailRepositoryInterface
      * Get unprocessed emails (without thread_id)
      */
     public function getUnprocessed(int $limit = 100): Collection;
+
+    /**
+     * Thread of the most recent stored email whose Message-ID is in the list
+     * (used to attach replies via In-Reply-To/References).
+     *
+     * @param string[] $messageIds
+     */
+    public function findThreadIdByMessageIds(array $messageIds): ?int;
 }

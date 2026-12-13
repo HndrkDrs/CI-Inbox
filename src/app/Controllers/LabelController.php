@@ -15,7 +15,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * 
  * Handles HTTP requests for label management (CRUD operations)
  */
-class LabelController
+class LabelController extends Controller
 {
     public function __construct(
         private LabelService $labelService,
@@ -33,14 +33,14 @@ class LabelController
 
             // Validation
             if (empty($data['name'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Label name is required'
                 ], 400);
             }
 
             // Optional: Validate color format (hex)
             if (isset($data['color']) && !preg_match('/^#[0-9A-Fa-f]{6}$/', $data['color'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Invalid color format. Use hex format like #FF5733'
                 ], 400);
             }
@@ -51,19 +51,19 @@ class LabelController
                 displayOrder: isset($data['display_order']) ? (int)$data['display_order'] : 0
             );
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'label_id' => $labelId,
                 'message' => 'Label created successfully'
             ], 201);
 
         } catch (LabelException $e) {
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 400);
         } catch (\Exception $e) {
             $this->logger->error('Failed to create label', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => 'Internal server error'
             ], 500);
         }
@@ -85,14 +85,14 @@ class LabelController
 
             $labels = $this->labelService->getAllLabels($systemOnly);
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'labels' => $labels,
                 'total' => count($labels)
             ]);
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to fetch labels', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => 'Internal server error'
             ], 500);
         }
@@ -110,18 +110,18 @@ class LabelController
             $label = $this->labelService->getLabelById($labelId);
 
             if (!$label) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Label not found'
                 ], 404);
             }
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'label' => $label
             ]);
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to fetch label', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => 'Internal server error'
             ], 500);
         }
@@ -139,14 +139,14 @@ class LabelController
 
             // Validate at least one field provided
             if (empty($data)) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'No update data provided'
                 ], 400);
             }
 
             // Validate color format if provided
             if (isset($data['color']) && !preg_match('/^#[0-9A-Fa-f]{6}$/', $data['color'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Invalid color format. Use hex format like #FF5733'
                 ], 400);
             }
@@ -154,23 +154,23 @@ class LabelController
             $success = $this->labelService->updateLabel($labelId, $data);
 
             if ($success) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'success' => true,
                     'message' => 'Label updated successfully'
                 ]);
             } else {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Failed to update label'
                 ], 500);
             }
 
         } catch (LabelException $e) {
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 400);
         } catch (\Exception $e) {
             $this->logger->error('Failed to update label', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => 'Internal server error'
             ], 500);
         }
@@ -188,23 +188,23 @@ class LabelController
             $success = $this->labelService->deleteLabel($labelId);
 
             if ($success) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'success' => true,
                     'message' => 'Label deleted successfully'
                 ]);
             } else {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Failed to delete label'
                 ], 500);
             }
 
         } catch (LabelException $e) {
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 400);
         } catch (\Exception $e) {
             $this->logger->error('Failed to delete label', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => 'Internal server error'
             ], 500);
         }
@@ -219,26 +219,16 @@ class LabelController
         try {
             $stats = $this->labelService->getLabelStatistics();
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'statistics' => $stats
             ]);
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to fetch label stats', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => 'Internal server error'
             ], 500);
         }
     }
 
-    /**
-     * Helper: JSON response
-     */
-    private function jsonResponse(Response $response, array $data, int $status = 200): Response
-    {
-        $response->getBody()->write(json_encode($data));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($status);
-    }
 }

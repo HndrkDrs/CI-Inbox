@@ -14,7 +14,7 @@ use Psr\Log\LoggerInterface;
  * Dünner Controller für IMAP-API-Endpoints.
  * Delegiert Business Logic an ImapSyncService.
  */
-class ImapController
+class ImapController extends Controller
 {
     public function __construct(
         private ImapSyncService $imapSyncService,
@@ -38,14 +38,14 @@ class ImapController
         try {
             $result = $this->imapSyncService->syncAccount($accountId);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'data' => $result
             ]);
         } catch (\RuntimeException $e) {
             $statusCode = $e->getCode() ?: 400;
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
             ], $statusCode);
@@ -55,21 +55,11 @@ class ImapController
                 'error' => $e->getMessage()
             ]);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
             ], 500);
         }
     }
     
-    /**
-     * Helper: JSON response
-     */
-    private function jsonResponse(Response $response, array $data, int $status = 200): Response
-    {
-        $response->getBody()->write(json_encode($data));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($status);
-    }
 }

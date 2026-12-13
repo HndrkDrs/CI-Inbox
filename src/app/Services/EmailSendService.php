@@ -52,7 +52,7 @@ class EmailSendService
         
         // Prepare body with signature
         $bodyText = $data['body_text'] ?? strip_tags($data['body_html'] ?? '');
-        $bodyHtml = $data['body_html'] ?? nl2br($data['body_text'] ?? '');
+        $bodyHtml = $data['body_html'] ?? nl2br(htmlspecialchars($data['body_text'] ?? '', ENT_QUOTES, 'UTF-8'));
         
         if ($signature) {
             $bodyText .= "\n\n" . strip_tags($signature);
@@ -60,6 +60,10 @@ class EmailSendService
         }
 
         // Create message
+        // Same Message-ID in the mail and in the DB, so answers to it can
+        // be matched to the thread on import (In-Reply-To/References).
+        $messageId = $this->generateMessageId();
+
         $message = new EmailMessage(
             subject: $data['subject'],
             bodyText: $bodyText,
@@ -67,15 +71,13 @@ class EmailSendService
             to: $this->parseRecipients($data['to']),
             cc: $this->parseRecipients($data['cc'] ?? []),
             bcc: $this->parseRecipients($data['bcc'] ?? []),
-            attachments: $data['attachments'] ?? []
+            attachments: $data['attachments'] ?? [],
+            messageId: $messageId
         );
 
         // Send via SMTP
         $this->smtpClient->send($message);
         $this->smtpClient->disconnect();
-
-        // Generate Message-ID
-        $messageId = $this->generateMessageId();
         
         // Create thread if not provided
         $threadId = $data['thread_id'] ?? null;
@@ -99,7 +101,7 @@ class EmailSendService
         $email->to_addresses = $this->parseRecipients($data['to']);
         $email->cc_addresses = !empty($data['cc']) ? $this->parseRecipients($data['cc']) : null;
         $email->body_plain = $data['body_text'] ?? strip_tags($data['body_html'] ?? '');
-        $email->body_html = $data['body_html'] ?? nl2br($data['body_text'] ?? '');
+        $email->body_html = $data['body_html'] ?? nl2br(htmlspecialchars($data['body_text'] ?? '', ENT_QUOTES, 'UTF-8'));
         $email->direction = 'outgoing';
         $email->sent_at = Carbon::now();
         
@@ -238,8 +240,21 @@ class EmailSendService
             throw new \Exception("Thread has no emails: {$threadId}");
         }
 
-        // Extract recipients (reply to sender)
-        $to = [['email' => $latestEmail->from_email, 'name' => $latestEmail->from_name]];
+        // Reply to the sender of the latest incoming mail; if the thread only
+        // holds outgoing mails, to the recipients of the latest one.
+        $latestIncoming = $originalEmails
+            ->filter(fn ($e) => $e->direction !== 'outgoing')
+            ->sortByDesc('sent_at')
+            ->first();
+        $to = $latestIncoming
+            ? [['email' => $latestIncoming->from_email, 'name' => (string) $latestIncoming->from_name]]
+            : array_values(array_filter((array) $latestEmail->to_addresses, 'is_array'));
+        if ($to === []) {
+            throw new \Exception("No reply recipient found in thread: {$threadId}");
+        }
+        $subject = self::replySubject((string) $thread->subject);
+        $bodyHtml = nl2br(htmlspecialchars($body, ENT_QUOTES, 'UTF-8'));
+        $messageId = $this->generateMessageId();
 
         // Build references header
         $references = [];
@@ -253,23 +268,21 @@ class EmailSendService
 
         // Create reply message
         $message = new EmailMessage(
-            subject: "Re: " . $thread->subject,
+            subject: $subject,
             bodyText: $body,
-            bodyHtml: nl2br($body),
+            bodyHtml: $bodyHtml,
             // TODO: EMAIL_SIGNATURE - Add signature support for replies
             // - Same as sendEmail() but for reply context
             // - Consider quote formatting vs signature placement
             to: $to,
             inReplyTo: $latestEmail->message_id,
-            references: $references
+            references: $references,
+            messageId: $messageId
         );
 
         // Send via SMTP
         $this->smtpClient->send($message);
         $this->smtpClient->disconnect();
-
-        // Generate Message-ID
-        $messageId = $this->generateMessageId();
 
         // Save to database
         $email = new Email();
@@ -277,12 +290,12 @@ class EmailSendService
         $email->imap_account_id = $imapAccountId;
         $email->message_id = $messageId;
         $email->in_reply_to = $latestEmail->message_id;
-        $email->subject = "Re: " . $thread->subject;
+        $email->subject = $subject;
         $email->from_email = $this->smtpConfig->fromEmail;
         $email->from_name = $this->smtpConfig->fromName;
         $email->to_addresses = $to;
         $email->body_plain = $body;
-        $email->body_html = nl2br($body);
+        $email->body_html = $bodyHtml;
         $email->direction = 'outgoing';
         $email->sent_at = Carbon::now();
         
@@ -334,19 +347,19 @@ class EmailSendService
         $this->smtpClient->connect($this->smtpConfig);
 
         // Create forward message
+        $messageId = $this->generateMessageId();
+
         $message = new EmailMessage(
             subject: "Fwd: " . $thread->subject,
             bodyText: $forwardedBody,
-            bodyHtml: nl2br($forwardedBody),
-            to: $this->parseRecipients($recipients)
+            bodyHtml: nl2br(htmlspecialchars($forwardedBody, ENT_QUOTES, 'UTF-8')),
+            to: $this->parseRecipients($recipients),
+            messageId: $messageId
         );
 
         // Send via SMTP
         $this->smtpClient->send($message);
         $this->smtpClient->disconnect();
-
-        // Generate Message-ID
-        $messageId = $this->generateMessageId();
 
         // Save to database
         $email = new Email();
@@ -358,7 +371,7 @@ class EmailSendService
         $email->from_name = $this->smtpConfig->fromName;
         $email->to_addresses = $this->parseRecipients($recipients);
         $email->body_plain = $forwardedBody;
-        $email->body_html = nl2br($forwardedBody);
+        $email->body_html = nl2br(htmlspecialchars($forwardedBody, ENT_QUOTES, 'UTF-8'));
         $email->direction = 'outgoing';
         $email->sent_at = Carbon::now();
         
@@ -387,6 +400,16 @@ class EmailSendService
             }
             return $recipient;
         }, $recipients);
+    }
+
+    /**
+     * "Re: <subject>" without stacking prefixes ("Re: Re: ...", "Re: AW: ...").
+     */
+    public static function replySubject(string $subject): string
+    {
+        $base = preg_replace('/^(\s*(re|aw|antw|sv|vs)(\[\d+\])?\s*:\s*)+/iu', '', $subject) ?? $subject;
+
+        return 'Re: ' . trim($base);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CiInbox\App\Controllers;
 
+use CiInbox\App\Services\AttachmentStorage;
 use CiInbox\App\Services\EmailSendService;
 use Psr\Log\LoggerInterface;
 use CiInbox\App\Repositories\EmailRepositoryInterface;
@@ -13,13 +14,51 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 /**
  * Email Send API Controller
  */
-class EmailController
+class EmailController extends Controller
 {
     public function __construct(
         private EmailSendService $emailSendService,
         private LoggerInterface $logger,
-        private EmailRepositoryInterface $emailRepository
+        private EmailRepositoryInterface $emailRepository,
+        private AttachmentStorage $attachmentStorage
     ) {}
+
+    /**
+     * Download an attachment of an imported email
+     * GET /api/emails/{id}/attachments/{index}
+     *
+     * Always sent as download (never rendered inline), so an HTML or SVG
+     * attachment cannot run script in the app's origin.
+     */
+    public function downloadAttachment(Request $request, Response $response, array $args): Response
+    {
+        $emailId = (int) $args['id'];
+        $index = (int) $args['index'];
+
+        $email = $this->emailRepository->findById($emailId);
+        $meta = $email ? ((array) $email->attachment_metadata)[$index] ?? null : null;
+        $path = is_array($meta) ? $this->attachmentStorage->path($emailId, $index) : null;
+
+        if ($path === null) {
+            return $this->json($response, ['success' => false, 'error' => 'Attachment not found'], 404);
+        }
+
+        $filename = (string) ($meta['filename'] ?? 'attachment');
+        $ascii = preg_replace('/[^A-Za-z0-9._ -]/u', '_', $filename) ?: 'attachment';
+
+        $response->getBody()->write((string) file_get_contents($path));
+
+        return $response
+            ->withHeader('Content-Type', 'application/octet-stream')
+            ->withHeader('Content-Disposition', sprintf(
+                'attachment; filename="%s"; filename*=UTF-8\'\'%s',
+                $ascii,
+                rawurlencode($filename)
+            ))
+            ->withHeader('Content-Length', (string) filesize($path))
+            ->withHeader('X-Content-Type-Options', 'nosniff')
+            ->withHeader('Cache-Control', 'private, no-store');
+    }
 
     /**
      * Send new email
@@ -32,19 +71,19 @@ class EmailController
 
             // Validation
             if (empty($data['subject'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Subject is required'
                 ], 400);
             }
 
             if (empty($data['to'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Recipients required'
                 ], 400);
             }
 
             if (empty($data['body_text']) && empty($data['body_html'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Body is required'
                 ], 400);
             }
@@ -64,7 +103,7 @@ class EmailController
                 'thread_id' => $email->thread_id
             ]);
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'email' => $email->toArray()
             ], 201);
@@ -75,7 +114,7 @@ class EmailController
                 'file' => $e->getFile(),
                 'line' => $e->getLine()
             ]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -93,7 +132,7 @@ class EmailController
 
             // Validation
             if (empty($data['body'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Body is required'
                 ], 400);
             }
@@ -110,7 +149,7 @@ class EmailController
                 $imapAccountId
             );
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'email' => $email->toArray()
             ], 201);
@@ -120,7 +159,7 @@ class EmailController
                 'error' => $e->getMessage(),
                 'thread_id' => $args['id'] ?? null
             ]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -138,7 +177,7 @@ class EmailController
 
             // Validation
             if (empty($data['recipients'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Recipients required'
                 ], 400);
             }
@@ -156,7 +195,7 @@ class EmailController
                 $imapAccountId
             );
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'email' => $email->toArray()
             ], 201);
@@ -166,7 +205,7 @@ class EmailController
                 'error' => $e->getMessage(),
                 'thread_id' => $args['id'] ?? null
             ]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -184,7 +223,7 @@ class EmailController
             $email = $this->emailRepository->findById($emailId);
             
             if (!$email) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Email not found'
                 ], 404);
             }
@@ -195,7 +234,7 @@ class EmailController
             
             $this->logger->info('Email marked as read', ['email_id' => $emailId]);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'email' => $email->toArray()
             ]);
@@ -205,7 +244,7 @@ class EmailController
                 'error' => $e->getMessage(),
                 'email_id' => $args['id'] ?? null
             ]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -223,7 +262,7 @@ class EmailController
             $email = $this->emailRepository->findById($emailId);
             
             if (!$email) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Email not found'
                 ], 404);
             }
@@ -234,7 +273,7 @@ class EmailController
             
             $this->logger->info('Email marked as unread', ['email_id' => $emailId]);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'email' => $email->toArray()
             ]);
@@ -244,20 +283,10 @@ class EmailController
                 'error' => $e->getMessage(),
                 'email_id' => $args['id'] ?? null
             ]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
     }
 
-    /**
-     * Helper: JSON response
-     */
-    private function jsonResponse(Response $response, array $data, int $status = 200): Response
-    {
-        $response->getBody()->write(json_encode($data));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($status);
-    }
 }

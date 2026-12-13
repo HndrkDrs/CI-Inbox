@@ -15,7 +15,7 @@ use Exception;
  * 
  * Handles user profile operations via API
  */
-class UserProfileController
+class UserProfileController extends Controller
 {
     public function __construct(
         private UserProfileService $profileService,
@@ -57,12 +57,10 @@ class UserProfileController
                 'created_at' => $user->created_at->toIso8601String()
             ];
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $userData
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (Exception $e) {
             $this->logger->error('Get profile failed', [
@@ -134,7 +132,7 @@ class UserProfileController
             
             $user = $this->profileService->updateProfile($userId, $updateData);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'Profile updated successfully',
                 'data' => [
@@ -144,9 +142,7 @@ class UserProfileController
                     'timezone' => $user->timezone,
                     'language' => $user->language
                 ]
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (Exception $e) {
             $this->logger->error('Update profile failed', [
@@ -197,15 +193,13 @@ class UserProfileController
             $avatarPath = $this->profileService->uploadAvatar($userId, $fileArray);
             $avatarUrl = $this->profileService->getAvatarUrl($userId);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'Avatar uploaded successfully',
                 'data' => [
                     'avatar_url' => $avatarUrl
                 ]
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (Exception $e) {
             $this->logger->error('Upload avatar failed', [
@@ -235,12 +229,10 @@ class UserProfileController
             
             $this->profileService->deleteAvatar($userId);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'Avatar deleted successfully'
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (Exception $e) {
             $this->logger->error('Delete avatar failed', [
@@ -294,12 +286,10 @@ class UserProfileController
                 $data['new_password']
             );
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'Password changed successfully'
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (Exception $e) {
             $this->logger->error('Change password failed', [

@@ -105,8 +105,8 @@ ALTER TABLE users ADD COLUMN theme_mode ENUM('auto', 'light', 'dark') DEFAULT 'a
 - `module.json` - Module manifest
 - `src/ThemeService.php` - Core business logic
 - `src/ThemeServiceInterface.php` - Service contract
-- `assets/theme-dark.css` - Dark mode CSS variables
-- `assets/theme-switcher.js` - Client-side theme management
+- `src/public/assets/css/8-themes/_dark.css` - Dark mode CSS variables
+- `src/public/assets/js/theme-switcher.js` - Client-side theme management
 - `config/theme.php` - Module configuration
 
 ## Hook Integration

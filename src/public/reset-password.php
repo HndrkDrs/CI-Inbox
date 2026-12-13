@@ -5,19 +5,9 @@
  * Allows users to set a new password using a reset token.
  */
 
-require_once __DIR__ . '/../../vendor/autoload.php';
-require_once __DIR__ . '/../config/version.php';
-require_once __DIR__ . '/../config/i18n.php';
-
-require_once __DIR__ . '/../core/session.php';
-ci_session_start();
+require_once __DIR__ . '/../bootstrap/page.php';
 i18n_init();
-
-// Redirect if already logged in
-if (isset($_SESSION['user_id'])) {
-    header('Location: /inbox.php');
-    exit;
-}
+ci_redirect_if_logged_in();
 
 // Get token from URL
 $token = $_GET['token'] ?? '';
@@ -27,11 +17,7 @@ if (empty($token)) {
     exit;
 }
 
-// CSRF token
-if (!isset($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
-$csrfToken = $_SESSION['csrf_token'];
+$csrfToken = ci_csrf_token();
 
 $error = null;
 $success = null;
@@ -40,7 +26,7 @@ $tokenValid = false;
 // Initialize container and validate token
 try {
     $container = \CiInbox\Core\Container::getInstance();
-    $container->get('database');
+    ci_boot_database();
     
     $passwordResetService = $container->get(\CiInbox\App\Services\PasswordResetService::class);
     $user = $passwordResetService->validateToken($token);

@@ -17,6 +17,8 @@
     "nav.system_health": "Systemstatus",
     "nav.backup": "Backup-Verwaltung",
     "nav.logout": "Abmelden",
+    "logout.confirm": "Wirklich abmelden?",
+    "logout.back": "Zurück zum Posteingang",
 
     "common.save": "Speichern",
     "common.cancel": "Abbrechen",

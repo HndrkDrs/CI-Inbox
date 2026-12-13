@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CiInbox\App\Services;
 
+use CiInbox\Modules\Imap\ImapClientInterface;
 use CiInbox\App\Repositories\ImapAccountRepositoryInterface;
 use CiInbox\Modules\Encryption\EncryptionInterface;
 use CiInbox\Modules\Logger\LoggerInterface;
@@ -24,7 +25,8 @@ class PersonalImapAccountService
     public function __construct(
         private ImapAccountRepositoryInterface $repository,
         private EncryptionInterface $encryption,
-        private LoggerInterface $logger
+        private LoggerInterface $logger,
+        private ImapClientInterface $imapClient
     ) {}
 
     /**
@@ -253,39 +255,27 @@ class PersonalImapAccountService
             // Decrypt password
             $password = $this->encryption->decrypt($account->imap_password_encrypted);
 
-            // Try to connect (simplified - would use ImapClient in real implementation)
-            $connection = @imap_open(
-                "{{$account->imap_host}:{$account->imap_port}/imap/{$account->imap_encryption}}INBOX",
+            $this->imapClient->connect(
+                $account->imap_host,
+                (int) $account->imap_port,
                 $account->imap_username,
-                $password
+                $password,
+                in_array($account->imap_encryption, ['ssl', 'tls'], true)
             );
+            $this->imapClient->selectFolder('INBOX');
+            $this->imapClient->disconnect();
 
-            if ($connection) {
-                imap_close($connection);
-                
-                $this->logger->info('IMAP connection test successful', [
-                    'account_id' => $accountId
-                ]);
-                
-                return [
-                    'success' => true,
-                    'message' => 'Connection successful'
-                ];
-            } else {
-                $error = imap_last_error();
-                
-                $this->logger->warning('IMAP connection test failed', [
-                    'account_id' => $accountId,
-                    'error' => $error
-                ]);
-                
-                return [
-                    'success' => false,
-                    'message' => $error ?: 'Connection failed'
-                ];
-            }
+            $this->logger->info('IMAP connection test successful', [
+                'account_id' => $accountId
+            ]);
 
-        } catch (\Exception $e) {
+            return [
+                'success' => true,
+                'message' => 'Connection successful'
+            ];
+
+        } catch (\Throwable $e) {
+            $this->imapClient->disconnect();
             $this->logger->error('IMAP connection test error', [
                 'account_id' => $accountId,
                 'error' => $e->getMessage()

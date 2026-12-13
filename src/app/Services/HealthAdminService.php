@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace CiInbox\App\Services;
 
+use Illuminate\Database\Capsule\Manager as DB;
 use CiInbox\Modules\Logger\LoggerInterface;
 use CiInbox\Modules\Config\ConfigInterface;
 
@@ -108,18 +109,8 @@ class HealthAdminService
     private function checkDatabase(): string
     {
         try {
-            $dsn = sprintf(
-                'mysql:host=%s;dbname=%s;charset=utf8mb4',
-                getenv('DB_HOST') ?: 'localhost',
-                getenv('DB_NAME') ?: 'ci_inbox'
-            );
-            
-            $pdo = new \PDO(
-                $dsn,
-                getenv('DB_USER') ?: 'root',
-                getenv('DB_PASS') ?: '',
-                [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]
-            );
+            // Same connection as the rest of the app (credentials from .env)
+            $pdo = DB::connection()->getPdo();
             
             $stmt = $pdo->query('SELECT 1');
             return $stmt ? 'healthy' : 'critical';
@@ -285,19 +276,8 @@ class HealthAdminService
     private function checkQueue(): string
     {
         try {
-            // Check for stuck emails in database
-            $dsn = sprintf(
-                'mysql:host=%s;dbname=%s;charset=utf8mb4',
-                getenv('DB_HOST') ?: 'localhost',
-                getenv('DB_NAME') ?: 'ci_inbox'
-            );
-            
-            $pdo = new \PDO(
-                $dsn,
-                getenv('DB_USER') ?: 'root',
-                getenv('DB_PASS') ?: '',
-                [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]
-            );
+            // Same connection as the rest of the app (credentials from .env)
+            $pdo = DB::connection()->getPdo();
             
             // Check if queue table exists
             $stmt = $pdo->query("SHOW TABLES LIKE 'email_queue'");
@@ -325,18 +305,8 @@ class HealthAdminService
     private function getQueueSize(): int
     {
         try {
-            $dsn = sprintf(
-                'mysql:host=%s;dbname=%s;charset=utf8mb4',
-                getenv('DB_HOST') ?: 'localhost',
-                getenv('DB_NAME') ?: 'ci_inbox'
-            );
-            
-            $pdo = new \PDO(
-                $dsn,
-                getenv('DB_USER') ?: 'root',
-                getenv('DB_PASS') ?: '',
-                [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]
-            );
+            // Same connection as the rest of the app (credentials from .env)
+            $pdo = DB::connection()->getPdo();
             
             $stmt = $pdo->query("SHOW TABLES LIKE 'email_queue'");
             if ($stmt->rowCount() === 0) {
@@ -644,18 +614,8 @@ class HealthAdminService
     private function healQueue(): string
     {
         try {
-            $dsn = sprintf(
-                'mysql:host=%s;dbname=%s;charset=utf8mb4',
-                getenv('DB_HOST') ?: 'localhost',
-                getenv('DB_NAME') ?: 'ci_inbox'
-            );
-            
-            $pdo = new \PDO(
-                $dsn,
-                getenv('DB_USER') ?: 'root',
-                getenv('DB_PASS') ?: '',
-                [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]
-            );
+            // Same connection as the rest of the app (credentials from .env)
+            $pdo = DB::connection()->getPdo();
             
             // Check if queue table exists
             $stmt = $pdo->query("SHOW TABLES LIKE 'email_queue'");

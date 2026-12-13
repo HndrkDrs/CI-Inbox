@@ -71,7 +71,7 @@ const ThreadRenderer = (function() {
 
     /** Readable recipient list ("a@x.de, b@y.de") from the API's to_addresses */
     function recipientsText(email) {
-        let list = email.to_addresses ?? email.to_email ?? '';
+        let list = email.to ?? email.to_addresses ?? email.to_email ?? '';
         if (typeof list === 'string') {
             try { list = JSON.parse(list); } catch (e) { return list; }
         }
@@ -488,7 +488,7 @@ const ThreadRenderer = (function() {
         `;
         
         attachments.forEach(attachment => {
-            const sizeKB = (attachment.size / 1024).toFixed(1);
+            const sizeKB = ((attachment.size || 0) / 1024).toFixed(1);
             html += `
                 <div class="c-attachment">
                     <svg class="c-attachment__icon" width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -498,11 +498,12 @@ const ThreadRenderer = (function() {
                         <span class="c-attachment__name">${escapeHtml(attachment.filename)}</span>
                         <span class="c-attachment__size">${sizeKB} KB</span>
                     </div>
-                    <button class="c-button c-button--icon c-attachment__download" title="${_t('thread.download')}">
-                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    ${attachment.download_url ? `
+                    <a class="c-button c-button--icon c-attachment__download" href="${escapeHtml(attachment.download_url)}" download="${escapeHtml(attachment.filename)}" title="${_t('thread.download')}" aria-label="${_t('thread.download')}: ${escapeHtml(attachment.filename)}">
+                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
                         </svg>
-                    </button>
+                    </a>` : ''}
                 </div>
             `;
         });

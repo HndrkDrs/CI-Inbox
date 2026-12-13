@@ -15,7 +15,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * 
  * REST API endpoints for webhook management.
  */
-class WebhookController
+class WebhookController extends Controller
 {
     private WebhookService $webhookService;
     private LoggerInterface $logger;
@@ -52,7 +52,7 @@ class WebhookController
             // Validate required fields
             $errors = $this->validateWebhookData($data);
             if (!empty($errors)) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'success' => false,
                     'errors' => $errors
                 ], 400);
@@ -65,7 +65,7 @@ class WebhookController
                 'url' => $webhook->url
             ]);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'webhook' => [
                     'id' => $webhook->id,
@@ -82,7 +82,7 @@ class WebhookController
                 'error' => $e->getMessage()
             ]);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Failed to create webhook: ' . $e->getMessage()
             ], 500);
@@ -101,7 +101,7 @@ class WebhookController
             
             $result = $this->webhookService->getAllWebhooks($page, $perPage);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'webhooks' => $result['data']->map(fn($w) => [
                     'id' => $w->id,
@@ -125,7 +125,7 @@ class WebhookController
                 'error' => $e->getMessage()
             ]);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Failed to list webhooks: ' . $e->getMessage()
             ], 500);
@@ -141,7 +141,7 @@ class WebhookController
             $id = (int) $args['id'];
             $webhook = \CiInbox\App\Models\Webhook::findOrFail($id);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'webhook' => [
                     'id' => $webhook->id,
@@ -157,7 +157,7 @@ class WebhookController
             ]);
             
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Webhook not found'
             ], 404);
@@ -168,7 +168,7 @@ class WebhookController
                 'error' => $e->getMessage()
             ]);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Failed to get webhook: ' . $e->getMessage()
             ], 500);
@@ -188,7 +188,7 @@ class WebhookController
             if (isset($data['events'])) {
                 $errors = $this->validateEvents($data['events']);
                 if (!empty($errors)) {
-                    return $this->jsonResponse($response, [
+                    return $this->json($response, [
                         'success' => false,
                         'errors' => $errors
                     ], 400);
@@ -202,7 +202,7 @@ class WebhookController
                 'changes' => array_keys($data)
             ]);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'webhook' => [
                     'id' => $webhook->id,
@@ -214,7 +214,7 @@ class WebhookController
             ]);
             
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Webhook not found'
             ], 404);
@@ -225,7 +225,7 @@ class WebhookController
                 'error' => $e->getMessage()
             ]);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Failed to update webhook: ' . $e->getMessage()
             ], 500);
@@ -243,13 +243,13 @@ class WebhookController
             
             $this->logger->info("Webhook deleted via API", ['webhook_id' => $id]);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'Webhook deleted successfully'
             ]);
             
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Webhook not found'
             ], 404);
@@ -260,7 +260,7 @@ class WebhookController
                 'error' => $e->getMessage()
             ]);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Failed to delete webhook: ' . $e->getMessage()
             ], 500);
@@ -279,7 +279,7 @@ class WebhookController
             
             $deliveries = $this->webhookService->getDeliveries($id, $limit);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'deliveries' => $deliveries->map(fn($d) => [
                     'id' => $d->id,
@@ -298,7 +298,7 @@ class WebhookController
                 'error' => $e->getMessage()
             ]);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Failed to get deliveries: ' . $e->getMessage()
             ], 500);
@@ -318,13 +318,13 @@ class WebhookController
                 'delivery_id' => $id
             ]);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'Webhook delivery retry initiated'
             ]);
             
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Delivery not found'
             ], 404);
@@ -335,7 +335,7 @@ class WebhookController
                 'error' => $e->getMessage()
             ]);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Failed to retry delivery: ' . $e->getMessage()
             ], 500);
@@ -387,16 +387,6 @@ class WebhookController
         return $errors;
     }
     
-    /**
-     * Create JSON response
-     */
-    private function jsonResponse(Response $response, array $data, int $status = 200): Response
-    {
-        $response->getBody()->write(json_encode($data));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($status);
-    }
     
     /**
      * POST /webhooks/poll-emails
@@ -425,7 +415,7 @@ class WebhookController
                     'ip' => $request->getServerParams()['REMOTE_ADDR'] ?? 'unknown'
                 ]);
 
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Invalid authentication token'
                 ], 401);
@@ -468,7 +458,7 @@ class WebhookController
                 'duration_ms' => $durationMs
             ]);
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'data' => $result
             ], 200);
@@ -500,7 +490,7 @@ class WebhookController
                 'trace' => $e->getTraceAsString()
             ]);
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
             ], 500);

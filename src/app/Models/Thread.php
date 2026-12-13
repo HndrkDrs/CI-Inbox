@@ -13,6 +13,8 @@ class Thread extends BaseModel
 
     protected $fillable = [
         'subject',
+        'sender_name',
+        'sender_email',
         'participants',
         'preview',
         'status',

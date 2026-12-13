@@ -89,6 +89,7 @@ class PHPMailerSmtpClient implements SmtpClientInterface
             $this->mailer->clearAddresses();
             $this->mailer->clearAttachments();
             $this->mailer->clearCustomHeaders();
+            $this->mailer->MessageID = $message->messageId ?? '';
             
             // Add recipients
             foreach ($message->to as $recipient) {

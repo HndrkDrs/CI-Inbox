@@ -101,46 +101,29 @@ class ConfigService implements ConfigInterface
         }
 
         try {
-            // Parse .env file manually and store in $this->envVars
-            // This works even if variables_order doesn't include 'E'
-            $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-            
-            foreach ($lines as $line) {
-                // Skip comments and empty lines
-                $line = trim($line);
-                if (empty($line) || str_starts_with($line, '#')) {
-                    continue;
-                }
-                
-                // Parse KEY=VALUE format
-                if (preg_match('/^([A-Z_][A-Z0-9_]*)\s*=\s*(.*)$/', $line, $matches)) {
-                    $key = $matches[1];
-                    $value = $matches[2];
-                    
-                    // Remove quotes if present
-                    $value = trim($value);
-                    if ((str_starts_with($value, '"') && str_ends_with($value, '"')) ||
-                        (str_starts_with($value, "'") && str_ends_with($value, "'"))) {
-                        $value = substr($value, 1, -1);
-                    }
-                    
-                    $this->envVars[$key] = $value;
+            // Parse with phpdotenv (quotes, escapes, inline comments) but
+            // store the values ourselves: this works even if variables_order
+            // doesn't include 'E'
+            $parsed = Dotenv::parse((string) file_get_contents($envFile));
 
-                    // Expose to $_ENV so PHP config files (src/config/*.php)
-                    // and legacy code reading $_ENV see .env values.
-                    // Real environment variables take precedence.
-                    if (!array_key_exists($key, $_ENV) && getenv($key) === false) {
-                        $_ENV[$key] = $value;
-                        // Legacy code uses getenv() (APP_URL for password
-                        // reset links, webcron tokens, ...). Without this
-                        // those calls silently fell back to unsafe defaults.
-                        if (function_exists('putenv')) {
-                            @putenv($key . '=' . $value);
-                        }
+            foreach ($parsed as $key => $value) {
+                $value = (string) $value;
+                $this->envVars[$key] = $value;
+
+                // Expose to $_ENV so PHP config files (src/config/*.php)
+                // and legacy code reading $_ENV see .env values.
+                // Real environment variables take precedence.
+                if (!array_key_exists($key, $_ENV) && getenv($key) === false) {
+                    $_ENV[$key] = $value;
+                    // Legacy code uses getenv() (APP_URL for password
+                    // reset links, webcron tokens, ...). Without this
+                    // those calls silently fell back to unsafe defaults.
+                    if (function_exists('putenv')) {
+                        @putenv($key . '=' . $value);
                     }
                 }
             }
-            
+
             $this->logger?->info('.env file loaded successfully', [
                 'path' => $envFile,
                 'keys' => count($this->envVars)

@@ -35,6 +35,18 @@ interface ImapAccountRepositoryInterface
     public function getActiveAccounts(): array;
 
     /**
+     * Active accounts of the shared team inbox (the only ones imported).
+     *
+     * @return ImapAccount[]
+     */
+    public function getActiveSharedAccounts(): array;
+
+    /**
+     * The shared team inbox account (Admin > IMAP), active or not.
+     */
+    public function findShared(): ?ImapAccount;
+
+    /**
      * Create a new IMAP account.
      */
     public function create(array $data): ImapAccount;

@@ -37,16 +37,19 @@ Alle PHP-Abhängigkeiten sind MIT-kompatibel:
 |---------|---------|--------|------------|
 | slim/slim | ^4.12 | MIT | HTTP Framework |
 | slim/psr7 | ^1.6 | MIT | PSR-7 Implementation |
-| illuminate/database | ^10.0 | MIT | Eloquent ORM |
+| illuminate/database | ^13.0 | MIT | Eloquent ORM |
 | monolog/monolog | ^3.5 | MIT | Logging |
 | php-di/php-di | ^7.0 | MIT | Dependency Injection |
 | psr/container | ^2.0 | MIT | Container Interface |
+| minishlink/web-push | ^11.0 | MIT | Push-Benachrichtigungen (PWA) |
+| guzzlehttp/guzzle | ^7.9 | MIT | HTTP-Client für Web Push |
+| chillerlan/php-qrcode | ^5.0 | MIT oder Apache-2.0 | QR-Code für Zwei-Faktor-Einrichtung |
 
 ### 2.2 LGPL-lizenzierte Packages (MIT-kompatibel)
 
 | Package | Version | Lizenz | Kompatibilität |
 |---------|---------|--------|----------------|
-| phpmailer/phpmailer | ^6.9 | LGPL 2.1+ | ✅ Dynamisches Linking erlaubt |
+| phpmailer/phpmailer | ^7.4 | LGPL 2.1 | ✅ Dynamisches Linking erlaubt |
 | ezyang/htmlpurifier | ^4.16 | LGPL 2.1+ | ✅ Dynamisches Linking erlaubt |
 
 **LGPL-Compliance:**
@@ -60,34 +63,26 @@ Alle PHP-Abhängigkeiten sind MIT-kompatibel:
 | Package | Version | Lizenz | Kompatibilität |
 |---------|---------|--------|----------------|
 | vlucas/phpdotenv | ^5.5 | BSD-3-Clause | ✅ Kompatibel mit MIT |
-| sabre/dav | ^4.6 | BSD-3-Clause | ✅ Kompatibel mit MIT |
 
 ### 2.4 Development Dependencies
 
 | Package | Version | Lizenz |
 |---------|---------|--------|
 | phpunit/phpunit | ^10.0 | BSD-3-Clause |
-| symfony/var-dumper | ^6.0 | MIT |
+| phpstan/phpstan | ^2.1 | MIT |
 
 ---
 
 ## 3. Frontend Dependencies
 
-### 3.1 CDN-geladene Bibliotheken
+### 3.1 Externe Bibliotheken
 
-| Bibliothek | Version | Lizenz | URL |
-|------------|---------|--------|-----|
-| Bootstrap | 5.3.0 | MIT | cdn.jsdelivr.net |
-
-**Bootstrap MIT License:**
-- ✅ Erlaubt kommerzielle Nutzung
-- ✅ Erlaubt Modifikation
-- ✅ Keine Copyright-Verletzung
+Keine. Es werden keine Skripte oder Stylesheets von CDNs geladen (seit Dezember 2026 auch kein Bootstrap mehr).
 
 ### 3.2 Eigener Frontend-Code
 
 - **JavaScript:** Vanilla ES6+ (kein Framework)
-- **CSS:** Eigene Stylesheets (kein CSS-Framework außer Bootstrap via CDN)
+- **CSS:** Eigene Stylesheets (ITCSS, kein CSS-Framework)
 - **Status:** ✅ Alle Dateien sind Eigenentwicklung
 
 ---
@@ -174,7 +169,7 @@ Nutzer müssen:
 - Composer-Installation erfüllt LGPL "Combined Work"-Anforderungen
 - CI-Inbox ist das "Application" (GPL/LGPL-Terminologie)
 
-### 7.2 BSD-3-Clause (phpdotenv, sabre/dav)
+### 7.2 BSD-3-Clause (phpdotenv)
 
 **Compliance-Anforderungen:**
 - ✅ Redistribution muss Copyright-Hinweis enthalten

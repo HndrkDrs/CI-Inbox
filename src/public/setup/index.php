@@ -294,7 +294,7 @@ composer install --no-dev --optimize-autoloader</pre>
                         <li><strong>Windows-Server:</strong> Erstellen Sie vendor-windows.zip lokal mit <code>php scripts\create-vendor-zip-windows.php</code></li>
                     </ul>
                     <p class="doc-link">
-                        📖 <a href="https://github.com/hndrk-fegko/CI-Inbox/blob/main/DEPLOYMENT.md" target="_blank">Ausführliche Deployment-Dokumentation</a>
+                        📖 <a href="https://github.com/hndrk-fegko/CI-Inbox/blob/main/docs/installation.md" target="_blank" rel="noopener">Installationsanleitung</a>
                     </p>
                 </div>
             </div>
@@ -466,7 +466,7 @@ $normalizedSessionData = normalizeSessionData($sessionData['data']);
 // ============================================================================
 
 if (isset($_GET['ajax'])) {
-    handleAjaxRequest($_GET['ajax']);
+    handleAjaxRequest();
     exit;
 }
 
@@ -528,7 +528,7 @@ $steps = [
 // RENDER VIEW
 // ============================================================================
 
-echo renderHeader($currentStep, $steps);
+renderHeader($currentStep, $steps);
 
 if (isset($error)) {
     echo '<div class="alert alert-error">❌ ' . htmlspecialchars($error) . '</div>';
@@ -542,13 +542,13 @@ switch ($currentStep) {
         renderStep2Form($requirements, $allRequirementsMet);
         break;
     case 3:
-        renderStep3Form($sessionData);
+        renderStep3Form();
         break;
     case 4:
-        renderStep4Form($sessionData);
+        renderStep4Form();
         break;
     case 5:
-        renderStep5Form($sessionData);
+        renderStep5Form();
         break;
     case 6:
         renderStep6Form($normalizedSessionData);
@@ -558,4 +558,4 @@ switch ($currentStep) {
         break;
 }
 
-echo renderFooter();
+renderFooter();

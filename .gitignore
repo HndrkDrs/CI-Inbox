@@ -13,6 +13,8 @@ node_modules/
 /data/cache/*
 /data/sessions/*
 /data/uploads/*
+/data/*.lock
+/data/*.stamp
 
 # Keep directory structure
 !data/cache/.gitkeep
@@ -49,10 +51,6 @@ desktop.ini
 
 # Testing
 .phpunit.result.cache
-
-# Test artifacts (keep .gitkeep)
-/tests/manual/artifacts/*
-!/tests/manual/artifacts/.gitkeep
 
 # Temporary files
 *.tmp

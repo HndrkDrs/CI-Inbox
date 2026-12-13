@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace CiInbox\Modules\Imap;
 
+use CiInbox\Modules\Imap\Exceptions\ImapException;
+
 /**
  * IMAP Client Interface
  * 
@@ -20,6 +22,7 @@ interface ImapClientInterface
      * @param string $username IMAP username (usually email address)
      * @param string $password IMAP password
      * @param bool $ssl Use SSL/TLS encryption (default: true)
+     * @param bool $validateCert Verify the server certificate (default: true)
      * @return bool True on success
      * @throws ImapException On connection failure
      */
@@ -28,7 +31,8 @@ interface ImapClientInterface
         int $port,
         string $username,
         string $password,
-        bool $ssl = true
+        bool $ssl = true,
+        bool $validateCert = true
     ): bool;
 
     /**
@@ -132,6 +136,23 @@ interface ImapClientInterface
      * @throws ImapException On failure
      */
     public function markAsUnread(string $uid): bool;
+
+    /**
+     * Fetch several messages of the current folder in one round trip.
+     *
+     * @param array<int, int|string> $uids
+     * @return ImapMessageInterface[] In the order of $uids (missing UIDs are skipped)
+     * @throws ImapException On failure
+     */
+    public function getMessagesByUids(array $uids): array;
+
+    /**
+     * Set a keyword on several messages at once.
+     *
+     * @param array<int, int|string> $uids
+     * @return bool False if the server refused (e.g. no custom keywords)
+     */
+    public function addKeywordToMany(array $uids, string $keyword): bool;
 
     /**
      * Search messages by IMAP search criteria

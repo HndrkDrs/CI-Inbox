@@ -4,57 +4,32 @@
  * 
  * Security features:
  * - Session-based authentication
- * - Rate limiting (configurable)
+ * - Brute-force protection per account and IP (LoginThrottle)
  * - Honeypot field (anti-bot)
  * - CSRF protection
  * - Secure password verification
  */
 
-require_once __DIR__ . '/../../vendor/autoload.php';
-require_once __DIR__ . '/../config/version.php';
-require_once __DIR__ . '/../config/i18n.php';
-
-use CiInbox\App\Middleware\CsrfMiddleware;
-
-require_once __DIR__ . '/../core/session.php';
-ci_session_start();
+require_once __DIR__ . '/../bootstrap/page.php';
 i18n_init();
 
 // ============================================================================
 // RATE LIMITING
 // ============================================================================
 
-$rateLimitFile = sys_get_temp_dir() . '/ci-inbox-login-limits/' . hash('sha256', $_SERVER['REMOTE_ADDR'] ?? 'unknown');
-$maxAttempts = 5;           // Max login attempts
-$lockoutSeconds = 300;      // 5 minutes lockout
-$isLocked = false;
-
-// Check rate limit
-if (file_exists($rateLimitFile)) {
-    $data = json_decode(file_get_contents($rateLimitFile), true);
-    if ($data && isset($data['attempts']) && isset($data['first_attempt'])) {
-        // Check if still in lockout period
-        if ($data['attempts'] >= $maxAttempts) {
-            $lockoutEnd = $data['first_attempt'] + $lockoutSeconds;
-            if (time() < $lockoutEnd) {
-                $isLocked = true;
-                $lockoutRemaining = $lockoutEnd - time();
-            } else {
-                // Lockout expired, reset
-                @unlink($rateLimitFile);
-            }
-        }
-    }
-}
+// Failed attempts are counted per account and per client IP in a sliding
+// window (LoginThrottle). The IP limit is checked on every page view so the
+// form can be shown as locked; the account limit once the e-mail is known.
+$throttle = new \CiInbox\App\Services\LoginThrottle();
+$clientIp = \CiInbox\Core\ClientIp::from($_SERVER);
+$lockoutRemaining = $throttle->retryAfter(['login:ip' => $clientIp]);
+$isLocked = $lockoutRemaining > 0;
 
 // ============================================================================
 // CSRF TOKEN
 // ============================================================================
 
-if (!isset($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
-$csrfToken = $_SESSION['csrf_token'];
+$csrfToken = ci_csrf_token();
 
 // ============================================================================
 // HONEYPOT TRACKING
@@ -71,7 +46,7 @@ $error = null;
 /**
  * Complete login: session fixation protection + session data.
  */
-$completeLogin = function (array $user) use ($rateLimitFile): void {
+$completeLogin = function (array $user) use ($throttle): void {
     session_regenerate_id(true);
     unset($_SESSION['2fa_pending_user_id'], $_SESSION['2fa_pending_at']);
     $_SESSION['user_email'] = $user['email'];
@@ -83,35 +58,43 @@ $completeLogin = function (array $user) use ($rateLimitFile): void {
     // Regenerate CSRF token after login
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
-    // Clear rate limit on successful login
-    @unlink($rateLimitFile);
+    // Successful login resets the account counter (the IP counter stays,
+    // so one valid account cannot be used to reset password spraying)
+    $throttle->clear('login:account', \CiInbox\App\Services\LoginThrottle::account((string) $user['email']));
+
+    // Shown in user management and the user statistics
+    try {
+        \CiInbox\App\Models\User::where('id', $user['id'])
+            ->update(['last_login_at' => \Carbon\Carbon::now()]);
+    } catch (Throwable $e) {
+        error_log('Could not record last login: ' . $e->getMessage());
+    }
 
     header('Location: /inbox.php');
     exit;
 };
 
 /**
- * Count a failed attempt (password or 2FA code) for rate limiting.
+ * Count a failed attempt (password or 2FA code) and re-check the limits.
  */
-$registerFailedAttempt = function () use ($rateLimitFile, $maxAttempts, $lockoutSeconds, &$isLocked, &$lockoutRemaining): void {
-    $rateLimitDir = dirname($rateLimitFile);
-    if (!is_dir($rateLimitDir)) {
-        mkdir($rateLimitDir, 0755, true);
-    }
+$registerFailedAttempt = function (string $email) use ($throttle, $clientIp, &$isLocked, &$lockoutRemaining): void {
+    $subjects = ['login:ip' => $clientIp, 'login:account' => \CiInbox\App\Services\LoginThrottle::account($email)];
+    $throttle->hit($subjects);
+    $lockoutRemaining = $throttle->retryAfter($subjects);
+    $isLocked = $lockoutRemaining > 0;
+    error_log('Failed login attempt from ' . $clientIp);
+};
 
-    $data = file_exists($rateLimitFile)
-        ? json_decode(file_get_contents($rateLimitFile), true)
-        : ['attempts' => 0, 'first_attempt' => time()];
-
-    $data['attempts']++;
-    $data['last_attempt'] = time();
-
-    file_put_contents($rateLimitFile, json_encode($data));
-
-    if ($data['attempts'] >= $maxAttempts) {
+/**
+ * Is the account itself locked (attempts from many IPs)?
+ */
+$accountLocked = function (string $email) use ($throttle, &$isLocked, &$lockoutRemaining): bool {
+    $wait = $throttle->retryAfter(['login:account' => \CiInbox\App\Services\LoginThrottle::account($email)]);
+    if ($wait > 0) {
         $isLocked = true;
-        $lockoutRemaining = $lockoutSeconds;
+        $lockoutRemaining = $wait;
     }
+    return $wait > 0;
 };
 
 // Second factor pending? (password already verified, valid for 5 minutes)
@@ -140,7 +123,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
         $honeypotTriggered = true;
         $error = __('login.generic_error');
         // Log honeypot trigger for security monitoring
-        error_log('Honeypot triggered from IP: ' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+        error_log('Honeypot triggered from IP: ' . $clientIp);
     }
     // Step 2: verify TOTP / backup code
     elseif ($show2fa && ($_POST['step'] ?? '') === '2fa') {
@@ -154,17 +137,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
             $code = preg_replace('/\s+/', '', (string) ($_POST['code'] ?? ''));
 
             $twoFactor = $container->get(\CiInbox\App\Services\TwoFactorAuthService::class);
+            $pendingEmail = $userModel ? (string) $userModel->email : '';
 
-            if ($userModel && $code !== '' && $twoFactor->verify($userModel, $code)) {
+            if ($pendingEmail !== '' && $accountLocked($pendingEmail)) {
+                // locked: message is shown by the form
+            } elseif ($userModel && $code !== '' && $twoFactor->verify($userModel, $code)) {
                 $completeLogin($userModel->toArray());
             } else {
                 $error = __('login.2fa_invalid');
-                $registerFailedAttempt();
+                $registerFailedAttempt($pendingEmail);
             }
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $error = __('login.generic_error');
             error_log('2FA login error: ' . $e->getMessage());
         }
+    }
+    // Account locked (attempts from many IPs)? Same message as an IP lock,
+    // shown whether or not the account exists.
+    elseif ($accountLocked((string) filter_var($_POST['email'] ?? '', FILTER_SANITIZE_EMAIL))) {
+        $error = null;
     }
     else {
         $email = filter_var($_POST['email'] ?? '', FILTER_SANITIZE_EMAIL);
@@ -196,9 +187,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isLocked) {
                 }
             } else {
                 $error = __('login.invalid_credentials');
-                $registerFailedAttempt();
+                $registerFailedAttempt((string) $email);
             }
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $error = __('login.generic_error');
             error_log('Login error: ' . $e->getMessage());
         }

@@ -4,38 +4,117 @@ declare(strict_types=1);
 namespace CiInbox\Modules\Webcron;
 
 use CiInbox\App\Repositories\ImapAccountRepository;
+use CiInbox\App\Services\AttachmentStorage;
+use CiInbox\App\Services\ImapSyncService;
 use CiInbox\Modules\Webcron\Exceptions\WebcronException;
 use Psr\Log\LoggerInterface;
 
 /**
  * Webcron Manager
  * 
- * Orchestrates polling jobs via internal API calls
+ * Orchestrates the polling job: IMAP sync of every active account,
+ * auto-archiving and a periodic integrity check.
+ *
+ * A file lock (data/webcron.lock) keeps overlapping webcron calls from
+ * importing the same mails twice.
  */
 class WebcronManager implements WebcronManagerInterface
 {
     /** @var array|null Cached last job result */
     private static ?array $lastJobResult = null;
     
-    /** @var bool Job lock to prevent parallel execution */
-    private static bool $jobLock = false;
-    
+    /** @var resource|null Handle of the held job lock */
+    private $lockHandle = null;
+
     private ImapAccountRepository $accountRepository;
+    private ImapSyncService $syncService;
+    private AttachmentStorage $attachmentStorage;
     private LoggerInterface $logger;
     private array $config;
     private string $apiBaseUrl;
-    
+    private string $lockFile;
+
     public function __construct(
         ImapAccountRepository $accountRepository,
+        ImapSyncService $syncService,
+        AttachmentStorage $attachmentStorage,
         LoggerInterface $logger,
         array $config = []
     ) {
         $this->accountRepository = $accountRepository;
+        $this->syncService = $syncService;
+        $this->attachmentStorage = $attachmentStorage;
         $this->logger = $logger;
         $this->config = $config;
-        
-        // Internal API base URL (localhost, same server)
+
+        // Only used by testSetup() (health check of the public URL)
         $this->apiBaseUrl = $config['api_base_url'] ?? 'http://ci-inbox.local';
+        $this->lockFile = $config['lock_file'] ?? dirname(__DIR__, 4) . '/data/webcron.lock';
+    }
+
+    private function acquireLock(): bool
+    {
+        $dir = dirname($this->lockFile);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+
+        $handle = @fopen($this->lockFile, 'c');
+        if ($handle === false) {
+            // No writable data dir: run without lock rather than not at all
+            $this->logger->warning('Webcron lock file not writable', ['file' => $this->lockFile]);
+            return true;
+        }
+
+        if (!flock($handle, LOCK_EX | LOCK_NB)) {
+            fclose($handle);
+            return false;
+        }
+
+        $this->lockHandle = $handle;
+        return true;
+    }
+
+    private function releaseLock(): void
+    {
+        if ($this->lockHandle !== null) {
+            flock($this->lockHandle, LOCK_UN);
+            fclose($this->lockHandle);
+            $this->lockHandle = null;
+        }
+    }
+
+    /**
+     * True once per hour (marker file next to the lock file).
+     */
+    private function dueHourly(): bool
+    {
+        $marker = dirname($this->lockFile) . '/webcron-hourly.stamp';
+        $last = is_file($marker) ? (int) @filemtime($marker) : 0;
+        if ($last > time() - 3600) {
+            return false;
+        }
+        @touch($marker);
+
+        return true;
+    }
+
+    private function isLocked(): bool
+    {
+        if ($this->lockHandle !== null) {
+            return true;
+        }
+        $handle = @fopen($this->lockFile, 'c');
+        if ($handle === false) {
+            return false;
+        }
+        $free = flock($handle, LOCK_EX | LOCK_NB);
+        if ($free) {
+            flock($handle, LOCK_UN);
+        }
+        fclose($handle);
+
+        return !$free;
     }
     
     /**
@@ -45,27 +124,23 @@ class WebcronManager implements WebcronManagerInterface
     {
         $startTime = microtime(true);
         
-        // Check job lock
-        if (self::$jobLock) {
+        if (!$this->acquireLock()) {
             $this->logger->warning('Polling job already running (locked)');
             throw WebcronException::jobAlreadyRunning();
         }
-        
-        // Acquire lock
-        self::$jobLock = true;
         
         try {
             $this->logger->info('Webcron polling job started');
             
             // Get all active accounts
-            $accounts = $this->accountRepository->getActiveAccounts();
+            $accounts = $this->accountRepository->getActiveSharedAccounts();
             
             if (empty($accounts)) {
                 $this->logger->warning('No active IMAP accounts found');
                 throw WebcronException::noActiveAccounts();
             }
             
-            $this->logger->info('Polling accounts via API', [
+            $this->logger->info('Polling accounts', [
                 'count' => count($accounts)
             ]);
             
@@ -75,7 +150,6 @@ class WebcronManager implements WebcronManagerInterface
                 'errors' => []
             ];
             
-            // Trigger sync for each account via internal API
             foreach ($accounts as $account) {
                 try {
                     $syncResult = $this->pollAccount($account->id);
@@ -83,6 +157,8 @@ class WebcronManager implements WebcronManagerInterface
                     if ($syncResult['success']) {
                         $results['accounts_processed']++;
                         $results['emails_fetched'] += $syncResult['data']['processed'] ?? 0;
+                        $results['emails_remaining'] = ($results['emails_remaining'] ?? 0)
+                            + ($syncResult['data']['remaining'] ?? 0);
                     } else {
                         $results['errors'][] = [
                             'account_id' => $account->id,
@@ -129,11 +205,21 @@ class WebcronManager implements WebcronManagerInterface
                 ];
             }
             
-            // Run database integrity check (every 10th execution)
-            static $executionCounter = 0;
-            $executionCounter++;
-            
-            if ($executionCounter % 10 === 0) {
+            // Housekeeping at most once per hour (each webcron call is a new
+            // PHP process, so an in-process counter never triggered it)
+            if ($this->dueHourly()) {
+                try {
+                    $results['attachments_purged'] = $this->attachmentStorage->purgeOrphans(
+                        fn (array $ids): array => \Illuminate\Database\Capsule\Manager::table('emails')
+                            ->whereIn('id', $ids)
+                            ->pluck('id')
+                            ->map(fn ($id) => (int) $id)
+                            ->all()
+                    );
+                } catch (\Throwable $purgeEx) {
+                    $this->logger->error('Attachment cleanup failed', ['error' => $purgeEx->getMessage()]);
+                }
+
                 try {
                     $integrityResult = $this->runIntegrityCheck();
                     $results['integrity_check'] = $integrityResult;
@@ -154,14 +240,12 @@ class WebcronManager implements WebcronManagerInterface
             // Cache result
             self::$lastJobResult = $results;
             
-            // Release lock
-            self::$jobLock = false;
+            $this->releaseLock();
             
             return $results;
             
-        } catch (\Exception $e) {
-            // Release lock on error
-            self::$jobLock = false;
+        } catch (\Throwable $e) {
+            $this->releaseLock();
             
             $this->logger->error('Webcron polling job failed', [
                 'error' => $e->getMessage()
@@ -176,7 +260,7 @@ class WebcronManager implements WebcronManagerInterface
      */
     public function pollAccount(int $accountId): array
     {
-        $this->logger->info('Polling account via API', [
+        $this->logger->info('Polling account', [
             'account_id' => $accountId
         ]);
         
@@ -190,64 +274,24 @@ class WebcronManager implements WebcronManagerInterface
             throw WebcronException::accountInactive($accountId);
         }
         
-        // Internal API call: POST /api/imap/accounts/{id}/sync
-        $apiUrl = rtrim($this->apiBaseUrl, '/') . "/api/imap/accounts/{$accountId}/sync";
-        
-        $this->logger->debug('Calling internal API', [
-            'url' => $apiUrl,
-            'account_id' => $accountId
-        ]);
-        
-        // Use cURL for internal HTTP request
-        $ch = curl_init($apiUrl);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST => true,
-            CURLOPT_TIMEOUT => 60,
-            CURLOPT_HTTPHEADER => [
-                'Content-Type: application/json',
-                'Accept: application/json'
-            ]
-        ]);
-        
-        $responseBody = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlError = curl_error($ch);
-        curl_close($ch);
-        
-        if ($curlError) {
-            $this->logger->error('API call failed (cURL)', [
+        try {
+            $data = $this->syncService->syncAccount($accountId);
+        } catch (\Throwable $e) {
+            $this->logger->error('Account sync failed', [
                 'account_id' => $accountId,
-                'error' => $curlError
+                'error' => $e->getMessage()
             ]);
-            
-            return [
-                'success' => false,
-                'error' => "API call failed: {$curlError}"
-            ];
+
+            return ['success' => false, 'error' => $e->getMessage()];
         }
-        
-        $result = json_decode($responseBody, true);
-        
-        if ($httpCode !== 200 || !$result) {
-            $this->logger->error('API call failed (HTTP)', [
-                'account_id' => $accountId,
-                'http_code' => $httpCode,
-                'response' => $responseBody
-            ]);
-            
-            return [
-                'success' => false,
-                'error' => $result['error'] ?? "HTTP {$httpCode}"
-            ];
-        }
-        
-        $this->logger->info('Account polled successfully via API', [
+
+        $this->logger->info('Account polled', [
             'account_id' => $accountId,
-            'processed' => $result['data']['processed'] ?? 0
+            'processed' => $data['processed'],
+            'remaining' => $data['remaining'] ?? 0
         ]);
-        
-        return $result;
+
+        return ['success' => true, 'data' => $data];
     }
     
     /**
@@ -257,7 +301,7 @@ class WebcronManager implements WebcronManagerInterface
     {
         return [
             'last_result' => self::$lastJobResult,
-            'is_running' => self::$jobLock,
+            'is_running' => $this->isLocked(),
             'timestamp' => date('c')
         ];
     }
@@ -270,7 +314,7 @@ class WebcronManager implements WebcronManagerInterface
         $issues = [];
         
         // Check active accounts
-        $accounts = $this->accountRepository->getActiveAccounts();
+        $accounts = $this->accountRepository->getActiveSharedAccounts();
         if (empty($accounts)) {
             $issues[] = 'No active IMAP accounts configured';
         }
@@ -387,7 +431,7 @@ class WebcronManager implements WebcronManagerInterface
             if (!empty($issues)) {
                 $this->logger->warning('Database integrity issues found', [
                     'issues' => $issues,
-                    'recommendation' => 'Run: php database/cleanup-orphaned-threads.php --archive'
+                    'recommendation' => 'Run: php scripts/maintenance/cleanup-orphaned-threads.php --archive'
                 ]);
             } else {
                 $this->logger->info('Database integrity check passed');

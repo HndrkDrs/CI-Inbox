@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * 
  * Handles HTTP requests for user management (CRUD operations)
  */
-class UserController
+class UserController extends Controller
 {
     public function __construct(
         private UserService $userService,
@@ -57,7 +57,7 @@ class UserController
                 ];
             })->all();
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'users' => $users,
                 'meta' => [
                     'total' => $result['total'],
@@ -68,7 +68,7 @@ class UserController
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to list users', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => 'Failed to fetch users'
             ], 500);
         }
@@ -86,12 +86,12 @@ class UserController
             $user = $this->userService->getUserById($userId);
 
             if (!$user) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'User not found'
                 ], 404);
             }
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'user' => [
                     'id' => $user->id,
                     'email' => $user->email,
@@ -106,7 +106,7 @@ class UserController
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to get user', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => 'Failed to fetch user'
             ], 500);
         }
@@ -123,20 +123,20 @@ class UserController
 
             // Validation
             if (empty($data['email'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Email is required'
                 ], 400);
             }
 
             if (empty($data['password'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Password is required'
                 ], 400);
             }
 
             $user = $this->userService->createUser($data);
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'user' => [
                     'id' => $user->id,
@@ -150,7 +150,7 @@ class UserController
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to create user', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 400);
         }
@@ -167,14 +167,14 @@ class UserController
             $data = $request->getParsedBody();
 
             if (empty($data)) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'No update data provided'
                 ], 400);
             }
 
             $user = $this->userService->updateUser($userId, $data);
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'user' => [
                     'id' => $user->id,
@@ -188,7 +188,7 @@ class UserController
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to update user', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], $e->getMessage() === "User not found: {$args['id']}" ? 404 : 400);
         }
@@ -205,14 +205,14 @@ class UserController
 
             $this->userService->deleteUser($userId);
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'User deleted successfully'
             ]);
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to delete user', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], str_contains($e->getMessage(), 'not found') ? 404 : 400);
         }
@@ -230,25 +230,25 @@ class UserController
 
             // Validation
             if (empty($data['current_password'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Current password is required'
                 ], 400);
             }
 
             if (empty($data['new_password'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'New password is required'
                 ], 400);
             }
 
             if (empty($data['confirm_password'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Password confirmation is required'
                 ], 400);
             }
 
             if ($data['new_password'] !== $data['confirm_password']) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Password confirmation does not match'
                 ], 400);
             }
@@ -259,27 +259,33 @@ class UserController
                 $data['new_password']
             );
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'Password changed successfully'
             ]);
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to change password', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], str_contains($e->getMessage(), 'not found') ? 404 : 400);
         }
     }
 
     /**
-     * Helper: JSON response
+     * GET /api/admin/users/stats
      */
-    private function jsonResponse(Response $response, array $data, int $status = 200): Response
+    public function stats(Request $request, Response $response): Response
     {
-        $response->getBody()->write(json_encode($data));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($status);
+        try {
+            return $this->json($response, [
+                'success' => true,
+                'data' => $this->userService->getUserStats(),
+            ]);
+        } catch (\Exception $e) {
+            $this->logger->error('Get user stats failed', ['error' => $e->getMessage()]);
+            return $this->json($response, ['success' => false, 'error' => $e->getMessage()], 500);
+        }
     }
+
 }

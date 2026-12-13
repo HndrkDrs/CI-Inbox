@@ -18,7 +18,7 @@ Capsule::schema()->create('users', function ($table) {
     $table->string('email', 255)->unique();
     $table->string('password_hash', 255);
     $table->string('name', 100);
-    $table->enum('role', ['admin', 'agent'])->default('agent');
+    $table->enum('role', ['admin', 'user'])->default('user');
     $table->boolean('is_active')->default(true);
     $table->timestamp('last_login_at')->nullable();
     $table->timestamps(); // created_at, updated_at

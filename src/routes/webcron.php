@@ -34,10 +34,11 @@ return function (RouteCollectorProxy $group) {
         $container = \CiInbox\Core\Container::getInstance();
         $logger = $container->get(LoggerInterface::class);
         $config = $container->get('webcron.config');
-        $clientIp = $request->getServerParams()['REMOTE_ADDR'] ?? '';
+        $clientIp = \CiInbox\Core\ClientIp::from($request->getServerParams());
 
-        $allowed = array_filter($config['allowed_ips'] ?? []);
-        if ($allowed && !in_array($clientIp, $allowed, true)) {
+        // Entries may be single IPs or CIDR ranges
+        $allowed = array_values(array_filter($config['allowed_ips'] ?? []));
+        if ($allowed && !\CiInbox\Core\ClientIp::matchesAny($clientIp, $allowed)) {
             $logger->warning('Webcron: IP not allowed', ['ip' => $clientIp]);
             return $json($response, ['success' => false, 'error' => 'IP not allowed'], 403);
         }

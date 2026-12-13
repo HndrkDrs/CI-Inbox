@@ -32,7 +32,8 @@ class LoggerAdminService
     public function getLogLevel(): array
     {
         try {
-            $level = $this->settingsRepository->get('logger.level', 'info');
+            $level = $this->settingsRepository->get('logger.level')?->getTypedValue()
+                ?? \CiInbox\Core\Env::get('LOG_LEVEL', 'info');
             
             return [
                 'level' => $level,

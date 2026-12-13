@@ -1,0 +1,23 @@
+# Static analysis: vendor/bin/phpstan analyse
+# Level 2 catches undefined variables, unknown classes/methods, wrong
+# argument counts and broken PHPDoc types. Eloquent's magic (Model::where(), $model->column) is
+# invisible to PHPStan without Larastan, hence the ignore rules below.
+parameters:
+    level: 2
+    paths:
+        - src/app
+        - src/core
+        - src/bootstrap
+        - src/config
+        - src/routes
+        - src/modules
+        - src/public
+        - src/views
+        - database
+        - scripts
+    excludePaths:
+        - src/modules/*/tests/*
+        - src/public/assets/*
+    ignoreErrors:
+        - identifier: staticMethod.notFound
+        - identifier: property.notFound

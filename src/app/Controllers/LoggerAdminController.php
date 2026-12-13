@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use CiInbox\App\Services\LoggerAdminService;
 use CiInbox\Modules\Logger\LoggerInterface;
 
-class LoggerAdminController
+class LoggerAdminController extends Controller
 {
     public function __construct(
         private LoggerAdminService $service,
@@ -30,24 +30,20 @@ class LoggerAdminController
         try {
             $result = $this->service->getLogLevel();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $result
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[LoggerAdminController] getLevel failed', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -62,34 +58,29 @@ class LoggerAdminController
             $level = $data['level'] ?? null;
             
             if (!$level) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Log level is required'
-                ]));
-                return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+                ], 400);
             }
             
             $result = $this->service->setLogLevel($level);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => $result['success'],
                 'data' => $result,
                 'message' => $result['message']
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[LoggerAdminController] setLevel failed', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -111,24 +102,20 @@ class LoggerAdminController
             
             $result = $this->service->getLogEntries($limit, $level, $search);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $result
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[LoggerAdminController] getStream failed', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -141,24 +128,20 @@ class LoggerAdminController
         try {
             $stats = $this->service->getLogStats();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $stats
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[LoggerAdminController] getStats failed', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -171,25 +154,21 @@ class LoggerAdminController
         try {
             $result = $this->service->clearLogs();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => $result['success'],
                 'data' => $result,
                 'message' => $result['message']
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[LoggerAdminController] clearLogs failed', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -203,11 +182,10 @@ class LoggerAdminController
             $result = $this->service->downloadLogs();
             
             if (!$result['success']) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => $result['message'] ?? 'Failed to download logs'
-                ]));
-                return $response->withHeader('Content-Type', 'application/json')->withStatus(404);
+                ], 404);
             }
             
             $response->getBody()->write($result['content']);
@@ -221,12 +199,10 @@ class LoggerAdminController
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
 }

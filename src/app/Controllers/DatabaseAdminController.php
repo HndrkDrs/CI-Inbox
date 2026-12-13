@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use CiInbox\App\Services\DatabaseAdminService;
 use CiInbox\Modules\Logger\LoggerInterface;
 
-class DatabaseAdminController
+class DatabaseAdminController extends Controller
 {
     public function __construct(
         private DatabaseAdminService $service,
@@ -30,24 +30,20 @@ class DatabaseAdminController
         try {
             $status = $this->service->getStatus();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $status
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[DatabaseAdminController] getStatus failed', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -60,24 +56,20 @@ class DatabaseAdminController
         try {
             $tables = $this->service->getTables();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $tables
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[DatabaseAdminController] getTables failed', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -90,25 +82,21 @@ class DatabaseAdminController
         try {
             $result = $this->service->optimizeTables();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => $result['success'],
                 'data' => $result,
                 'message' => $result['message']
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[DatabaseAdminController] optimize failed', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -121,25 +109,21 @@ class DatabaseAdminController
         try {
             $result = $this->service->analyzeTables();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => $result['success'],
                 'data' => $result,
                 'message' => $result['message']
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[DatabaseAdminController] analyze failed', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -152,24 +136,20 @@ class DatabaseAdminController
         try {
             $result = $this->service->checkOrphanedData();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $result
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[DatabaseAdminController] checkOrphaned failed', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -182,24 +162,44 @@ class DatabaseAdminController
         try {
             $result = $this->service->getMigrationStatus();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $result
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[DatabaseAdminController] getMigrations failed', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
+        }
+    }
+
+    /**
+     * POST /api/admin/database/migrations/run
+     * Run pending migrations (database update after uploading a new version)
+     */
+    public function runMigrations(Request $request, Response $response): Response
+    {
+        try {
+            $ran = $this->service->runMigrations();
+
+            return $this->json($response, [
+                'success' => true,
+                'data' => ['ran' => $ran],
+                'message' => $ran === []
+                    ? 'Database is already up to date'
+                    : count($ran) . ' migration(s) applied',
+            ]);
+        } catch (\Throwable $e) {
+            return $this->json($response, [
+                'success' => false,
+                'error' => 'Migration failed: ' . $e->getMessage(),
+            ], 500);
         }
     }
 }

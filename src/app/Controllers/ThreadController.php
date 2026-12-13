@@ -15,7 +15,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * 
  * Handles HTTP requests for thread management
  */
-class ThreadController
+class ThreadController extends Controller
 {
     public function __construct(
         private ThreadApiService $threadService,
@@ -34,21 +34,21 @@ class ThreadController
 
             // Validation
             if (empty($data['subject'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Subject is required'
                 ], 400);
             }
 
             $thread = $this->threadService->createThread($data);
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'thread' => $thread->toArray()
             ], 201);
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to create thread', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -69,18 +69,18 @@ class ThreadController
             $thread = $this->threadService->getThread($id, $withEmails, $withNotes);
 
             if (!$thread) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Thread not found'
                 ], 404);
             }
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'thread' => $thread->toArray()
             ]);
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to get thread', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -118,11 +118,11 @@ class ThreadController
                 'total' => $result['total']
             ]);
 
-            return $this->jsonResponse($response, $result);
+            return $this->json($response, $result);
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to list threads', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -140,14 +140,14 @@ class ThreadController
 
             $thread = $this->threadService->updateThread($id, $data);
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'thread' => $thread->toArray()
             ]);
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to update thread', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -164,13 +164,13 @@ class ThreadController
 
             $result = $this->threadService->deleteThread($id);
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => $result
             ]);
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to delete thread', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -196,7 +196,7 @@ class ThreadController
 
             if (empty($data['content'])) {
                 $this->logger->warning('Content is empty', ['data' => $data]);
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Content is required'
                 ], 400);
             }
@@ -206,14 +206,14 @@ class ThreadController
             $position = isset($data['position']) ? (int)$data['position'] : null;
             $note = $this->threadService->addNote($id, $data['content'], $userId, $position);
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'note' => $note->toArray()
             ], 201);
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to add note', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -245,14 +245,14 @@ class ThreadController
             }
             
             if (empty($content)) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Content is required'
                 ], 400);
             }
 
             $note = $this->threadService->updateNote($threadId, $noteId, $content, $userId);
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'Note updated successfully',
                 'data' => $note
@@ -260,7 +260,7 @@ class ThreadController
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to update note', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -287,14 +287,14 @@ class ThreadController
 
             $this->threadService->deleteNote($threadId, $noteId);
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'Note deleted successfully'
             ], 200);
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to delete note', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -312,7 +312,7 @@ class ThreadController
 
             $thread = $this->threadService->assignEmailToThread($threadId, $emailId);
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'thread' => $thread->toArray()
             ]);
@@ -323,7 +323,7 @@ class ThreadController
                 'thread_id' => $args['id'] ?? null,
                 'email_id' => $args['emailId'] ?? null
             ]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -341,13 +341,13 @@ class ThreadController
 
             // Validation
             if (empty($data['email_ids']) || !is_array($data['email_ids'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'email_ids array is required'
                 ], 400);
             }
 
             if (empty($data['new_subject'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'new_subject is required'
                 ], 400);
             }
@@ -355,7 +355,7 @@ class ThreadController
             $emailIds = array_map('intval', $data['email_ids']);
             $newThread = $this->threadService->splitThread($threadId, $emailIds, $data['new_subject']);
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'new_thread' => $newThread->toArray()
             ], 201);
@@ -365,7 +365,7 @@ class ThreadController
                 'error' => $e->getMessage(),
                 'thread_id' => $args['id'] ?? null
             ]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -383,7 +383,7 @@ class ThreadController
 
             // Validation
             if (empty($data['source_thread_id'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'source_thread_id is required'
                 ], 400);
             }
@@ -391,7 +391,7 @@ class ThreadController
             $sourceThreadId = (int)$data['source_thread_id'];
             $thread = $this->threadService->mergeThreads($targetThreadId, $sourceThreadId);
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'thread' => $thread->toArray()
             ]);
@@ -401,7 +401,7 @@ class ThreadController
                 'error' => $e->getMessage(),
                 'target_thread_id' => $args['targetId'] ?? null
             ]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -419,7 +419,7 @@ class ThreadController
 
             // Validation
             if (empty($data['new_thread_id'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'new_thread_id is required'
                 ], 400);
             }
@@ -427,7 +427,7 @@ class ThreadController
             $newThreadId = (int)$data['new_thread_id'];
             $email = $this->threadService->moveEmailToThread($emailId, $newThreadId);
 
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'email' => $email->toArray()
             ]);
@@ -437,7 +437,7 @@ class ThreadController
                 'error' => $e->getMessage(),
                 'email_id' => $args['emailId'] ?? null
             ]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -454,14 +454,14 @@ class ThreadController
 
             $details = $this->threadService->getThreadDetails($id);
 
-            return $this->jsonResponse($response, $details);
+            return $this->json($response, $details);
 
         } catch (\Exception $e) {
             $this->logger->error('Failed to get thread details', [
                 'error' => $e->getMessage(),
                 'thread_id' => $args['id'] ?? null
             ]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], $e->getMessage() === 'Thread not found: ' . ($args['id'] ?? '') ? 404 : 500);
         }
@@ -478,27 +478,27 @@ class ThreadController
             
             // Validation
             if (empty($data['thread_ids']) || !is_array($data['thread_ids'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'thread_ids array is required'
                 ], 400);
             }
             
             if (empty($data['updates']) || !is_array($data['updates'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'updates object is required'
                 ], 400);
             }
             
             $result = $this->bulkService->bulkUpdate($data['thread_ids'], $data['updates']);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'result' => $result
             ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Bulk update failed', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -515,21 +515,21 @@ class ThreadController
             
             // Validation
             if (empty($data['thread_ids']) || !is_array($data['thread_ids'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'thread_ids array is required'
                 ], 400);
             }
             
             $result = $this->bulkService->bulkDelete($data['thread_ids']);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'result' => $result
             ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Bulk delete failed', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -546,7 +546,7 @@ class ThreadController
             
             // Validation
             if (empty($data['thread_ids']) || !is_array($data['thread_ids'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'thread_ids array is required'
                 ], 400);
             }
@@ -555,14 +555,14 @@ class ThreadController
             
             $result = $this->bulkService->bulkAssign($data['thread_ids'], $userId);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'result' => $result
             ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Bulk assign failed', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -579,27 +579,27 @@ class ThreadController
             
             // Validation
             if (empty($data['thread_ids']) || !is_array($data['thread_ids'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'thread_ids array is required'
                 ], 400);
             }
             
             if (empty($data['status'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'status is required'
                 ], 400);
             }
             
             $result = $this->bulkService->bulkSetStatus($data['thread_ids'], $data['status']);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'result' => $result
             ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Bulk set status failed', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -616,27 +616,27 @@ class ThreadController
             
             // Validation
             if (empty($data['thread_ids']) || !is_array($data['thread_ids'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'thread_ids array is required'
                 ], 400);
             }
             
             if (empty($data['label_id'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'label_id is required'
                 ], 400);
             }
             
             $result = $this->bulkService->bulkAddLabel($data['thread_ids'], (int)$data['label_id']);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'result' => $result
             ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Bulk add label failed', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -653,27 +653,27 @@ class ThreadController
             
             // Validation
             if (empty($data['thread_ids']) || !is_array($data['thread_ids'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'thread_ids array is required'
                 ], 400);
             }
             
             if (empty($data['label_id'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'label_id is required'
                 ], 400);
             }
             
             $result = $this->bulkService->bulkRemoveLabel($data['thread_ids'], (int)$data['label_id']);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'result' => $result
             ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Bulk remove label failed', ['error' => $e->getMessage()]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -690,7 +690,7 @@ class ThreadController
             
             $this->threadService->markAsRead($id);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'Thread marked as read'
             ]);
@@ -700,7 +700,7 @@ class ThreadController
                 'thread_id' => $args['id'] ?? null,
                 'error' => $e->getMessage()
             ]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -717,7 +717,7 @@ class ThreadController
             
             $this->threadService->markAsUnread($id);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'Thread marked as unread'
             ]);
@@ -727,7 +727,7 @@ class ThreadController
                 'thread_id' => $args['id'] ?? null,
                 'error' => $e->getMessage()
             ]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
@@ -745,7 +745,7 @@ class ThreadController
             
             // Validation
             if (!isset($data['user_ids']) || !is_array($data['user_ids'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'user_ids array is required'
                 ], 400);
             }
@@ -757,7 +757,7 @@ class ThreadController
             // Load thread via repository (avoiding direct model access)
             $thread = $this->threadService->getThread($id);
             if (!$thread || !isset($thread['thread'])) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Thread not found'
                 ], 404);
             }
@@ -765,7 +765,7 @@ class ThreadController
             // Get the actual thread model for assignment
             $threadModel = \CiInbox\App\Models\Thread::find($id);
             if (!$threadModel) {
-                return $this->jsonResponse($response, [
+                return $this->json($response, [
                     'error' => 'Thread not found'
                 ], 404);
             }
@@ -795,7 +795,7 @@ class ThreadController
                 'user_ids' => $userIds
             ]);
             
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'Thread assignments updated',
                 'assigned_users' => $threadModel->fresh()->assignedUsers
@@ -806,22 +806,12 @@ class ThreadController
                 'thread_id' => $id,
                 'error' => $e->getMessage()
             ]);
-            return $this->jsonResponse($response, [
+            return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
         }
     }
 
-    /**
-     * Helper: JSON response
-     */
-    private function jsonResponse(Response $response, array $data, int $status = 200): Response
-    {
-        $response->getBody()->write(json_encode($data));
-        return $response
-            ->withHeader('Content-Type', 'application/json')
-            ->withStatus($status);
-    }
     /**
      * Logged-in user id from AuthMiddleware.
      */
@@ -850,7 +840,7 @@ class ThreadController
             'note_id' => $noteId,
             'user_id' => $userId
         ]);
-        return $this->jsonResponse($response, [
+        return $this->json($response, [
             'error' => 'Only the author or an admin can change this note'
         ], 403);
     }

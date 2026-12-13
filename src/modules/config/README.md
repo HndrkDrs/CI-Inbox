@@ -179,18 +179,9 @@ return [
 
 ## Testing
 
-### Manual Test (Standalone)
+Automatisierte Tests laufen mit PHPUnit vom Projekt-Root aus (`composer test`):
 
-```bash
-# Von Project Root aus
-php src/modules/config/tests/manual-test.php
-```
-
-**Erwartete Ausgabe:**
-- ✅ 9 Tests passed
-- ✅ Type-safe getters funktionieren
-- ✅ Dot-notation funktioniert
-- ✅ Exceptions bei fehlenden Keys
+- `tests/unit/SetupEnvFileTest.php` (liest die vom Wizard geschriebene .env)
 
 ---
 

@@ -27,20 +27,7 @@ declare(strict_types=1);
 $userEmail = $_SESSION['user_email'] ?? '';
 $userName = $_SESSION['user_name'] ?? 'User';
 $userRole = $_SESSION['user_role'] ?? 'user';
-$userInitials = strtoupper(substr($userEmail, 0, 2));
-
-// Load i18n if not already loaded
-if (!function_exists('__')) {
-    require_once __DIR__ . '/../../config/i18n.php';
-}
-
-// Calculate proper initials from name
-if (!empty($userName) && strpos($userName, ' ') !== false) {
-    $parts = explode(' ', trim($userName));
-    $userInitials = strtoupper(substr($parts[0], 0, 1) . substr($parts[count($parts) - 1], 0, 1));
-} elseif (!empty($userName)) {
-    $userInitials = strtoupper(substr($userName, 0, 2));
-}
+$userInitials = ci_initials($userName, $userEmail);
 
 // Default active page
 $activePage = $activePage ?? '';
@@ -123,6 +110,7 @@ if (isset($dropdownItems) && is_array($dropdownItems)) {
         
         <!-- Logout -->
         <form method="POST" action="/logout.php" class="c-user-dropdown__logout-form">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(ci_csrf_token()) ?>">
             <button type="submit" class="c-user-dropdown__item c-user-dropdown__item--danger" role="menuitem">
                 <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                     <path fill-rule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 102 0V4a1 1 0 00-1-1zm10.293 9.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L14.586 9H7a1 1 0 100 2h7.586l-1.293 1.293z" clip-rule="evenodd"/>

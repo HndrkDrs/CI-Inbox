@@ -10,7 +10,7 @@ class ParsedEmail {
     public function __construct(
         public string $messageId,
         public string $subject,
-        public string $from,
+        public array $from,              // [email, name]
         public array $to,
         public array $cc,
         public array $bcc,

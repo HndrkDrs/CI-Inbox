@@ -68,7 +68,7 @@ class LabelRepository implements LabelRepositoryInterface
                        ->orderBy('name', 'asc')
                        ->get();
         
-        return $labels->map(fn($label) => (object)$label->toArray())->toArray();
+        return $labels->map(fn (Label $label) => (object) $label->toArray())->toArray();
     }
     
     /**

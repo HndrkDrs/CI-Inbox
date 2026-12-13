@@ -6,6 +6,6 @@ return [
     'username' => $_ENV['SMTP_USERNAME'] ?? '',
     'password' => $_ENV['SMTP_PASSWORD'] ?? '',
     'encryption' => $_ENV['SMTP_ENCRYPTION'] ?? 'none',
-    'from_email' => $_ENV['SMTP_FROM_EMAIL'] ?? 'info@feg-koblenz.de',
+    'from_email' => $_ENV['SMTP_FROM_EMAIL'] ?? 'inbox@localhost',
     'from_name' => $_ENV['SMTP_FROM_NAME'] ?? 'CI-Inbox',
 ];

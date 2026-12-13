@@ -173,7 +173,10 @@ try {
             if (str_starts_with($keyString, 'base64:')) {
                 $keyString = substr($keyString, 7);
             }
-            $key = base64_decode($keyString, true);
+            // Same formats EncryptionService accepts: 64 hex chars or base64
+            $key = (strlen($keyString) === 64 && ctype_xdigit($keyString))
+                ? hex2bin($keyString)
+                : base64_decode($keyString, true);
             $keyValid = $key !== false && strlen($key) === 32;
             printCheck("Encryption key valid (32 bytes)", $keyValid, $verbose ? "Length: " . strlen($key ?: '') : null);
         }
@@ -244,12 +247,11 @@ try {
     if ($envExists) {
         // Initialize application
         require_once $root . '/vendor/autoload.php';
-        require_once $root . '/src/bootstrap/database.php';
-        
         $container = CiInbox\Core\Container::getInstance();
+        $container->get('database'); // boots Eloquent
         
         try {
-            $healthService = $container->get(\App\Services\SystemHealthService::class);
+            $healthService = $container->get(\CiInbox\App\Services\SystemHealthService::class);
             
             // Get detailed health
             $health = $healthService->getDetailedHealth();

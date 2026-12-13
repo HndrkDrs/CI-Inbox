@@ -185,16 +185,15 @@ class ThreadManager implements ThreadManagerInterface
      */
     private function extractParticipants(ParsedEmail $email): array
     {
-        $participants = [$email->from];
-        
-        foreach ($email->to as $to) {
-            $participants[] = $to;
+        $participants = [];
+        foreach ([[$email->from], $email->to, $email->cc] as $addresses) {
+            foreach ($addresses as $address) {
+                if (!empty($address['email'])) {
+                    $participants[] = $address['email'];
+                }
+            }
         }
-        
-        foreach ($email->cc as $cc) {
-            $participants[] = $cc;
-        }
-        
+
         return array_values(array_unique($participants));
     }
     

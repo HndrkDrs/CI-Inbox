@@ -29,8 +29,15 @@ jobs:
           composer dump-autoload 2>&1 | tee autoload.log
           ! grep -q "does not comply with psr-4" autoload.log
 
+      - name: Lint PHP (syntax)
+        run: find src database scripts tests -name '*.php' -not -path '*/vendor/*' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+
       - name: Lint JavaScript
         run: for f in src/public/assets/js/*.js src/public/assets/js/modules/*.js src/public/sw.js; do node --check "$f"; done
 
       - name: PHPUnit
         run: vendor/bin/phpunit
+
+      - name: PHPStan
+        if: matrix.php == '8.3'
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G

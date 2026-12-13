@@ -258,20 +258,9 @@ http://ci-inbox.local/webcron/poll?api_key=dev-secret-key-12345
 
 ## Testing
 
-### Manual Test Script
+Automatisierte Tests laufen mit PHPUnit vom Projekt-Root aus (`composer test`):
 
-**File:** `tests/manual/webcron-poll-test.php`
-
-```bash
-# Run test
-php tests/manual/webcron-poll-test.php
-```
-
-**Tests:**
-1. ✓ Get webcron status (no auth)
-2. ✓ Poll without API key (should fail with 401)
-3. ✓ Poll with valid API key (full sync)
-4. ✓ Poll single account
+- `tests/unit/Services/CronWebhookTokenTest.php` (Token-Prüfung); im Betrieb zeigt Admin > Cron jeden Lauf
 
 ---
 

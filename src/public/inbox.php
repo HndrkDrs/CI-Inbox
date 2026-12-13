@@ -3,47 +3,19 @@
  * Dashboard - Main Inbox View
  */
 
-require_once __DIR__ . '/../core/session.php';
-ci_session_start();
+require_once __DIR__ . '/../bootstrap/page.php';
 
-// Generate CSRF token if not exists
-if (!isset($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
-
-// Check authentication
-if (!isset($_SESSION['user_id']) || !isset($_SESSION['user_email'])) {
-    header('Location: /login.php');
-    exit;
-}
-
-// Load dependencies
-require_once __DIR__ . '/../../vendor/autoload.php';
-require_once __DIR__ . '/../config/version.php';
-require_once __DIR__ . '/../config/i18n.php';
-
-use CiInbox\Core\Container;
 use CiInbox\App\Models\Thread;
-use CiInbox\App\Models\User;
 use CiInbox\App\Models\ImapAccount;
 
-// Initialize database connection via Container
-$container = Container::getInstance();
-$container->get('database'); // This bootstraps Eloquent
-
-// Get current user settings
-$currentUser = User::where('email', $_SESSION['user_email'])->first();
+$currentUser = ci_require_user();
 $userSettings = [
     'signature' => $currentUser->signature ?? null,
     'auto_archive_hours' => $currentUser->auto_archive_hours ?? 72
 ];
 
-// Initialize i18n with user's language preference
-$_SESSION['user_lang'] = $currentUser->language ?? 'de';
-i18n_init();
-
 // Check if user has personal IMAP account configured
-$hasPersonalImap = ImapAccount::where('user_id', $currentUser->id ?? null)
+$hasPersonalImap = ImapAccount::where('user_id', $currentUser->id)
     ->where('is_active', 1)
     ->exists();
 
@@ -60,33 +32,18 @@ $threads = Thread::with(['emails', 'labels', 'assignedUsers'])
 foreach ($threads as $thread) {
     $senders = $thread->emails->map(function($email) {
         $name = $email->from_name ?: $email->from_email;
-        $initials = strtoupper(substr($name, 0, 1));
-        if (str_contains($name, ' ')) {
-            $parts = explode(' ', $name);
-            $initials = strtoupper(substr($parts[0], 0, 1) . substr(end($parts), 0, 1));
-        }
         return [
             'email' => $email->from_email,
             'name' => $name,
-            'initials' => $initials
+            'initials' => ci_initials($name)
         ];
     })->unique('email')->values();
     
     $thread->senders = $senders;
 }
 
-?>
-<?php
-// Same initials as on the settings pages: "Demo User" -> "DU"
-$__name = trim((string) ($_SESSION['user_name'] ?? ''));
-if ($__name !== '' && str_contains($__name, ' ')) {
-    $__parts = preg_split('/\s+/', $__name);
-    $currentUserInitials = mb_strtoupper(mb_substr($__parts[0], 0, 1) . mb_substr(end($__parts), 0, 1));
-} elseif ($__name !== '') {
-    $currentUserInitials = mb_strtoupper(mb_substr($__name, 0, 2));
-} else {
-    $currentUserInitials = mb_strtoupper(mb_substr((string) ($_SESSION['user_email'] ?? '?'), 0, 2));
-}
+
+$currentUserInitials = ci_initials($currentUser->name, $currentUser->email);
 ?>
 <!DOCTYPE html>
 <html lang="<?= i18n_lang() ?>" data-user-theme="<?= htmlspecialchars($themeMode) ?>">
@@ -518,6 +475,7 @@ window.currentUser = {
                     <?php endif; ?>                    <div class="c-user-dropdown__divider"></div>
                     
                     <form method="POST" action="/logout.php" style="margin: 0;">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(ci_csrf_token()) ?>">
                         <button type="submit" class="c-user-dropdown__item c-user-dropdown__item--danger">
                             <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
                                 <path fill-rule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 001 1h12a1 1 0 001-1V4a1 1 0 00-1-1H3zm11 4.414l-4.293 4.293a1 1 0 01-1.414 0L4 7.414 5.414 6l3.293 3.293L13.586 6 15 7.414z" clip-rule="evenodd"/>
@@ -656,7 +614,7 @@ window.currentUser = {
                 <!-- Thread List (Left Panel) -->
                 <div class="c-inbox__thread-list">
                     <div class="c-thread-list">
-                    <?php if (empty($threads)): ?>
+                    <?php if ($threads->isEmpty()): ?>
                         <div class="c-empty-state">
                             <svg width="64" height="64" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/>
@@ -744,17 +702,13 @@ window.currentUser = {
                                                 <?php foreach ($thread->assignedUsers as $user): ?>
                                                     <?php
                                                     $name = $user->name ?? $user->email;
-                                                    $initials = strtoupper(substr($name, 0, 1));
-                                                    if (str_contains($name, ' ')) {
-                                                        $parts = explode(' ', $name);
-                                                        $initials = strtoupper(substr($parts[0], 0, 1) . substr(end($parts), 0, 1));
-                                                    }
+                                                    $initials = ci_initials($name);
                                                     // Use avatar_color from database (with fallback)
                                                     $colorNum = $user->avatar_color ?? (($user->id % 8) + 1);
                                                     $colorClass = "c-avatar--color-{$colorNum}";
                                                     ?>
                                                     <div class="c-avatar c-avatar--xs <?= $colorClass ?>" title="<?= htmlspecialchars($name) ?>">
-                                                        <?= $initials ?>
+                                                        <?= htmlspecialchars($initials) ?>
                                                     </div>
                                                 <?php endforeach; ?>
                                             </div>

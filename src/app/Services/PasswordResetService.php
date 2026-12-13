@@ -7,6 +7,7 @@ namespace CiInbox\App\Services;
 use CiInbox\App\Models\User;
 use Psr\Log\LoggerInterface;
 use CiInbox\Modules\Smtp\SmtpClientInterface;
+use CiInbox\Modules\Smtp\EmailMessage;
 use CiInbox\Modules\Smtp\SmtpConfig;
 
 /**
@@ -155,16 +156,17 @@ class PasswordResetService
         $htmlBody = $this->buildResetEmailHtml($user->name ?? $user->email, $resetUrl);
         $textBody = $this->buildResetEmailText($user->name ?? $user->email, $resetUrl);
 
-        // Configure SMTP client
-        $this->smtpClient->configure($this->smtpConfig);
-        
-        // Send email
-        $this->smtpClient->send(
-            $user->email,
-            $subject,
-            $htmlBody,
-            $textBody
-        );
+        $this->smtpClient->connect($this->smtpConfig);
+        try {
+            $this->smtpClient->send(new EmailMessage(
+                subject: $subject,
+                bodyText: $textBody,
+                bodyHtml: $htmlBody,
+                to: [['email' => $user->email, 'name' => $user->name ?? '']]
+            ));
+        } finally {
+            $this->smtpClient->disconnect();
+        }
     }
 
     /**

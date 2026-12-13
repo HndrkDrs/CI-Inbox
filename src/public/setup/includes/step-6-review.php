@@ -56,34 +56,12 @@ function handleStep6Submit(array $sessionData): void
         $capsule->setAsGlobal();
         $capsule->bootEloquent();
         
-        // Run migrations
-        $migrationsPath = $projectRoot . '/database/migrations';
-        $migrations = glob($migrationsPath . '/*.php');
-        sort($migrations);
-
-        // Disable foreign key checks for the duration of migrations
-        $pdo->exec("SET FOREIGN_KEY_CHECKS=0;");
-        $capsule->getConnection()->getPdo()->exec("SET FOREIGN_KEY_CHECKS=0;");
-        
-        try {
-            foreach ($migrations as $migration) {
-                $migrationInstance = require $migration;
-                if (is_object($migrationInstance) && method_exists($migrationInstance, 'up')) {
-                    $migrationInstance->up();
-                } elseif (is_callable($migrationInstance)) {
-                    // For migrations that return a closure
-                    $migrationInstance();
-                }
-            }
-        } finally {
-            // Re-enable foreign key checks after migrations
-            $pdo->exec("SET FOREIGN_KEY_CHECKS=1;");
-            $capsule->getConnection()->getPdo()->exec("SET FOREIGN_KEY_CHECKS=1;");
-        }
+        // Run migrations (same runner as `php database/migrate.php`)
+        (new \CiInbox\Core\MigrationRunner($projectRoot . '/database/migrations'))->run();
         
         // Create admin user
         $passwordHash = password_hash($sessionData['admin_password'], PASSWORD_BCRYPT);
-        $avatarColor = '#' . substr(md5($sessionData['admin_email']), 0, 6);
+        $avatarColor = 1; // users.avatar_color is a palette index 1-8
         
         $stmt = $pdo->prepare("INSERT INTO users (name, email, password_hash, role, avatar_color, created_at, updated_at) 
                               VALUES (?, ?, ?, 'admin', ?, NOW(), NOW())");
@@ -123,7 +101,7 @@ function handleStep6Submit(array $sessionData): void
             ]);
         }
         
-        // Create default IMAP account (system-wide)
+        // Shared team inbox account (the one the webcron imports; Admin > IMAP)
         $imapPassword = $sessionData['imap_password_encrypted'] ?? null;
 
         // Validate password is not null/empty before encryption
@@ -136,8 +114,8 @@ function handleStep6Submit(array $sessionData): void
         $stmt = $pdo->prepare("
             INSERT INTO imap_accounts (
                 user_id, email, imap_host, imap_port, imap_username,
-                imap_password_encrypted, imap_encryption, is_default, is_active, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, NOW(), NOW())
+                imap_password_encrypted, imap_encryption, is_default, is_shared, is_active, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, 1, NOW(), NOW())
         ");
         $stmt->execute([
             $adminId,
@@ -175,6 +153,10 @@ function handleStep6Submit(array $sessionData): void
         $stmt->execute(['app_name', 'CI-Inbox']);
         $stmt->execute(['threads_per_page', '25']);
         $stmt->execute(['email_retention_days', '0']);
+
+        // Webcron token, so mail import can be scheduled right away
+        $webcronToken = bin2hex(random_bytes(32));
+        $stmt->execute(['cron.webhook_token', $webcronToken]);
         
         // Write production .htaccess
         if (!writeProductionHtaccess($projectRoot)) {
@@ -182,8 +164,11 @@ function handleStep6Submit(array $sessionData): void
         }
         
         // STEP 5: Generate and write .env file as LAST step (atomic installation marker)
-        $envContent = generateEnvFile($sessionData);
-        $envContent = str_replace('ENCRYPTION_KEY=', "ENCRYPTION_KEY={$encryptionKey}", $envContent);
+        $https = ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['SERVER_PORT'] ?? '') === '443';
+        // The production .htaccess serves src/public at the site root
+        $basePath = preg_replace('#/src/public$#', '', getBasePath());
+        $appUrl = ($https ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $basePath;
+        $envContent = generateEnvFile($sessionData + ['encryption_key' => $encryptionKey], $appUrl);
         
         // Write .env atomically
         $envPath = $projectRoot . '/.env';
@@ -202,6 +187,7 @@ function handleStep6Submit(array $sessionData): void
         @chmod($envPath, 0600);
         
         $_SESSION['setup_just_completed'] = true;
+        $_SESSION['setup_webcron_url'] = rtrim($appUrl, '/') . '/webcron/poll?token=' . $webcronToken;
         updateSessionStep(7);
         redirectToStep(7);
         

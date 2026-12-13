@@ -1,292 +1,108 @@
-# CI-Inbox: Collaborative IMAP Inbox Management
+# CI-Inbox
 
-**Leichtgewichtige IMAP-Inbox-Verwaltung für kleine autonome Teams (3-7 Personen).**
+**Ein gemeinsames E-Mail-Postfach für kleine Teams (3–7 Personen), z. B. Vereine, Gemeinden und kleine Organisationen.**
 
-CI-Inbox verwandelt gemeinsam genutzte IMAP-Postfächer in kollaborative Aufgaben-Warteschlangen mit klarer Zuständigkeit, internen Notizen und vollständiger Nachvollziehbarkeit – ohne die Komplexität eines Ticketsystems.
+CI-Inbox legt sich über ein bestehendes IMAP-Postfach (etwa `info@verein.de`) und macht daraus eine Aufgabenliste: Wer kümmert sich um welche Mail, was ist erledigt, was muss das Team wissen. Ohne Ticketsystem, ohne eigenen Server: es läuft auf normalem Webhosting mit PHP und MySQL und wird per FTP installiert.
 
-[![Status](https://img.shields.io/badge/Status-M3%20In%20Progress-yellow)](https://github.com/hndrk-fegko/CI-Inbox)
+[![Tests](https://github.com/hndrk-fegko/CI-Inbox/actions/workflows/tests.yml/badge.svg)](https://github.com/hndrk-fegko/CI-Inbox/actions/workflows/tests.yml)
 [![PHP](https://img.shields.io/badge/PHP-8.3%2B-blue)](https://php.net)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 ---
 
-## 🎯 Projektziel
+## Funktionen
 
-CI-Inbox löst das Problem chaotischer Shared-Inbox-Verwaltung für kleine Teams ohne Budget oder Bedarf für komplexe Ticketing-Systeme. Entwickelt für autonome Teams mit flexiblen Arbeitszeiten (z.B. Vereine, Kirchengemeinden, kleine NGOs, Startups).
+**Im Team arbeiten**
+- Mails werden automatisch zu Konversationen (Threads) gruppiert
+- Zuweisen an eine oder mehrere Personen, Status offen / in Arbeit / erledigt
+- Interne Notizen im Thread, die der Absender nie sieht
+- Labels, Suche, Filter und Massenaktionen
+- Antworten und Weiterleiten aus der Inbox, mit persönlichen und globalen Signaturen
+- Persönliche IMAP-Konten für Themen, die nicht ins Team-Postfach gehören
 
-**Kernfunktionen:**
-- ✅ **Thread-basierte E-Mail-Gruppierung** (M1) - Automatische Konversations-Erkennung
-- ✅ **Label-System** (M1) - Flexible Organisation mit System- und Custom-Labels
-- ✅ **IMAP Keywords** (M1 Bonus) - Performance-Optimierung via Server-Keywords
-- ✅ **Automatisches E-Mail-Polling** (M1.5) - Webcron-basiertes Polling
-- ✅ **Thread Management API** (M2.1) - 10 REST-Endpoints für CRUD-Operationen
-- ✅ **Email Send API** (M2.2) - SMTP-Integration für Senden/Antworten/Weiterleiten
-- ✅ **Webhook Integration** (M2.3) - Integration mit externen Systemen
-- ✅ **Handy-App als PWA** - Installierbar auf Android/iOS/Desktop, mobile Einzelscreen-Ansicht, Offline-Seite
-- ✅ **Push-Benachrichtigungen** - Bei neuer Mail und Zuweisung (Web Push/VAPID, ohne Mailinhalt)
-- ⏳ **Interne Notizen** (M3) - Kontext-Weitergabe im Team
-- ⏳ **Persönliche IMAP-Übernahme** (M4) - Für sensible Themen
-- ⏳ **100% Nachvollziehbarkeit** (M4) - Vollständiges Activity-Log
+**Unterwegs**
+- Als App installierbar (PWA) auf Android, iPhone und Desktop
+- Push-Benachrichtigung bei neuer Mail und Zuweisung (nur Absender und Betreff)
 
----
+**Verwaltung**
+- Setup-Wizard im Browser, Datenbank-Updates per Klick in der Admin-Oberfläche
+- Benutzerverwaltung mit Rollen (Admin, Benutzer), Passwort-Reset, Zwei-Faktor-Anmeldung, optional OAuth-Login
+- E-Mail-Abruf per Webcron (kein Cronjob beim Hoster nötig)
+- Backups, Systemzustand, Logs, Webhooks für externe Systeme
+- Deutsch und Englisch, helles und dunkles Design
 
-## 🎉 Milestones M0, M1 & M2 COMPLETED!
-
-**Stand:** 18. November 2025
-
-### ✅ M0 Foundation (4h)
-- Logger, Config, Encryption, Database, Core Infrastructure
-
-### ✅ M1 IMAP Core (~11h)
-- IMAP-Client mit 18 Methoden (inkl. Keywords)
-- E-Mail-Parser (HTML, Plain Text, Attachments)
-- Thread-Manager (Message-ID, References, Subject-Matching)
-- Label-Manager (System + Custom Labels)
-- Webcron-Polling-Dienst (API Key + IP Whitelist auth)
-- Production Setup-Wizard mit Certificate Auto-Discovery
-- Graceful Degradation (funktioniert mit/ohne Keyword-Support)
-
-### ✅ M2 Thread & Email API (~9.5h)
-- Thread Management API (10 Endpoints: CRUD + Advanced Operations)
-- Email Send API (3 Endpoints: Send, Reply, Forward)
-- Webhook Integration (7 Endpoints: Register, Manage, History)
-- SMTP Integration (PHPMailer)
-- HMAC Security für Webhooks
-
-**Testing:**
-- ✅ Mercury IMAP (localhost)
-- ✅ Production IMAP (webhoster.ag)
-- ✅ ~7,000 lines of code (4,200 production + 2,800 tests)
-- ✅ 27 API Endpoints tested
-
-**Next:** M3 - MVP UI (In Progress)
+**Sicherheit**
+- IMAP/SMTP-Passwörter AES-256-verschlüsselt in der Datenbank
+- HTML-Mails werden bereinigt (HTML Purifier), externe Bilder standardmäßig blockiert
+- CSRF-Schutz, Rate-Limit, sichere Session-Cookies, Security-Header
+- Setup-Wizard sperrt sich nach der Installation
 
 ---
 
-## 📚 Dokumentation
+## Installation
 
-**🆕 Neu bei CI-Inbox?** Starten Sie mit dem [Getting Started Guide](docs/GETTING-STARTED.md)!
+**Auf einem Webspace** (empfohlen für den Betrieb): Release-Paket herunterladen, per FTP hochladen, Domain aufrufen, Wizard folgen. Schritt für Schritt in **[docs/installation.md](docs/installation.md)**, inklusive Webcron, App-Installation und Updates.
 
-Die vollständige Entwicklerdokumentation finden Sie in `docs/dev/`:
+Voraussetzungen: PHP 8.3+ mit `imap`, `pdo_mysql`, `openssl`, `mbstring`, `curl`; MySQL 8 oder MariaDB 10.6; Apache mit `.htaccess`; HTTPS für App und Push.
 
-| Dokument | Beschreibung |
-|----------|--------------|
-| [`GETTING-STARTED.md`](docs/GETTING-STARTED.md) | **Start here!** Schnellstart-Anleitung (5 Min.) |
-| [`vision.md`](docs/dev/vision.md) | Projektziele, Workflows (A/B/C), Anwendungsfälle |
-| [`inventar.md`](docs/dev/inventar.md) | Feature-Liste mit Prioritäten (MUST/SHOULD/COULD) |
-| [`roadmap.md`](docs/dev/roadmap.md) | Entwicklungs-Timeline (M0-M5, 16 Wochen) |
-| [`architecture.md`](docs/dev/architecture.md) | Technische Architektur, Datenmodell, Sicherheit |
-| [`codebase.md`](docs/dev/codebase.md) | Entwicklungsumgebung, Code-Konventionen, Testing |
-| [`PROJECT-STATUS.md`](docs/dev/PROJECT-STATUS.md) | Aktueller Projektstatus |
-
----
-
-## 🚀 Quick Start
-
-### Voraussetzungen
-- PHP 8.3+
-- Composer 2.5+
-- MySQL 8.0+ / MariaDB 10.6+
-- Apache 2.4+ / Nginx 1.18+
-
-### Installation
+**Lokal zum Entwickeln:**
 
 ```bash
-# 1. Repository klonen
-git clone https://github.com/hndrk-fegko/CI-Inbox.git ci-inbox
-cd ci-inbox
-
-# 2. Dependencies installieren
 composer install
-
-# 3. Environment konfigurieren
-cp .env.example .env
-# Bearbeiten Sie .env mit Ihren Datenbank-Credentials
-# Generieren Sie einen Encryption-Key: php -r "echo bin2hex(random_bytes(32));"
-
-# 4. Datenbank einrichten
-mysql -u root -p -e "CREATE DATABASE ci_inbox CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+cp .env.example .env            # DB-Zugang und ENCRYPTION_KEY eintragen
 php database/migrate.php
-
-# 5. Development-Server starten (Router bildet .htaccess nach)
+php database/seed-test-data.php # Login: demo@ci-inbox.local / demo123
 php -S localhost:8080 -t src/public scripts/dev-router.php
-
-# Optional: Testdaten (Login demo@ci-inbox.local / demo123)
-php database/seed-test-data.php
 ```
 
-Service Worker und Push funktionieren lokal über `http://localhost`, in Produktion nur über HTTPS (siehe [DEPLOYMENT.md](DEPLOYMENT.md), Schritt 7).
-
-**Oder mit XAMPP/Apache:**
-- DocumentRoot auf `src/public/` zeigen lassen
-- Virtual Host einrichten (z.B. `http://myproject.local`)
-  - vHost-Datei erstellen
-  - Domain in Windows `hosts`-Datei eintragen
-
-**📖 Detaillierte Installationsanleitung:** Siehe [`docs/dev/codebase.md`](docs/dev/codebase.md) → Abschnitt 2
+Mehr in **[docs/development.md](docs/development.md)**.
 
 ---
 
-## 🏗️ Technologie-Stack
+## Technik
 
-**Backend:**
-- **PHP 8.3+** mit modernen Features (Property Promotion, Enums, Union Types)
-- **Slim Framework 4** - Leichtgewichtiges HTTP-Framework
-- **Eloquent ORM** (Standalone) - Datenbankabstraktion ohne Laravel
-- **Monolog** - PSR-3 konformes Logging
-- **PHP-DI** - Dependency Injection Container
-
-**Frontend:**
-- **Vanilla JavaScript (ES6+)** - Kein Framework-Lock-in
-- **Bootstrap 5** - Responsives UI-Framework
-- **Quill.js** - Rich-Text-Editor (geplant)
-
-**Datenbank:**
-- **MySQL 8.0+** / **MariaDB 10.6+** mit utf8mb4
-
-**Sicherheit:**
-- **AES-256-CBC** - Verschlüsselung sensibler Daten
-- **HTML Purifier** - XSS-Schutz
-- **Prepared Statements** - SQL Injection Prevention
-
-**Deployment:**
-- Shared Hosting kompatibel (kein Node.js/Build-Step erforderlich)
-- `.htaccess` Support für Apache
-- Nginx-Konfiguration verfügbar
-
-**Begründung der Technologie-Wahl:** Siehe [`docs/dev/architecture.md`](docs/dev/architecture.md) → Abschnitt 1.3
-
----
-
-## 📦 Projektstruktur
+| | |
+|---|---|
+| Backend | PHP 8.3, Slim 4, Eloquent (ohne Laravel), PHP-DI, Monolog |
+| Mail | ImapEngine (reines PHP, kein ext-imap) zum Abrufen, PHPMailer zum Senden |
+| Frontend | Vanilla JavaScript und CSS, kein Build-Schritt, keine CDNs |
+| Datenbank | MySQL 8 / MariaDB 10.6, utf8mb4 |
+| Qualität | PHPUnit, PHPStan, GitHub Actions auf PHP 8.3–8.5 |
 
 ```
-ci-inbox/
-├── src/
-│   ├── core/              # Kern-System (Application, Container)
-│   ├── modules/           # Wiederverwendbare Module (logger, imap, etc.)
-│   ├── app/               # Anwendungs-Code (Controllers, Services, Repositories)
-│   ├── public/            # Web-Root (DocumentRoot hier setzen!)
-│   ├── views/             # Templates
-│   └── config/            # Konfigurationsdateien
-├── docs/
-│   ├── dev/               # Entwickler-Dokumentation
-│   ├── admin/             # Admin/Deployment-Docs
-│   └── user/              # User-Guides (später)
-├── tests/                 # Test-Suite (Unit, Integration, E2E)
-├── data/                  # Runtime-Daten (nicht im Git)
-├── logs/                  # Log-Dateien (nicht im Git)
-├── scripts/               # CLI-Skripte (Setup, Cron)
-├── .env.example           # Environment-Template
-└── composer.json          # PHP-Dependencies
+src/
+├── app/          Controller, Services, Repositories, Models, Middleware
+├── core/         Application, Container, MigrationRunner
+├── modules/      config, encryption, imap, label, logger, smtp, theme, webcron
+├── bootstrap/    Datenbank und gemeinsamer Start für PHP-Seiten
+├── config/       DI-Container, Sprachen, App-Konfiguration
+├── routes/       api.php, web.php, webcron.php
+├── views/        Partials und Admin-Tabs
+└── public/       Webroot: index.php (API), Seiten, setup/, assets/
+database/         Migrationen, migrate.php, Demo-Daten
+docs/             Installation, Entwicklung, Architektur
+tests/unit/       PHPUnit
 ```
 
 ---
 
-## 🧪 Testing
+## Dokumentation
 
-```bash
-# Standalone Modul-Tests
-php src/modules/imap/tests/mercury-quick-test.php
-php src/modules/imap/tests/setup-autodiscover.php
-
-# Unit Tests (SQLite in-memory, keine Datenbank nötig)
-./vendor/bin/phpunit
-```
-
-**Testing-Strategie:** Siehe [`docs/dev/codebase.md`](docs/dev/codebase.md) → Abschnitt 10.2
-
-**Detaillierter Entwicklungs-Status:** Siehe [`docs/dev/roadmap.md`](docs/dev/roadmap.md)
+| | |
+|---|---|
+| [docs/installation.md](docs/installation.md) | Installation auf Webhosting, Webcron, PWA, Updates, Fehlersuche |
+| [docs/development.md](docs/development.md) | Lokale Entwicklung, Tests, wo was hingehört |
+| [docs/admin/admin-settings-guide.md](docs/admin/admin-settings-guide.md) | Die Admin-Oberfläche |
+| [docs/dev/architecture.md](docs/dev/architecture.md) | Architektur, Request-Flow, Sicherheit, Datenmodell |
+| [docs/dev/ARCHITECTURE-MAP.md](docs/dev/ARCHITECTURE-MAP.md) | Karte aller Programmteile und offene Baustellen |
+| [docs/dev/api.md](docs/dev/api.md) | REST-API |
+| [docs/dev/vision.md](docs/dev/vision.md) | Ziele und Arbeitsabläufe |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Mitmachen |
 
 ---
 
-## 🔒 Sicherheit
+## Lizenz und Kontakt
 
-CI-Inbox implementiert mehrere Sicherheitsebenen:
+MIT-Lizenz, siehe [LICENSE](LICENSE). Verwendete Bibliotheken und ihre Lizenzen: [docs/LICENSE-COMPLIANCE.md](docs/LICENSE-COMPLIANCE.md).
 
-- **Verschlüsselung:** AES-256-CBC für sensible Daten (IMAP-Passwörter)
-- **XSS-Schutz:** HTML Purifier für E-Mail-Content
-- **CSRF-Schutz:** Token-basierte Absicherung (geplant M3)
-- **SQL Injection:** Eloquent ORM mit Prepared Statements
-- **Session-Security:** Sichere Session-Verwaltung (geplant M3)
-- **Webhook-Security:** HMAC-SHA256 Signaturverifizierung
-
-**Sicherheitslücke melden:**  
-Bitte senden Sie Sicherheitsprobleme vertraulich an [hendrik.dreis@feg-koblenz.de](mailto:hendrik.dreis@feg-koblenz.de).
-
-Mehr Details: [`docs/dev/architecture.md`](docs/dev/architecture.md) → Abschnitt 5 (Security)
-
----
-
-## 🤝 Contributing
-
-Contributions sind willkommen! Siehe [CONTRIBUTING.md](CONTRIBUTING.md) für ausführliche Guidelines.
-
-**Kurzanleitung:**
-1. Repository forken
-2. Feature-Branch erstellen (`git checkout -b feature/mein-feature`)
-3. Änderungen committen (`git commit -m 'feat(scope): Beschreibung'`)
-4. Branch pushen (`git push origin feature/mein-feature`)
-5. Pull Request erstellen
-
-**Code-Standards:**  
-- PSR-12 Coding Style
-- Strict Types in allen PHP-Dateien
-- Vollständiges Logging aller Operationen
-- Layer-Abstraktion (Service → Repository Pattern)
-- Klare, strukturierte Dateien mit verständlichen Änderungen
-- **KI-Einsatz erlaubt** - Projekt wurde mit KI-Unterstützung entwickelt
-
-Weitere Details: [`docs/dev/codebase.md`](docs/dev/codebase.md) → Abschnitt 4
-
----
-
-## 📝 Lizenz
-
-MIT License - Siehe [LICENSE](LICENSE) für Details.
-
-Copyright (c) 2025 Hendrik Dreis
-
----
-
-## 👥 Team & Entwicklung
-
-**Hauptentwickler:**  
-Hendrik Dreis ([hendrik.dreis@feg-koblenz.de](mailto:hendrik.dreis@feg-koblenz.de))
-
-**KI-Unterstützung:**  
-GitHub Copilot
-
----
-
-## 📦 Open Source Dependencies
-
-CI-Inbox nutzt folgende Open-Source-Bibliotheken:
-
-| Bibliothek | Lizenz | Verwendung |
-|------------|--------|------------|
-| Slim Framework | MIT | HTTP Routing & Middleware |
-| Eloquent ORM | MIT | Datenbank-Abstraktionsschicht |
-| Monolog | MIT | Logging (PSR-3) |
-| PHP-DI | MIT | Dependency Injection Container |
-| PHPMailer | LGPL 2.1+ | E-Mail-Versand (SMTP) |
-| HTML Purifier | LGPL 2.1+ | XSS-Schutz |
-| phpdotenv | BSD-3-Clause | Umgebungsvariablen |
-| Sabre/DAV | BSD-3-Clause | WebDAV/CardDAV (geplant) |
-| Bootstrap 5 | MIT | Frontend-Framework (via CDN) |
-
-Alle Lizenzen sind MIT-kompatibel.
-
----
-
-## 📧 Kontakt & Support
-
-**Fragen oder Probleme?**
-- 📖 Konsultieren Sie die [Dokumentation](docs/dev/)
-- 🐛 Öffnen Sie ein [Issue](https://github.com/hndrk-fegko/CI-Inbox/issues)
-- 💬 Kontakt: [hendrik.dreis@feg-koblenz.de](mailto:hendrik.dreis@feg-koblenz.de)
-
----
-
-**Hinweis:** Dieses Projekt folgt den Prinzipien aus `basics.txt` (Layer-Abstraktion, Logging-First, Modulare Architektur).
+Copyright (c) 2025 Hendrik Dreis. Fragen und Fehler bitte als [Issue](https://github.com/hndrk-fegko/CI-Inbox/issues); Sicherheitsprobleme vertraulich an [hendrik.dreis@feg-koblenz.de](mailto:hendrik.dreis@feg-koblenz.de).

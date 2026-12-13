@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace CiInbox\App\Services;
 
 use CiInbox\Modules\Logger\LoggerInterface;
+use CiInbox\Core\MigrationRunner;
 use Illuminate\Database\Capsule\Manager as DB;
 
 class DatabaseAdminService
@@ -324,59 +325,53 @@ class DatabaseAdminService
     }
     
     /**
-     * Get migration status
-     * 
-     * @return array
+     * Migration status: applied (newest first) and pending files.
      */
     public function getMigrationStatus(): array
     {
+        $runner = $this->migrationRunner();
+        $pending = $runner->pending();
+
+        $applied = DB::getSchemaBuilder()->hasTable('migrations')
+            ? DB::table('migrations')->orderByDesc('id')->get(['id', 'migration', 'batch'])
+                ->map(fn ($m) => ['id' => $m->id, 'migration' => $m->migration, 'batch' => $m->batch])
+                ->all()
+            : [];
+
+        return [
+            'applied' => $applied,
+            'total_applied' => count($applied),
+            'pending' => count($pending),
+            'pending_files' => $pending,
+            'message' => count($pending) === 0
+                ? 'Database is up to date'
+                : count($pending) . ' pending migration(s)',
+        ];
+    }
+
+    /**
+     * Run pending migrations. Lets admins on FTP-only hosting update the
+     * database after uploading a new version (same as `php database/migrate.php`).
+     *
+     * @return string[] Migrations that were run
+     */
+    public function runMigrations(): array
+    {
+        $this->logger->info('[DatabaseAdmin] Running pending migrations');
+
         try {
-            // Check if migrations table exists
-            $migrationsExist = DB::select("
-                SELECT COUNT(*) as count 
-                FROM information_schema.tables 
-                WHERE table_schema = DATABASE() 
-                AND table_name = 'migrations'
-            ");
-            
-            if (($migrationsExist[0]->count ?? 0) === 0) {
-                return [
-                    'applied' => [],
-                    'total_applied' => 0,
-                    'pending' => 0,
-                    'message' => 'Migrations table not found'
-                ];
-            }
-            
-            // Get applied migrations
-            $migrations = DB::select("SELECT * FROM migrations ORDER BY id DESC");
-            
-            $applied = array_map(function ($m) {
-                return [
-                    'id' => $m->id,
-                    'migration' => $m->migration,
-                    'batch' => $m->batch ?? 1
-                ];
-            }, $migrations);
-            
-            return [
-                'applied' => $applied,
-                'total_applied' => count($applied),
-                'pending' => 0, // Would need to scan migration files
-                'message' => count($applied) . ' migrations applied'
-            ];
-            
-        } catch (\Exception $e) {
-            $this->logger->error('[DatabaseAdmin] Migration status check failed', [
-                'error' => $e->getMessage()
-            ]);
-            
-            return [
-                'applied' => [],
-                'total_applied' => 0,
-                'pending' => 0,
-                'error' => $e->getMessage()
-            ];
+            $ran = $this->migrationRunner()->run();
+        } catch (\Throwable $e) {
+            $this->logger->error('[DatabaseAdmin] Migration failed', ['error' => $e->getMessage()]);
+            throw $e;
         }
+
+        $this->logger->info('[DatabaseAdmin] Migrations finished', ['ran' => $ran]);
+        return $ran;
+    }
+
+    private function migrationRunner(): MigrationRunner
+    {
+        return new MigrationRunner(__DIR__ . '/../../../database/migrations');
     }
 }

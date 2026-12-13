@@ -1,34 +1,19 @@
 {
   "name": "imap",
-  "version": "1.0.0",
-  "description": "IMAP Client Module - PHP wrapper for php-imap extension",
+  "version": "2.0.0",
+  "description": "IMAP client (pure PHP via directorytree/imapengine) and email parser",
   "author": "CI-Inbox Team",
-  "milestone": "M1 Sprint 1.1",
   "dependencies": [
-    "logger",
-    "config"
+    "logger"
   ],
   "requires": {
-    "php": ">=8.1",
-    "extensions": ["imap"]
+    "php": ">=8.3",
+    "extensions": ["openssl", "mbstring"]
   },
   "services": [
-    "ImapClient"
+    "ImapClient",
+    "EmailParser"
   ],
   "hooks": [],
-  "config": "config/imap.config.php",
-  "status": "completed",
-  "tests": {
-    "manual": "tests/manual-test.php"
-  },
-  "features": [
-    "Connection management",
-    "Folder operations",
-    "Message retrieval",
-    "Message operations (read, move, delete)",
-    "Threading support (Message-ID, In-Reply-To, References)",
-    "Attachment metadata",
-    "Error handling with exceptions",
-    "Full logging integration"
-  ]
+  "status": "completed"
 }

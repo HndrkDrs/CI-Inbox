@@ -15,7 +15,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * Handles OAuth authentication flows for any configured provider.
  * Supports custom providers like ChurchTools, Google, Microsoft, etc.
  */
-class OAuthController
+class OAuthController extends Controller
 {
     private OAuthService $oauthService;
     private LoggerInterface $logger;
@@ -80,26 +80,20 @@ class OAuthController
         try {
             $providers = $this->oauthService->getActiveProviders();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'providers' => $providers
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Failed to list OAuth providers', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Failed to load OAuth providers'
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(500);
+            ], 500);
         }
     }
 
@@ -109,8 +103,9 @@ class OAuthController
      */
     public function authorize(Request $request, Response $response, array $args): Response
     {
+        $provider = $args['provider'] ?? '';
+
         try {
-            $provider = $args['provider'] ?? '';
             
             if (empty($provider)) {
                 throw new \Exception('Provider not specified');
@@ -129,7 +124,7 @@ class OAuthController
             
         } catch (\Exception $e) {
             $this->logger->error('OAuth authorization failed', [
-                'provider' => $provider ?? 'unknown',
+                'provider' => $provider ?: 'unknown',
                 'error' => $e->getMessage()
             ]);
             
@@ -146,8 +141,9 @@ class OAuthController
      */
     public function callback(Request $request, Response $response, array $args): Response
     {
+        $provider = $args['provider'] ?? '';
+
         try {
-            $provider = $args['provider'] ?? '';
             $params = $request->getQueryParams();
             
             // Check for error from provider
@@ -195,7 +191,7 @@ class OAuthController
             
         } catch (\Exception $e) {
             $this->logger->error('OAuth callback failed', [
-                'provider' => $provider ?? 'unknown',
+                'provider' => $provider ?: 'unknown',
                 'error' => $e->getMessage()
             ]);
             
@@ -225,32 +221,24 @@ class OAuthController
             
             $provider = $this->oauthService->saveProvider($data);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'provider' => [
                     'id' => $provider->id,
                     'name' => $provider->name,
                     'display_name' => $provider->display_name
                 ]
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(201);
+            ], 201);
             
         } catch (\Exception $e) {
             $this->logger->error('Failed to create OAuth provider', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(400);
+            ], 400);
         }
     }
 
@@ -260,38 +248,33 @@ class OAuthController
      */
     public function updateProvider(Request $request, Response $response, array $args): Response
     {
+        $id = (int) ($args['id'] ?? 0);
+
         try {
-            $id = (int) ($args['id'] ?? 0);
             $data = $request->getParsedBody();
             $data['id'] = $id;
             
             $provider = $this->oauthService->saveProvider($data);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'provider' => [
                     'id' => $provider->id,
                     'name' => $provider->name,
                     'display_name' => $provider->display_name
                 ]
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Failed to update OAuth provider', [
-                'id' => $id ?? 0,
+                'id' => $id,
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(400);
+            ], 400);
         }
     }
 
@@ -301,32 +284,27 @@ class OAuthController
      */
     public function deleteProvider(Request $request, Response $response, array $args): Response
     {
+        $id = (int) ($args['id'] ?? 0);
+
         try {
-            $id = (int) ($args['id'] ?? 0);
             
             $this->oauthService->deleteProvider($id);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'Provider deleted'
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Failed to delete OAuth provider', [
-                'id' => $id ?? 0,
+                'id' => $id,
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(400);
+            ], 400);
         }
     }
 }

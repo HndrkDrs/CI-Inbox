@@ -1,7 +1,7 @@
 # Architektur-Dokumentation: CI-Inbox
 
-**Letzte Aktualisierung:** 15. Juli 2025  
-**Version:** 2.0 (nach Architektur-Überarbeitung)  
+**Letzte Aktualisierung:** 13. Dezember 2026  
+**Version:** 2.1 (Revision: Autowiring, Seiten-Bootstrap, MigrationRunner)  
 **Basis:** Architektur-Audit & Refactoring (Juli 2025), `vision.md`, `basics.txt`  
 **Referenz:** Siehe `ARCHITECTURE-MAP.md` für den vollständigen Audit-Bericht
 
@@ -35,46 +35,49 @@ CI-Inbox ist eine **schlanke Kollaborations-Ebene über bestehenden IMAP-Postfä
 
 | Schicht | Technologie | Anmerkungen |
 |---------|-------------|-------------|
-| **Backend** | PHP 8.1+ | `declare(strict_types=1)`, Constructor Property Promotion |
+| **Backend** | PHP 8.3+ | `declare(strict_types=1)`, Constructor Property Promotion |
 | **Framework** | Slim 4 | PSR-7 HTTP, PSR-15 Middleware, PSR-11 Container |
 | **ORM** | Eloquent Standalone | Active Record, ohne Laravel-Framework |
-| **DI Container** | PHP-DI 7 | Auto-Wiring, Interface-Bindings |
-| **Datenbank** | MySQL 8.0 / MariaDB 10.6+ | 23 Migrations, utf8mb4 |
-| **IMAP** | php-imap Extension | Custom Wrapper mit Graceful Degradation |
+| **DI Container** | PHP-DI 7 | Autowiring, nur Interface-Bindings und Sonderfälle explizit |
+| **Datenbank** | MySQL 8.0 / MariaDB 10.6+ | 27 Migrations (MigrationRunner), utf8mb4 |
+| **IMAP** | directorytree/imapengine | Reines PHP (kein ext-imap), Wrapper `ImapClient` hinter `ImapClientInterface` |
 | **SMTP** | PHPMailer | Via SmtpClientInterface |
 | **Logging** | Monolog | PSR-3 kompatibel, JSON-formatiert |
 | **Frontend** | Vanilla ES6+ JavaScript | IIFE-Module, kein Framework |
 | **CSS** | Custom ITCSS | Unified via `main.css`, Dark/Light Theme |
-| **Rich-Text** | Quill.js | E-Mail-Editor |
+| **PWA/Push** | Service Worker, minishlink/web-push | VAPID-Schlüssel werden automatisch erzeugt |
 
 ### 1.3 Projektstruktur
 
 ```
 CI-Inbox/
 ├── src/
-│   ├── core/                  # Application, Container, HookManager, ModuleLoader
+│   ├── core/                  # Application, Container, Env, MigrationRunner, HookManager, ModuleLoader
 │   ├── modules/               # 8 Standalone-Module (config, encryption, imap, ...)
 │   ├── app/
-│   │   ├── Controllers/       # 19 Controller (HTTP-Handling)
-│   │   ├── Services/          # 22 Services (Business Logic)
+│   │   ├── Controllers/       # 23 Controller, alle erben von Controller (json(), success(), error())
+│   │   ├── Services/          # 27 Services (Business Logic)
 │   │   ├── Repositories/      # 7 Interface/Implementation-Paare
-│   │   ├── Models/            # 14 Eloquent Models
+│   │   ├── Models/            # 15 Eloquent Models
 │   │   ├── Middleware/        # 5 PSR-15 Middleware
 │   │   ├── Observers/         # 2 Model Observers
 │   │   ├── DTOs/              # Data Transfer Objects
 │   │   └── Interfaces/        # Modul-übergreifende Interfaces
-│   ├── bootstrap/             # database.php (Eloquent Capsule)
-│   ├── config/                # container.php (~680 Zeilen, ~55 Bindings)
+│   ├── bootstrap/             # database.php (Eloquent), page.php (Session/Auth für PHP-Seiten)
+│   ├── config/                # container.php (~220 Zeilen, Rest per Autowiring), Sprachdateien
 │   ├── routes/                # api.php, web.php, webcron.php
 │   ├── views/                 # Partials + Admin-Module (PHP Templates)
-│   └── public/                # Entry Point + 10 Standalone-Seiten
+│   └── public/                # index.php (Slim) + PHP-Seiten (inbox, settings, admin, login, ...) + setup/
 │       └── assets/
-│           ├── css/           # ITCSS-Architektur (main.css + 31 Partials)
-│           └── js/            # 16 JS-Dateien (7 root + 9 modules/)
+│           ├── css/           # ITCSS-Architektur (main.css + Partials)
+│           └── js/            # Vanilla JS (root + modules/)
 ├── database/
-│   └── migrations/            # 23 Sequenzielle Migrations (001_–023_)
+│   ├── migrations/            # 27 sequenzielle Migrations (001_–026_)
+│   ├── migrate.php            # CLI: php database/migrate.php [--status]
+│   └── seed-test-data.php     # Demo-Daten für die Entwicklung
+├── scripts/                   # Release-Pakete, verify-installation, maintenance/
 ├── docs/                      # Projekt-Dokumentation
-├── tests/                     # manual/, unit/, integration/, e2e/
+├── tests/unit/                # PHPUnit (SQLite in-memory, keine DB nötig)
 ├── data/                      # Runtime: backups/, cache/, sessions/, uploads/
 ├── logs/                      # Strukturierte JSON-Logs (Rotation 30 Tage)
 └── vendor/                    # Composer Dependencies
@@ -234,12 +237,15 @@ Für Admin-Routen wird zusätzlich `AdminMiddleware` zwischen Auth und CSRF eing
 Browser ──► GET /inbox.php
                 │
                 ▼
-        ┌─────────────────────────┐
-        │  src/public/inbox.php    │
-        │  1. session_start()      │
-        │  2. CSRF-Token generieren│
-        │  3. Auth prüfen (manuell)│
-        │  4. HTML rendern          │
+        ┌──────────────────────────────┐
+        │  src/public/inbox.php         │
+        │  require bootstrap/page.php   │
+        │  1. ci_session_start()        │
+        │  2. ci_csrf_token()           │
+        │  3. ci_require_user()         │
+        │     (Login, 8h-Timeout,       │
+        │      aktiv?, Rolle, Sprache)  │
+        │  4. HTML rendern              │
         │  5. JS lädt (mit CSRF    │
         │     Meta-Tag)            │
         └─────────────────────────┘
@@ -254,16 +260,16 @@ Browser ──► GET /inbox.php
         API-Requests via fetch() ──► Slim API Pipeline (siehe 4.1)
 ```
 
-**Hinweis:** Die 10 Standalone-Seiten (`login.php`, `inbox.php`, `settings.php`, etc.) bypassen den Slim-Router und führen Session-Auth manuell durch. Dies ist die größte bekannte Architektur-Schuld (siehe §12.1).
+**Hinweis:** Die PHP-Seiten (`login.php`, `inbox.php`, `settings.php`, `admin-settings.php`, ...) laufen weiterhin außerhalb des Slim-Routers. Seit der Revision (Dez. 2026) teilen sie sich aber `src/bootstrap/page.php` statt jeweils eigener Session-/Auth-Logik: `ci_require_user(admin: true)` für Admin-Seiten, `ci_redirect_if_logged_in()` für Login-Seiten, `ci_end_session()` beim Logout.
 
 ### 4.3 Webcron-Flow (E-Mail-Polling)
 
 ```
 Externer Cron-Dienst
         │
-        ▼ POST /webhooks/poll-emails?token=SECRET
+        ▼ GET /webcron/poll?token=SECRET
         │
-  Token-Validierung (CRON_SECRET_TOKEN)
+  Token-Validierung (Admin > Cron bzw. WEBCRON_API_KEY, hash_equals)
         │
   WebcronManager->pollAllAccounts()
         │
@@ -286,7 +292,14 @@ Externer Cron-Dienst
 
 ### 5.1 Container-Konfiguration
 
-Definiert in `src/config/container.php` (~680 Zeilen, ~55 Bindings).
+Definiert in `src/config/container.php` (~220 Zeilen). PHP-DI baut Controller und Services per **Autowiring** aus den Typ-Hints der Konstruktoren. Einen Eintrag braucht eine Klasse nur, wenn
+
+- ein Interface auf eine Implementierung zeigen muss (§5.2),
+- der Konstruktor Werte bekommt, die keine Services sind (Pfade, Zahlen, Config-Arrays),
+- der Aufbau Logik braucht (SMTP-Settings aus der DB, Health-Module, VAPID-Subject), oder
+- ein **optionaler** Parameter (`?Foo $foo = null`) gefüllt werden soll: PHP-DI lässt solche Parameter sonst leer.
+
+`tests/unit/ContainerDefinitionsTest.php` baut jeden Controller einmal; eine fehlende Bindung fällt dort auf.
 
 ### 5.2 Interface-Bindings
 
@@ -314,19 +327,23 @@ Alle 17 Interface→Implementation-Bindings:
 
 ### 5.3 Service-Registrierungen
 
-Alle Services werden mit expliziten Factory-Closures registriert. Dependencies werden via `$container->get()` aufgelöst:
+Neue Services und Controller brauchen normalerweise **keinen** Eintrag. Beispiele für die Sonderfälle:
 
 ```php
-ThreadApiService::class => function ($container) {
-    return new ThreadApiService(
-        $container->get(ThreadRepositoryInterface::class),  // Interface!
-        $container->get(EmailRepositoryInterface::class),
-        $container->get(NoteRepositoryInterface::class),
-        $container->get(LoggerService::class),
-        $container->get(WebhookService::class)
-    );
-},
+// Interface -> Implementierung
+Repositories\ThreadRepositoryInterface::class => get(Repositories\ThreadRepository::class),
+
+// Optionaler Parameter, den PHP-DI sonst leer ließe
+Services\ThreadApiService::class => autowire()
+    ->constructorParameter('webhookService', get(Services\WebhookService::class)),
+
+// Skalare Konstruktor-Werte
+RateLimitMiddleware::class => autowire()
+    ->constructorParameter('maxRequests', 100)
+    ->constructorParameter('windowSeconds', 60),
 ```
+
+Routen in `src/routes/api.php` zeigen direkt auf Controller-Methoden (`[ThreadController::class, 'show']`); Slim holt den Controller aus dem Container.
 
 ---
 
@@ -704,11 +721,11 @@ function asset_version(): string {
 ### 9.3 Webcron-Authentifizierung
 
 ```
-POST /webhooks/poll-emails?token=CRON_SECRET_TOKEN
+GET /webcron/poll?token=TOKEN
 ```
+- Ein Token: in Admin > Cron erzeugt (`system_settings`, `cron.webhook_token`) oder `WEBCRON_API_KEY` in `.env`. Es gibt bewusst keinen Default.
 - Token-Vergleich via `hash_equals()` (Timing-Attack-sicher)
-- In `Application.php` registriert (nicht im Slim-Middleware-Stack)
-- Optional: IP-Whitelist via `.env`
+- Optional: IP-Whitelist via `WEBCRON_ALLOWED_IPS`
 
 ### 9.4 Zwei-Faktor-Authentifizierung
 
@@ -771,7 +788,7 @@ POST /webhooks/poll-emails?token=CRON_SECRET_TOKEN
 
 ### 10.2 Migrations
 
-23 sequenzielle Migrations in `database/migrations/` (001_ bis 023_):
+27 sequenzielle Migrations in `database/migrations/` (001_ bis 026_). `src/core/MigrationRunner.php` führt sie aus und merkt sich erledigte Dateien in der Tabelle `migrations` (Laravel-kompatibel). Derselbe Runner läuft im Setup-Wizard, per CLI und über **Admin > Database > Run database update** (für Hosting ohne Shell).
 
 | Migration | Tabelle/Aktion |
 |-----------|---------------|
@@ -784,9 +801,14 @@ POST /webhooks/poll-emails?token=CRON_SECRET_TOKEN
 | 021 | OAuth + Password Reset |
 | 022 | Two-Factor Authentication |
 | 023 | Labels Schema-Patch |
+| 024 | push_subscriptions (PWA) |
+| 025 | labels.display_order |
+| 026 | Rolle `agent` → `user` |
 
-**Ausführen:** `php database/migrate.php`  
-**Prüfen:** `php database/check-migrations.php`
+**Ausführen:** `php database/migrate.php` oder Admin > Database  
+**Prüfen:** `php database/migrate.php --status`
+
+Neue Migrationen bitte idempotent schreiben (`hasTable`/`hasColumn` prüfen) und als `return new class { public function up(): void {...} };`.
 
 ### 10.3 Performance-Indizes
 
@@ -805,76 +827,74 @@ POST /webhooks/poll-emails?token=CRON_SECRET_TOKEN
 
 ### 11.1 Shared-Hosting-Setup
 
-```
-Webspace/
-├── public_html/ci-inbox/      ← DocumentRoot
-│   ├── index.php              ← Entry Point (Slim)
-│   ├── .htaccess              ← Rewrite + Security Headers
-│   ├── login.php, inbox.php   ← Standalone-Seiten
-│   └── assets/                ← CSS/JS/Images
-│
-├── (außerhalb DocumentRoot)
-│   ├── src/                   ← Application Code
-│   ├── data/                  ← Runtime-Daten
-│   ├── logs/                  ← Strukturierte Logs
-│   ├── .env                   ← Konfiguration (NICHT in Git!)
-│   └── vendor/                ← Composer Dependencies
-```
+Ideal zeigt die DocumentRoot auf `src/public/`. Wo das nicht geht (z. B. IONOS Basic), liegt das ganze Projekt im Webspace und die Root-`.htaccess` leitet intern auf `src/public/` um und sperrt alles andere (`vendor/`, `data/`, `logs/`, `.env`, ...). Der Setup-Wizard schreibt diese `.htaccess` am Ende der Installation. Details: [`docs/installation.md`](../installation.md).
 
 ### 11.2 Webcron-Setup
 
-Externer Cron-Dienst (z.B. cronjob.de) ruft periodisch auf:
+Externer Cron-Dienst (z. B. cron-job.org) ruft periodisch auf:
 ```
-POST https://ci-inbox.example.com/webhooks/poll-emails?token=SECRET
-Intervall: 5–15 Minuten
-Timeout: 30 Sekunden
+GET https://ci-inbox.example.com/webcron/poll?token=TOKEN
+Intervall: 5 Minuten
 ```
+Die fertige URL steht in Admin > Cron.
 
 ### 11.3 Umgebungsvariablen (.env)
 
-Wichtige Keys:
+Vollständige Liste mit Kommentaren: [`.env.example`](../../.env.example). Gelesen werden sie von `ConfigService` (phpdotenv-Syntax) und über `CiInbox\Core\Env::get()`.
 ```env
-APP_ENV=production|development
-APP_DEBUG=false|true
-APP_BASE_PATH=/ci-inbox
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://inbox.example.org
 
 DB_HOST=localhost
 DB_DATABASE=ci_inbox
 DB_USERNAME=...
 DB_PASSWORD=...
 
-ENCRYPTION_KEY=<64 hex chars>
-CRON_SECRET_TOKEN=<64 hex chars>
+ENCRYPTION_KEY=<64 hex chars oder base64>
+SMTP_HOST=...   # Admin > SMTP hat Vorrang
+LOG_LEVEL=info  # Admin > Logger hat Vorrang
 ```
 
 ---
 
 ## 12. Bekannte Architektur-Schulden
 
-Dokumentiert in `ARCHITECTURE-MAP.md` §22. Stand: Juli 2025 — 16 von 18 identifizierten Problemen behoben.
+Dokumentiert in `ARCHITECTURE-MAP.md` §22. Stand: Dezember 2026.
 
-> **DI-Entkopplung (Juli 2025):** Alle 23 Services und 7 Controllers nutzen ausschließlich Interfaces in Konstruktoren. Container.php: ~65 Bindings auf Interface-Keys migriert. Siehe ARCHITECTURE-MAP.md §22.4 J-N.
-
-### 12.1 Offen — Kritisch
-
-| # | Problem | Beschreibung | Impact |
-|---|---------|-------------|--------|
-| 1 | **10 Standalone-Seiten bypassen Slim** | `login.php`, `inbox.php`, etc. führen Session-Auth manuell durch | Duplizierte Auth-Logik, kein zentrales Routing, kein Middleware-Stack für HTML-Seiten |
-
-**Empfehlung:** Langfristig alle Seiten durch Slim-Routen mit Twig/PHP-Templates ersetzen.
-
-### 12.2 Offen — Mittel
+### 12.1 Offen — Mittel
 
 | # | Problem | Beschreibung |
 |---|---------|-------------|
-| 9 | **JS-Module als `window.*` Globals** | Kein ES Module System, Namespace-Kollisionsrisiko |
-| 11 | **Bootstrap 5.3 CDN auf user-management.php** | Einzige Seite mit externem CSS-Framework |
+| 1 | **PHP-Seiten außerhalb von Slim** | Teilen sich seit Dez. 2026 `bootstrap/page.php` (keine duplizierte Auth-Logik mehr), laufen aber nicht durch den Middleware-Stack. Langfristig: Slim-Routen + Templates. |
+| 9 | **JS-Module als `window.*` Globals** | Kein ES-Module-System, Namespace-Kollisionsrisiko |
 
-### 12.3 Offen — Niedrig
+### 12.2 Offen — Niedrig
 
-| # | Problem | Beschreibung |
-|---|---------|-------------|
-| 18 | **Leere Test-Verzeichnisse** | tests/unit/, integration/, e2e/ ohne Tests (geplant für M5) |
+Keine.
+
+### 12.3 Behoben (Dezember 2026)
+
+| Problem | Lösung |
+|---------|--------|
+| Setup-Wizard schrieb falsche `.env`-Keys (`DB_NAME` statt `DB_DATABASE`, ...) | Kanonische Keys, sicheres Quoting, Test `SetupEnvFileTest` |
+| Wizard-Installation brach beim Admin-User ab (`avatar_color`) | Palette-Index statt Hex-Farbe |
+| `.env`-Parser ohne Escapes | `Dotenv::parse()` |
+| Migrationen in drei Stilen, kein Tracking | `MigrationRunner` mit `migrations`-Tabelle, CLI + Wizard + Admin |
+| `container.php` 732 Zeilen Factories | Autowiring, ~220 Zeilen, Objektgraph vorher/nachher identisch geprüft |
+| ext-imap (seit PHP 8.4 nicht im Kern) | `directorytree/imapengine`, reines PHP |
+| Mail-Import funktionierte nie (Message-ID = UID, Absender `unknown@localhost`, Latin-1-Mails brachen den Lauf ab, Spalten fehlten, Webcron rief die API ohne Login) | Import neu: Threading über `In-Reply-To`/`References`, Batches, Fehler pro Mail isoliert, Tests `ImapSyncServiceTest` |
+| Zwei IMAP-Konfigurationen, persönliche Konten landeten in der Team-Inbox | `imap_accounts.is_shared`, Admin > IMAP = Team-Konto |
+| Anhänge nicht abrufbar | `AttachmentStorage` + Download-Endpunkt |
+| Login-Sperre umgehbar, Rate-Limit vertraute `X-Forwarded-For` | `LoginThrottle` (Konto + IP), `ClientIp` mit `TRUSTED_PROXIES` |
+| Logout per GET | POST + CSRF |
+| `api.php` 1.829 Zeilen Closures | ~320 Zeilen `[Controller::class, 'method']`, Basis-Klasse `Controller` |
+| Session-/Auth-Code in jeder Seite kopiert | `src/bootstrap/page.php` |
+| Rollen-Enum `agent` vs. Code `user` | Migration 026 |
+| Passwort-Reset-Mail, IMAP-Verbindungstest, Log-Level-Einstellung ohne Wirkung | Repariert, mit Tests |
+| Webhooks-Tabellen fehlten (500 auf `/api/webhooks`) | Migration 009 neu, idempotent |
+| Leere Test-Verzeichnisse (#18) | 58 PHPUnit-Tests (Routen, Container, Verschlüsselung, XSS, Services), PHPStan Level 2 in CI |
+| Bootstrap-CDN auf user-management.php (#11) | Seite entfernt, Benutzerverwaltung lebt in Admin > Users |
 
 ### 12.4 Behoben (Juli 2025)
 
@@ -998,9 +1018,8 @@ $this->logger->info('[SUCCESS] Email sent', ['to' => $recipient]);
 | Dokument | Pfad | Inhalt |
 |----------|------|--------|
 | Architecture Map | `docs/dev/ARCHITECTURE-MAP.md` | Vollständiger Audit-Bericht mit Status aller Probleme |
-| Roadmap | `docs/dev/roadmap.md` | Feature-Timeline und Milestones |
-| Codebase Guide | `docs/dev/codebase.md` | Entwicklungsumgebung, Setup |
-| Getting Started | `docs/GETTING-STARTED.md` | Schnellstart-Anleitung |
+| Entwicklung | `docs/development.md` | Lokale Einrichtung, Tests, Konventionen |
+| Installation | `docs/installation.md` | Shared Hosting, Webcron, Updates |
 | Grundprinzipien | `basics.txt` | Architektur-Prinzipien und Layer-Abstraktion |
 | Vision | `docs/dev/vision.md` | Produktvision und Workflows A/B/C |
 
@@ -1010,4 +1029,5 @@ $this->logger->info('[SUCCESS] Email sent', ['to' => $recipient]);
 
 *Änderungshistorie:*
 - *v2.0 (15.07.2025): Komplette Neufassung nach Architektur-Audit & Refactoring*
+- *v2.1 (13.12.2026): Revision: Autowiring, Seiten-Bootstrap, MigrationRunner, Routen-Refactoring, Schulden-Liste aktualisiert*
 - *v1.0 (06.12.2025): Initiale Architektur-Dokumentation (M0 Foundation)*

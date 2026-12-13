@@ -2,7 +2,9 @@
 
 **Version:** 0.3.0  
 **Base URL:** `http://ci-inbox.local/api`  
-**Last Updated:** 6. Dezember 2025  
+**Last Updated:** 6. Dezember 2025 (webcron section 13.12.2026)
+
+> The authoritative route list is the code: `src/routes/api.php`, or `GET /api` while logged in as admin. All write requests need the `X-CSRF-Token` header (see `csrf-protection.js`); `/api/admin/*` needs the admin role.  
 **Autor:** Hendrik Dreis ([hendrik.dreis@feg-koblenz.de](mailto:hendrik.dreis@feg-koblenz.de))  
 **Lizenz:** MIT License
 
@@ -130,7 +132,7 @@ This document provides a complete reference for all REST API endpoints in CI-Inb
     "database": { "status": "ok" }
   },
   "system": {
-    "php_version": "8.1.0",
+    "php_version": "8.3.0",
     "extensions": ["imap", "openssl", "pdo_mysql"]
   }
 }
@@ -553,13 +555,23 @@ This document provides a complete reference for all REST API endpoints in CI-Inb
 
 ---
 
+### Download Attachment
+
+**Endpoint:** `GET /api/emails/{id}/attachments/{index}`
+
+**Description:** Contents of an imported attachment. `index` is the position in the email's `attachments` list (thread details also give a ready `download_url`; it is `null` when the file was larger than `ATTACHMENT_MAX_MB` and not stored). Always answered as `application/octet-stream` with `Content-Disposition: attachment` and `nosniff`, so HTML/SVG attachments never render in the app.
+
+**Response:** `200` with the file, `404` if the email, the index or the stored file does not exist.
+
+---
+
 ## IMAP Sync API
 
 ### Sync IMAP Account
 
 **Endpoint:** `POST /api/imap/accounts/{id}/sync`
 
-**Description:** Fetch new emails from IMAP server for specific account.
+**Description:** Import new emails of the shared team inbox account (the same as one webcron run). Personal accounts (`is_shared = 0`) are refused with `400`. At most `IMAP_SYNC_BATCH` (default 50) mails per call, oldest first; `remaining` says how many are still waiting.
 
 **Response:**
 ```json
@@ -570,6 +582,7 @@ This document provides a complete reference for all REST API endpoints in CI-Inb
     "email": "support@company.com",
     "new_emails": 5,
     "processed": 5,
+    "remaining": 0,
     "failed": 0,
     "errors": [],
     "duration": 3.45
@@ -1190,7 +1203,7 @@ This document provides a complete reference for all REST API endpoints in CI-Inb
 ## Personal IMAP Account API
 
 **Purpose:** Manage user's personal email accounts (Gmail, Outlook, etc.)  
-**Use Case:** Workflow C - Transfer emails from personal accounts to shared inbox
+**Use Case:** Workflow C - transfer target for taking over a conversation. Personal accounts are **never** imported into the shared inbox; only the account with `is_shared = 1` (Admin > IMAP, `/api/admin/settings/imap`) is polled.
 
 **Naming Convention:**
 - `/api/user/imap-accounts` - User's personal email accounts
@@ -1390,7 +1403,7 @@ This document provides a complete reference for all REST API endpoints in CI-Inb
 - Request body: `{"token": "..."}`
 - Query parameter: `?token=...`
 
-**Secret Token:** Set via environment variable `WEBCRON_SECRET_TOKEN`
+**Token:** the same webcron token as `GET /webcron/poll?token=...` (generated in Admin > Cron, or `WEBCRON_API_KEY` in `.env`). For most cron services the simpler `GET /webcron/poll?token=...` URL shown in Admin > Cron is enough.
 
 **Request Example:**
 ```bash
