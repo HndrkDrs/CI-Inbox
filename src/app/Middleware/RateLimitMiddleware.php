@@ -8,6 +8,7 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use CiInbox\Core\ClientIp;
 use Psr\Log\LoggerInterface;
 use Slim\Psr7\Response as SlimResponse;
 
@@ -15,7 +16,7 @@ use Slim\Psr7\Response as SlimResponse;
  * Rate Limiting Middleware
  * 
  * Implements rate limiting to prevent abuse and DDoS attacks.
- * Uses file-based storage for simplicity (can be replaced with Redis).
+ * File based (data/cache/ratelimit), works on shared hosting.
  */
 class RateLimitMiddleware implements MiddlewareInterface
 {
@@ -39,11 +40,12 @@ class RateLimitMiddleware implements MiddlewareInterface
         $this->logger = $logger;
         $this->maxRequests = $maxRequests;
         $this->windowSeconds = $windowSeconds;
-        $this->storagePath = $storagePath ?? sys_get_temp_dir() . '/ci-inbox-rate-limits';
-        
-        // Ensure storage directory exists
-        if (!is_dir($this->storagePath)) {
-            mkdir($this->storagePath, 0755, true);
+        $this->storagePath = $storagePath ?? dirname(__DIR__, 3) . '/data/cache/ratelimit';
+
+        if (!is_dir($this->storagePath) && !@mkdir($this->storagePath, 0775, true) && !is_dir($this->storagePath)) {
+            // Fall back to the system temp dir rather than failing requests
+            $this->storagePath = sys_get_temp_dir() . '/ci-inbox-rate-limits';
+            @mkdir($this->storagePath, 0775, true);
         }
     }
     
@@ -100,20 +102,19 @@ class RateLimitMiddleware implements MiddlewareInterface
      */
     private function getClientIdentifier(Request $request): string
     {
-        // Get IP address (handle proxies)
-        $serverParams = $request->getServerParams();
-        $ip = $serverParams['HTTP_X_FORWARDED_FOR'] ?? 
-              $serverParams['HTTP_X_REAL_IP'] ?? 
-              $serverParams['REMOTE_ADDR'] ?? 
-              'unknown';
-        
-        // Take first IP if multiple (proxy chain)
-        if (str_contains($ip, ',')) {
-            $ip = trim(explode(',', $ip)[0]);
+        // X-Forwarded-For only counts behind a configured TRUSTED_PROXIES entry
+        $ip = ClientIp::from($request->getServerParams());
+
+        // Signed-in users get their own budget (a team behind one office IP
+        // must not share 100 requests/minute); anonymous requests count per IP.
+        // This middleware runs before AuthMiddleware, so open the session here.
+        if (session_status() !== PHP_SESSION_ACTIVE && function_exists('ci_session_start') && !headers_sent()) {
+            \ci_session_start();
         }
-        
+        $userId = $_SESSION['user_id'] ?? null;
+
         // Hash for privacy - use delimiter to prevent collisions
-        return hash('sha256', $ip . '|' . ($_SESSION['user_id'] ?? ''));
+        return hash('sha256', $userId !== null ? 'user|' . $userId : 'ip|' . $ip);
     }
     
     /**

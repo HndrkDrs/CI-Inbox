@@ -201,8 +201,8 @@ return [
 
     // ========== MIDDLEWARE ==========
 
-    // 100 requests per 60 seconds per client
+    // API requests per minute per signed-in user (anonymous: per IP)
     RateLimitMiddleware::class => autowire()
-        ->constructorParameter('maxRequests', 100)
+        ->constructorParameter('maxRequests', max(1, (int) (\CiInbox\Core\Env::get('RATE_LIMIT_REQUESTS', '100') ?? 100)))
         ->constructorParameter('windowSeconds', 60),
 ];

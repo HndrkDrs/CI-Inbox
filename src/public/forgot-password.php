@@ -29,8 +29,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $container = \CiInbox\Core\Container::getInstance();
                 ci_boot_database();
                 
-                $passwordResetService = $container->get(\CiInbox\App\Services\PasswordResetService::class);
-                $passwordResetService->initiateReset($email);
+                // Limit reset mails per address and per client IP (no mail
+                // bombing, no slow enumeration); the answer stays the same.
+                $throttle = new \CiInbox\App\Services\LoginThrottle();
+                $subjects = [
+                    'reset:ip' => \CiInbox\Core\ClientIp::from($_SERVER),
+                    'reset:account' => \CiInbox\App\Services\LoginThrottle::account($email),
+                ];
+
+                if ($throttle->retryAfter($subjects) === 0) {
+                    $throttle->hit($subjects);
+                    $passwordResetService = $container->get(\CiInbox\App\Services\PasswordResetService::class);
+                    $passwordResetService->initiateReset($email);
+                } else {
+                    error_log('Password reset throttled');
+                }
                 
                 // Always show success to prevent email enumeration
                 $success = __('forgot.success');
