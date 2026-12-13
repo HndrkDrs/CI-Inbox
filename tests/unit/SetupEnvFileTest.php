@@ -62,4 +62,29 @@ final class SetupEnvFileTest extends TestCase
         $this->assertStringContainsString("'DB_USERNAME'", $database);
         $this->assertStringContainsString("'DB_PASSWORD'", $database);
     }
+
+    public function testConfigServiceReadsTheWizardEnv(): void
+    {
+        $password = 'p#ss w"rd $HOME \\x';
+        $dir = sys_get_temp_dir() . '/ci-inbox-env-test-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        file_put_contents($dir . '/.env', generateEnvFile(['db_password' => $password, 'db_name' => 'zz_test_db']));
+
+        $backup = $_ENV;
+        // Other tests may have loaded the developer's .env into the process
+        unset($_ENV['DB_PASSWORD'], $_ENV['DB_DATABASE']);
+        putenv('DB_PASSWORD');
+        putenv('DB_DATABASE');
+        try {
+            $config = new \CiInbox\Modules\Config\ConfigService($dir, __DIR__ . '/../../src/config');
+            $this->assertSame($password, $config->getString('DB_PASSWORD'));
+            $this->assertSame('zz_test_db', $config->getString('DB_DATABASE'));
+        } finally {
+            $_ENV = $backup;
+            putenv('DB_PASSWORD');
+            putenv('DB_DATABASE');
+            unlink($dir . '/.env');
+            rmdir($dir);
+        }
+    }
 }

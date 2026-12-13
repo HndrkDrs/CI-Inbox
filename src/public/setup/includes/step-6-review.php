@@ -61,7 +61,7 @@ function handleStep6Submit(array $sessionData): void
         
         // Create admin user
         $passwordHash = password_hash($sessionData['admin_password'], PASSWORD_BCRYPT);
-        $avatarColor = '#' . substr(md5($sessionData['admin_email']), 0, 6);
+        $avatarColor = 1; // users.avatar_color is a palette index 1-8
         
         $stmt = $pdo->prepare("INSERT INTO users (name, email, password_hash, role, avatar_color, created_at, updated_at) 
                               VALUES (?, ?, ?, 'admin', ?, NOW(), NOW())");
