@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace CiInbox\App\Services;
 
+use Illuminate\Database\Capsule\Manager as DB;
 use CiInbox\Modules\Logger\LoggerInterface;
 use CiInbox\App\Repositories\SystemSettingRepositoryInterface;
 
@@ -302,19 +303,8 @@ class OAuthAdminService
     public function findExistingUserByEmail(string $email): ?array
     {
         try {
-            // Get PDO connection from config or environment
-            $dsn = sprintf(
-                'mysql:host=%s;dbname=%s;charset=utf8mb4',
-                getenv('DB_HOST') ?: 'localhost',
-                getenv('DB_NAME') ?: 'ci_inbox'
-            );
-            
-            $pdo = new \PDO(
-                $dsn,
-                getenv('DB_USER') ?: 'root',
-                getenv('DB_PASS') ?: '',
-                [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]
-            );
+            // Same connection as the rest of the app (credentials from .env)
+            $pdo = DB::connection()->getPdo();
             
             $stmt = $pdo->prepare('SELECT id, email, name, role, is_active FROM users WHERE email = ? LIMIT 1');
             $stmt->execute([$email]);
@@ -351,18 +341,8 @@ class OAuthAdminService
     public function linkOAuthToUser(int $userId, string $provider, string $providerUserId, array $providerData = []): bool
     {
         try {
-            $dsn = sprintf(
-                'mysql:host=%s;dbname=%s;charset=utf8mb4',
-                getenv('DB_HOST') ?: 'localhost',
-                getenv('DB_NAME') ?: 'ci_inbox'
-            );
-            
-            $pdo = new \PDO(
-                $dsn,
-                getenv('DB_USER') ?: 'root',
-                getenv('DB_PASS') ?: '',
-                [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]
-            );
+            // Same connection as the rest of the app (credentials from .env)
+            $pdo = DB::connection()->getPdo();
             
             // Check if link already exists
             $stmt = $pdo->prepare('SELECT id FROM user_oauth WHERE user_id = ? AND provider = ?');
@@ -521,18 +501,8 @@ class OAuthAdminService
             $name = $oauthUser['name'] ?? $oauthUser['displayName'] ?? explode('@', $email)[0];
             $providerUserId = $oauthUser['id'] ?? $oauthUser['sub'] ?? '';
             
-            $dsn = sprintf(
-                'mysql:host=%s;dbname=%s;charset=utf8mb4',
-                getenv('DB_HOST') ?: 'localhost',
-                getenv('DB_NAME') ?: 'ci_inbox'
-            );
-            
-            $pdo = new \PDO(
-                $dsn,
-                getenv('DB_USER') ?: 'root',
-                getenv('DB_PASS') ?: '',
-                [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]
-            );
+            // Same connection as the rest of the app (credentials from .env)
+            $pdo = DB::connection()->getPdo();
             
             // Create user (no password - OAuth only)
             $stmt = $pdo->prepare(

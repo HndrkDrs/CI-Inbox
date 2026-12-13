@@ -160,8 +160,11 @@ function handleStep6Submit(array $sessionData): void
         }
         
         // STEP 5: Generate and write .env file as LAST step (atomic installation marker)
-        $envContent = generateEnvFile($sessionData);
-        $envContent = str_replace('ENCRYPTION_KEY=', "ENCRYPTION_KEY={$encryptionKey}", $envContent);
+        $https = ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['SERVER_PORT'] ?? '') === '443';
+        // The production .htaccess serves src/public at the site root
+        $basePath = preg_replace('#/src/public$#', '', getBasePath());
+        $appUrl = ($https ? 'https://' : 'http://') . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $basePath;
+        $envContent = generateEnvFile($sessionData + ['encryption_key' => $encryptionKey], $appUrl);
         
         // Write .env atomically
         $envPath = $projectRoot . '/.env';
