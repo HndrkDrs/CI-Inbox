@@ -53,7 +53,7 @@ class HtmlSanitizer {
      */
     private function configure(): void {
         // Cache directory
-        $cacheDir = __DIR__ . '/../../../../../../data/cache/htmlpurifier';
+        $cacheDir = __DIR__ . '/../../../../../data/cache/htmlpurifier';
         if (!is_dir($cacheDir)) {
             mkdir($cacheDir, 0755, true);
         }

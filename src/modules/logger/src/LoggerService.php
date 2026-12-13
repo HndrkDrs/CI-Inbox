@@ -199,7 +199,8 @@ class LoggerService implements LoggerInterface, ModuleHealthInterface
      */
     public function getHealthStatus(): ModuleHealthDTO
     {
-        $logFile = $this->logPath . '/app.log';
+        // RotatingFileHandler writes app-YYYY-MM-DD.log, never app.log itself
+        $logFile = $this->logPath . '/app-' . date('Y-m-d') . '.log';
         $writable = is_writable(dirname($logFile));
         $exists = file_exists($logFile);
         $size = $exists ? filesize($logFile) : 0;

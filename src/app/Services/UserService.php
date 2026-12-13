@@ -6,6 +6,7 @@ namespace CiInbox\App\Services;
 
 use CiInbox\App\Models\User;
 use CiInbox\Modules\Logger\LoggerInterface;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -319,7 +320,7 @@ class UserService
         }
 
         // Update last login
-        $user->last_login_at = now();
+        $user->last_login_at = Carbon::now();
         $user->save();
 
         $this->logger->info('User authenticated successfully', [
@@ -356,15 +357,15 @@ class UserService
             $userCount = User::where('role', 'user')->count();
             
             // New users in last 7 days
-            $sevenDaysAgo = now()->subDays(7);
+            $sevenDaysAgo = Carbon::now()->subDays(7);
             $newUsersLast7Days = User::where('created_at', '>=', $sevenDaysAgo)->count();
             
             // New users in last 30 days
-            $thirtyDaysAgo = now()->subDays(30);
+            $thirtyDaysAgo = Carbon::now()->subDays(30);
             $newUsersLast30Days = User::where('created_at', '>=', $thirtyDaysAgo)->count();
             
             // Recent logins (last 24 hours)
-            $oneDayAgo = now()->subDay();
+            $oneDayAgo = Carbon::now()->subDay();
             $recentLogins = User::where('last_login_at', '>=', $oneDayAgo)->count();
             
             // Recent logins (last 7 days)

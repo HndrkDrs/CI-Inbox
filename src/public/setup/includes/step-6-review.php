@@ -56,30 +56,8 @@ function handleStep6Submit(array $sessionData): void
         $capsule->setAsGlobal();
         $capsule->bootEloquent();
         
-        // Run migrations
-        $migrationsPath = $projectRoot . '/database/migrations';
-        $migrations = glob($migrationsPath . '/*.php');
-        sort($migrations);
-
-        // Disable foreign key checks for the duration of migrations
-        $pdo->exec("SET FOREIGN_KEY_CHECKS=0;");
-        $capsule->getConnection()->getPdo()->exec("SET FOREIGN_KEY_CHECKS=0;");
-        
-        try {
-            foreach ($migrations as $migration) {
-                $migrationInstance = require $migration;
-                if (is_object($migrationInstance) && method_exists($migrationInstance, 'up')) {
-                    $migrationInstance->up();
-                } elseif (is_callable($migrationInstance)) {
-                    // For migrations that return a closure
-                    $migrationInstance();
-                }
-            }
-        } finally {
-            // Re-enable foreign key checks after migrations
-            $pdo->exec("SET FOREIGN_KEY_CHECKS=1;");
-            $capsule->getConnection()->getPdo()->exec("SET FOREIGN_KEY_CHECKS=1;");
-        }
+        // Run migrations (same runner as `php database/migrate.php`)
+        (new \CiInbox\Core\MigrationRunner($projectRoot . '/database/migrations'))->run();
         
         // Create admin user
         $passwordHash = password_hash($sessionData['admin_password'], PASSWORD_BCRYPT);

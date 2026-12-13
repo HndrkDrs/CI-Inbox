@@ -173,7 +173,10 @@ try {
             if (str_starts_with($keyString, 'base64:')) {
                 $keyString = substr($keyString, 7);
             }
-            $key = base64_decode($keyString, true);
+            // Same formats EncryptionService accepts: 64 hex chars or base64
+            $key = (strlen($keyString) === 64 && ctype_xdigit($keyString))
+                ? hex2bin($keyString)
+                : base64_decode($keyString, true);
             $keyValid = $key !== false && strlen($key) === 32;
             printCheck("Encryption key valid (32 bytes)", $keyValid, $verbose ? "Length: " . strlen($key ?: '') : null);
         }

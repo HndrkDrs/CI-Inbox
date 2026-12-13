@@ -1,57 +1,48 @@
 <?php
 
 /**
- * Migration Runner
- * 
- * Simple migration system for running SQL migrations.
- * Run with: php database/migrate.php
+ * Migration Runner (CLI)
+ *
+ * Runs all pending migrations from database/migrations.
+ * Usage: php database/migrate.php [--status]
  */
+
+declare(strict_types=1);
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
+use CiInbox\Core\MigrationRunner;
 use CiInbox\Modules\Config\ConfigService;
-use Illuminate\Database\Capsule\Manager as Capsule;
 
-// Load config
-$config = new ConfigService(__DIR__ . '/../');
-
-// Initialize database
 require_once __DIR__ . '/../src/bootstrap/database.php';
-$capsule = initDatabase($config);
+initDatabase(new ConfigService(__DIR__ . '/../'));
 
-echo "=== CI-Inbox Database Migration Runner ===" . PHP_EOL . PHP_EOL;
+$runner = new MigrationRunner(__DIR__ . '/migrations');
 
-// Get all migration files
-$migrationDir = __DIR__ . '/migrations';
-$migrations = glob($migrationDir . '/*.php');
-sort($migrations);
+echo "=== CI-Inbox Database Migrations ===" . PHP_EOL . PHP_EOL;
 
-echo "Found " . count($migrations) . " migration(s)" . PHP_EOL . PHP_EOL;
-
-// Foreign keys may reference tables created by later class-style migrations
-Capsule::connection()->statement('SET FOREIGN_KEY_CHECKS=0');
-
-// Run each migration
-foreach ($migrations as $migration) {
-    $filename = basename($migration);
-    echo "Running: {$filename}... ";
-    
-    try {
-        // Migrations come in two styles: plain scripts that run on include,
-        // and files returning an object with up() (same logic as setup wizard).
-        $migrationInstance = require $migration;
-        if (is_object($migrationInstance) && method_exists($migrationInstance, 'up')) {
-            $migrationInstance->up();
-        } elseif (is_callable($migrationInstance)) {
-            $migrationInstance();
-        }
-        echo "✅ Done" . PHP_EOL;
-    } catch (Exception $e) {
-        echo "❌ Failed: " . $e->getMessage() . PHP_EOL;
-        exit(1);
+if (in_array('--status', $argv, true)) {
+    $pending = $runner->pending();
+    echo count($runner->files()) . " migration(s), " . count($pending) . " pending" . PHP_EOL;
+    foreach ($pending as $file) {
+        echo "  - {$file}" . PHP_EOL;
     }
+    exit(0);
 }
 
-Capsule::connection()->statement('SET FOREIGN_KEY_CHECKS=1');
+try {
+    $ran = $runner->run();
+} catch (Throwable $e) {
+    echo "❌ Migration failed: " . $e->getMessage() . PHP_EOL;
+    exit(1);
+}
 
-echo PHP_EOL . "=== All migrations completed ===" . PHP_EOL;
+if ($ran === []) {
+    echo "Nothing to migrate, database is up to date." . PHP_EOL;
+    exit(0);
+}
+
+foreach ($ran as $file) {
+    echo "✅ {$file}" . PHP_EOL;
+}
+echo PHP_EOL . count($ran) . " migration(s) applied." . PHP_EOL;
