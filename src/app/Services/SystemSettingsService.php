@@ -3,6 +3,8 @@
 namespace CiInbox\App\Services;
 
 use CiInbox\App\Repositories\SystemSettingRepositoryInterface;
+use CiInbox\App\Repositories\ImapAccountRepositoryInterface;
+use CiInbox\Modules\Encryption\EncryptionInterface;
 use CiInbox\Modules\Imap\ImapClientInterface;
 use CiInbox\Modules\Smtp\PHPMailerSmtpClient;
 use CiInbox\Modules\Smtp\SmtpConfig;
@@ -22,127 +24,163 @@ class SystemSettingsService
     public function __construct(
         private SystemSettingRepositoryInterface $repository,
         private LoggerInterface $logger,
-        private ?\Closure $imapClientFactory = null
+        private ?\Closure $imapClientFactory = null,
+        private ?ImapAccountRepositoryInterface $accounts = null,
+        private ?EncryptionInterface $encryption = null
     ) {}
-    
+
     /**
-     * Get IMAP configuration
+     * IMAP settings = the shared team inbox account (imap_accounts row with
+     * is_shared = 1), the same record the webcron import uses.
+     * The password is never returned.
      */
     public function getImapConfig(): array
     {
-        try {
-            $config = $this->repository->getByPrefix('imap.');
-            
-            $this->logger->info('IMAP config retrieved');
-            
-            return [
-                'host' => $config['host'] ?? '',
-                'port' => $config['port'] ?? 993,
-                'ssl' => $config['ssl'] ?? true,
-                'username' => $config['username'] ?? '',
-                'password' => $config['password'] ?? '',
-                'inbox_folder' => $config['inbox_folder'] ?? 'INBOX',
-                'configured' => !empty($config['host']) && !empty($config['username'])
-            ];
-            
-        } catch (\Exception $e) {
-            $this->logger->error('Failed to get IMAP config', [
-                'exception' => $e->getMessage()
-            ]);
-            throw $e;
-        }
+        $account = $this->accounts?->findShared();
+
+        return [
+            'host' => $account->imap_host ?? '',
+            'port' => (int) ($account->imap_port ?? 993),
+            'encryption' => $account->imap_encryption ?? 'ssl',
+            'ssl' => in_array($account->imap_encryption ?? 'ssl', ['ssl', 'tls'], true),
+            'username' => $account->imap_username ?? '',
+            'email' => $account->email ?? '',
+            'inbox_folder' => $account->inbox_folder ?? 'INBOX',
+            'validate_cert' => (bool) ($account->validate_cert ?? true),
+            'has_password' => !empty($account?->imap_password_encrypted),
+            'is_active' => (bool) ($account->is_active ?? false),
+            'last_sync_at' => $account?->last_sync_at?->toIso8601String(),
+            'last_error' => $account->last_error ?? null,
+            'configured' => $account !== null && $account->imap_host !== '' && $account->imap_username !== '',
+        ];
     }
-    
+
     /**
-     * Update IMAP configuration
+     * Create or update the shared inbox account.
+     *
+     * @param int|null $userId owner for a newly created account (current admin)
      */
-    public function updateImapConfig(array $config): array
+    public function updateImapConfig(array $config, ?int $userId = null): array
     {
-        try {
-            $settings = [
-                'imap.host' => $config['host'] ?? '',
-                'imap.port' => $config['port'] ?? 993,
-                'imap.ssl' => $config['ssl'] ?? true,
-                'imap.username' => $config['username'] ?? '',
-                'imap.inbox_folder' => $config['inbox_folder'] ?? 'INBOX',
-            ];
-            
-            // Only update password if provided
-            if (!empty($config['password'])) {
-                $settings['imap.password'] = $config['password'];
-            }
-            
-            $this->repository->updateMultiple($settings);
-            
-            $this->logger->info('[SUCCESS] IMAP config updated', [
-                'host' => $config['host'],
-                'username' => $config['username']
-            ]);
-            
-            return $this->getImapConfig();
-            
-        } catch (\Exception $e) {
-            $this->logger->error('Failed to update IMAP config', [
-                'exception' => $e->getMessage()
-            ]);
-            throw $e;
+        if ($this->accounts === null || $this->encryption === null) {
+            throw new \RuntimeException('IMAP account storage not available');
         }
-    }
-    
-    /**
-     * Test IMAP connection
-     */
-    public function testImapConnection(array $config = null): array
-    {
-        try {
-            // Use provided config or fetch from database
-            if ($config === null) {
-                $config = $this->getImapConfig();
+
+        $host = trim((string) ($config['host'] ?? ''));
+        $username = trim((string) ($config['username'] ?? ''));
+        if ($host === '' || $username === '') {
+            throw new \InvalidArgumentException('Host and username are required');
+        }
+
+        $encryption = (string) ($config['encryption'] ?? (($config['ssl'] ?? true) ? 'ssl' : 'none'));
+        if (!in_array($encryption, ['ssl', 'tls', 'none'], true)) {
+            throw new \InvalidArgumentException('Encryption must be ssl, tls or none');
+        }
+
+        $data = [
+            'imap_host' => $host,
+            'imap_port' => (int) ($config['port'] ?? 993) ?: 993,
+            'imap_username' => $username,
+            'imap_encryption' => $encryption,
+            'inbox_folder' => trim((string) ($config['inbox_folder'] ?? '')) ?: 'INBOX',
+            'validate_cert' => filter_var($config['validate_cert'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            'is_active' => true,
+            'is_shared' => true,
+        ];
+        if (!empty($config['email']) || str_contains($username, '@')) {
+            $data['email'] = (string) ($config['email'] ?? $username);
+        }
+        if (!empty($config['password'])) {
+            $data['imap_password_encrypted'] = $this->encryption->encrypt((string) $config['password']);
+        }
+
+        $account = $this->accounts->findShared();
+        if ($account !== null) {
+            $this->accounts->update($account->id, $data);
+        } else {
+            if (empty($data['imap_password_encrypted'])) {
+                throw new \InvalidArgumentException('Password is required for a new account');
             }
-            
+            $data['user_id'] = $userId ?? 0;
+            $data['email'] = $data['email'] ?? $username;
+            $data['is_default'] = true;
+            $this->accounts->create($data);
+        }
+
+        $this->logger->info('[SUCCESS] Shared inbox IMAP account saved', [
+            'host' => $host,
+            'username' => $username,
+        ]);
+
+        return $this->getImapConfig();
+    }
+
+    /**
+     * Test an IMAP connection with the given settings; a missing password
+     * falls back to the stored one of the shared account.
+     */
+    public function testImapConnection(?array $config = null): array
+    {
+        $stored = $this->getImapConfig();
+        $config = array_merge($stored, array_filter($config ?? [], fn ($v) => $v !== null && $v !== ''));
+
+        try {
+            $password = (string) ($config['password'] ?? '');
+            if ($password === '') {
+                $account = $this->accounts?->findShared();
+                if ($account !== null && $this->encryption !== null && !empty($account->imap_password_encrypted)) {
+                    $password = $this->encryption->decrypt($account->imap_password_encrypted);
+                }
+            }
+
             $this->logger->info('Testing IMAP connection', [
                 'host' => $config['host'],
                 'port' => $config['port']
             ]);
-            
+
             if ($this->imapClientFactory === null) {
                 throw new \RuntimeException('IMAP client not available');
             }
+            $ssl = isset($config['encryption'])
+                ? in_array($config['encryption'], ['ssl', 'tls'], true)
+                : (bool) ($config['ssl'] ?? true);
+
             $imapClient = ($this->imapClientFactory)();
             $imapClient->connect(
                 (string) $config['host'],
                 (int) $config['port'],
                 (string) $config['username'],
-                (string) $config['password'],
-                (bool) $config['ssl']
+                $password,
+                $ssl,
+                filter_var($config['validate_cert'] ?? true, FILTER_VALIDATE_BOOLEAN)
             );
             $folders = $imapClient->getFolders();
             $imapClient->disconnect();
-            
+
             $this->logger->info('[SUCCESS] IMAP connection successful', [
                 'host' => $config['host'],
                 'folders_found' => count($folders)
             ]);
-            
+
             return [
                 'success' => true,
                 'message' => 'Connection successful',
                 'folders' => $folders
             ];
-            
-        } catch (\Exception $e) {
+
+        } catch (\Throwable $e) {
             $this->logger->error('IMAP connection failed', [
                 'host' => $config['host'] ?? 'unknown',
                 'exception' => $e->getMessage()
             ]);
-            
+
             return [
                 'success' => false,
                 'message' => 'Connection failed: ' . $e->getMessage()
             ];
         }
     }
-    
+
     /**
      * Get SMTP configuration
      */

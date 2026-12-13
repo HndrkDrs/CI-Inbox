@@ -30,11 +30,6 @@ class SystemSettingsController extends Controller
         try {
             $config = $this->service->getImapConfig();
             
-            // Mask password in response
-            if (!empty($config['password'])) {
-                $config['password'] = '********';
-            }
-            
             return $this->json($response, [
                 'success' => true,
                 'data' => $config
@@ -61,12 +56,8 @@ class SystemSettingsController extends Controller
         try {
             $data = $request->getParsedBody();
             
-            $config = $this->service->updateImapConfig($data);
-            
-            // Mask password in response
-            if (!empty($config['password'])) {
-                $config['password'] = '********';
-            }
+            $userId = $request->getAttribute('user_id') ?? ($_SESSION['user_id'] ?? null);
+            $config = $this->service->updateImapConfig((array) $data, $userId !== null ? (int) $userId : null);
             
             return $this->json($response, [
                 'success' => true,
@@ -74,6 +65,11 @@ class SystemSettingsController extends Controller
                 'message' => 'IMAP configuration updated successfully'
             ]);
             
+        } catch (\InvalidArgumentException $e) {
+            return $this->json($response, [
+                'success' => false,
+                'error' => $e->getMessage()
+            ], 400);
         } catch (\Exception $e) {
             $this->logger->error('Failed to update IMAP config', [
                 'exception' => $e->getMessage()

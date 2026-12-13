@@ -101,7 +101,9 @@ return [
     Services\SystemSettingsService::class => fn (ContainerInterface $c) => new Services\SystemSettingsService(
         $c->get(Repositories\SystemSettingRepositoryInterface::class),
         $c->get(LoggerInterface::class),
-        fn () => $c->get(Imap\ImapClientInterface::class)
+        fn () => $c->get(Imap\ImapClientInterface::class),
+        $c->get(Repositories\ImapAccountRepositoryInterface::class),
+        $c->get(EncryptionInterface::class)
     ),
 
     // ========== SMTP ==========

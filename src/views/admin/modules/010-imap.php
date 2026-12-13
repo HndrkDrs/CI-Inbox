@@ -28,10 +28,10 @@ return [
                     </svg>
                 </div>
                 <div>
-                    <h3 class="c-admin-card__title">Global IMAP</h3>
+                    <h3 class="c-admin-card__title">Team-Postfach (IMAP)</h3>
                 </div>
             </div>
-            <p class="c-admin-card__description">Configure default IMAP settings and autodiscover service for all users.</p>
+            <p class="c-admin-card__description">The shared mailbox the webcron imports into the inbox. Personal IMAP accounts of users are not imported.</p>
             <div class="c-admin-card__content">
                 <div id="imap-alert"></div>
                 <div id="imap-configured-info" style="display: none; background: #E8F5E9; border: 1px solid #4CAF50; border-radius: 8px; padding: 0.75rem; margin-bottom: 1rem;">
@@ -44,7 +44,9 @@ return [
                     <div style="color: #2E7D32; font-size: 0.875rem;">
                         <div>Host: <strong id="imap-configured-host">—</strong></div>
                         <div>User: <strong id="imap-configured-user">—</strong></div>
+                        <div>Last import: <strong id="imap-configured-sync">—</strong></div>
                     </div>
+                    <div id="imap-configured-error" style="display: none; color: #C62828; font-size: 0.875rem; margin-top: 0.5rem;"></div>
                 </div>
                 <div class="c-info-row">
                     <span class="c-info-row__label">Status</span>
@@ -298,6 +300,8 @@ return [
                 if (config.username) document.getElementById('imap-username').value = config.username;
                 if (config.inbox_folder) document.getElementById('imap-inbox-folder').value = config.inbox_folder;
                 
+                document.getElementById('imap-password').placeholder = config.has_password
+                    ? 'Leave empty to keep the stored password' : 'Password';
                 const validateCert = document.getElementById('imap-validate-cert');
                 if (validateCert && config.validate_cert !== undefined) {
                     validateCert.checked = config.validate_cert;
@@ -314,6 +318,11 @@ return [
                     info.style.display = 'block';
                     document.getElementById('imap-configured-host').textContent = config.host || '—';
                     document.getElementById('imap-configured-user').textContent = config.username || '—';
+                    document.getElementById('imap-configured-sync').textContent = config.last_sync_at
+                        ? new Date(config.last_sync_at).toLocaleString() : '—';
+                    const errorBox = document.getElementById('imap-configured-error');
+                    errorBox.textContent = config.last_error ? 'Last error: ' + config.last_error : '';
+                    errorBox.style.display = config.last_error ? 'block' : 'none';
                 } else {
                     badge.className = 'c-status-badge c-status-badge--warning';
                     badge.innerHTML = '<span class="status-dot"></span>Not Configured';

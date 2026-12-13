@@ -20,8 +20,8 @@ use DirectoryTree\ImapEngine\MessageQueryInterface;
  *
  * Encryption: port 993 (or $ssl with any other port where STARTTLS is not
  * offered) uses implicit TLS, other ports with $ssl use STARTTLS, $ssl=false
- * connects unencrypted. Certificates are validated unless
- * IMAP_VALIDATE_CERT=false is set in .env (self-signed test servers).
+ * connects unencrypted. Certificates are validated unless the account
+ * says otherwise or IMAP_VALIDATE_CERT=false is set in .env.
  */
 class ImapClient implements ImapClientInterface
 {
@@ -40,12 +40,14 @@ class ImapClient implements ImapClientInterface
         int $port,
         string $username,
         string $password,
-        bool $ssl = true
+        bool $ssl = true,
+        bool $validateCert = true
     ): bool {
         $this->disconnect();
 
         $encryption = self::encryptionFor($port, $ssl);
-        $validateCert = self::validateCertificates();
+        // IMAP_VALIDATE_CERT=false in .env switches validation off globally
+        $validateCert = $validateCert && self::validateCertificates();
 
         $this->logger->info('Connecting to IMAP server', [
             'host' => $host,

@@ -22,6 +22,7 @@ interface ImapClientInterface
      * @param string $username IMAP username (usually email address)
      * @param string $password IMAP password
      * @param bool $ssl Use SSL/TLS encryption (default: true)
+     * @param bool $validateCert Verify the server certificate (default: true)
      * @return bool True on success
      * @throws ImapException On connection failure
      */
@@ -30,7 +31,8 @@ interface ImapClientInterface
         int $port,
         string $username,
         string $password,
-        bool $ssl = true
+        bool $ssl = true,
+        bool $validateCert = true
     ): bool;
 
     /**

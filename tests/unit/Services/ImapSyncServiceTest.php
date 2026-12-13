@@ -52,6 +52,9 @@ final class ImapSyncServiceTest extends TestCase
             $t->string('imap_username');
             $t->text('imap_password_encrypted');
             $t->string('imap_encryption')->default('ssl');
+            $t->string('inbox_folder')->default('INBOX');
+            $t->boolean('validate_cert')->default(true);
+            $t->boolean('is_shared')->default(false);
             $t->boolean('is_default')->default(false);
             $t->boolean('is_active')->default(true);
             $t->timestamp('last_sync_at')->nullable();
@@ -128,6 +131,7 @@ final class ImapSyncServiceTest extends TestCase
             'imap_password_encrypted' => 'secret',
             'imap_encryption' => 'ssl',
             'is_active' => true,
+            'is_shared' => true,
         ]);
         $this->accountId = $account->id;
 
@@ -219,6 +223,28 @@ final class ImapSyncServiceTest extends TestCase
         $account = ImapAccount::find($this->accountId);
         $this->assertNull($account->last_error);
         $this->assertSame(1, $account->sync_count);
+    }
+
+    public function testPersonalAccountsAreNeverImported(): void
+    {
+        $personal = ImapAccount::create([
+            'email' => 'anna@example.org',
+            'imap_host' => 'imap.example.org',
+            'imap_port' => 993,
+            'imap_username' => 'anna@example.org',
+            'imap_password_encrypted' => 'secret',
+            'is_active' => true,
+            'is_shared' => false,
+        ]);
+        $this->imap->add(1, self::mail('private@x', 'Privat'));
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Only the shared inbox account');
+        try {
+            $this->service->syncAccount($personal->id);
+        } finally {
+            $this->assertSame(0, Email::count());
+        }
     }
 
     public function testReplyToOutgoingMailFindsThreadEvenWithOtherSubject(): void
@@ -324,7 +350,7 @@ final class FakeImapClient implements ImapClientInterface
         $this->mails[(string) $uid] = $raw;
     }
 
-    public function connect(string $host, int $port, string $username, string $password, bool $ssl = true): bool { return true; }
+    public function connect(string $host, int $port, string $username, string $password, bool $ssl = true, bool $validateCert = true): bool { return true; }
     public function disconnect(): void {}
     public function isConnected(): bool { return true; }
     public function getFolders(): array { return ['INBOX']; }

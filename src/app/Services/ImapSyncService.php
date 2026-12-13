@@ -66,6 +66,11 @@ class ImapSyncService
             throw new \RuntimeException('Account is inactive', 400);
         }
 
+        // Personal accounts are transfer targets, never imported into the team inbox
+        if (!$account->is_shared) {
+            throw new \RuntimeException('Only the shared inbox account is imported', 400);
+        }
+
         try {
             // 2. Passwort entschlüsseln
             $password = $this->encryptionService->decrypt($account->imap_password_encrypted);
@@ -77,7 +82,8 @@ class ImapSyncService
                 $account->imap_port,
                 $account->imap_username,
                 $password,
-                $ssl
+                $ssl,
+                $account->validate_cert ?? true
             );
 
             if (!$connected) {
@@ -90,7 +96,7 @@ class ImapSyncService
             ]);
 
             // 4. Folder durchlaufen
-            $folders = ['INBOX']; // TODO: Config oder Account-spezifisch
+            $folders = [$account->inbox_folder ?: 'INBOX'];
             $totalNewEmails = 0;
             $totalProcessed = 0;
             $totalRemaining = 0;

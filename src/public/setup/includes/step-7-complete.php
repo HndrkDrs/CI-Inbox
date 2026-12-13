@@ -29,6 +29,7 @@ function renderStep7(array $sessionData): void
         @file_put_contents($lockDir . '/setup.lock', date('c') . "\n");
     }
     unset($_SESSION['setup_just_completed']);
+    $webcronUrl = (string) ($_SESSION['setup_webcron_url'] ?? '');
 
     $adminEmail = !empty($sessionData['data']['admin']['email']) ? $sessionData['data']['admin']['email'] : 'admin@example.com';
     $enableAdminImap = !empty($sessionData['data']['admin']['create_personal_imap']);
@@ -71,6 +72,17 @@ function renderStep7(array $sessionData): void
             </ul>
         </div>
         
+        <?php if ($webcronUrl !== ''): ?>
+        <div class="alert alert-info" style="max-width: 600px; margin: 30px auto 0; text-align: left;">
+            <h3>⏱ E-Mail-Abruf einrichten</h3>
+            <p style="margin: 8px 0;">Neue E-Mails werden abgerufen, wenn diese Adresse aufgerufen wird. Tragen Sie sie bei Ihrem Hoster
+            (Cronjob) oder bei einem Webcron-Dienst ein, z.&nbsp;B. alle 5 Minuten:</p>
+            <input type="text" readonly value="<?= htmlspecialchars($webcronUrl) ?>" onclick="this.select()"
+                   style="width: 100%; font-family: monospace; font-size: 12px; padding: 8px;">
+            <p style="margin: 8px 0 0; font-size: 13px; color: #6b7280;">Die Adresse enthält einen geheimen Schlüssel. Sie finden sie später unter Admin &gt; Cron.</p>
+        </div>
+        <?php endif; ?>
+
         <div style="margin-top: 40px;">
             <a href="../" class="btn btn-primary" style="font-size: 16px; padding: 12px 30px; text-decoration: none; display: inline-block;">
                 → Zur Anmeldung
@@ -84,7 +96,7 @@ function renderStep7(array $sessionData): void
         </div>
         
         <p style="margin-top: 30px; color: #6b7280; font-size: 13px;">
-            Dokumentation: <a href="https://github.com/your-repo/ci-inbox" style="color: #3b82f6;">GitHub Repository</a>
+            Dokumentation: <a href="https://github.com/hndrk-fegko/CI-Inbox" style="color: #3b82f6;">GitHub Repository</a>
         </p>
     </div>
     <?php

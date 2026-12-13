@@ -60,6 +60,20 @@ class ImapAccountRepository implements ImapAccountRepositoryInterface
             ->all();
     }
     
+    public function getActiveSharedAccounts(): array
+    {
+        return ImapAccount::where('is_active', true)
+            ->where('is_shared', true)
+            ->orderBy('last_sync_at', 'asc')
+            ->get()
+            ->all();
+    }
+
+    public function findShared(): ?ImapAccount
+    {
+        return ImapAccount::where('is_shared', true)->orderBy('id')->first();
+    }
+
     /**
      * Account erstellen
      */

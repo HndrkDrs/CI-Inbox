@@ -133,7 +133,7 @@ class WebcronManager implements WebcronManagerInterface
             $this->logger->info('Webcron polling job started');
             
             // Get all active accounts
-            $accounts = $this->accountRepository->getActiveAccounts();
+            $accounts = $this->accountRepository->getActiveSharedAccounts();
             
             if (empty($accounts)) {
                 $this->logger->warning('No active IMAP accounts found');
@@ -314,7 +314,7 @@ class WebcronManager implements WebcronManagerInterface
         $issues = [];
         
         // Check active accounts
-        $accounts = $this->accountRepository->getActiveAccounts();
+        $accounts = $this->accountRepository->getActiveSharedAccounts();
         if (empty($accounts)) {
             $issues[] = 'No active IMAP accounts configured';
         }

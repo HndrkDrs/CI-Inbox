@@ -101,7 +101,7 @@ function handleStep6Submit(array $sessionData): void
             ]);
         }
         
-        // Create default IMAP account (system-wide)
+        // Shared team inbox account (the one the webcron imports; Admin > IMAP)
         $imapPassword = $sessionData['imap_password_encrypted'] ?? null;
 
         // Validate password is not null/empty before encryption
@@ -114,8 +114,8 @@ function handleStep6Submit(array $sessionData): void
         $stmt = $pdo->prepare("
             INSERT INTO imap_accounts (
                 user_id, email, imap_host, imap_port, imap_username,
-                imap_password_encrypted, imap_encryption, is_default, is_active, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, NOW(), NOW())
+                imap_password_encrypted, imap_encryption, is_default, is_shared, is_active, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1, 1, NOW(), NOW())
         ");
         $stmt->execute([
             $adminId,
@@ -153,6 +153,10 @@ function handleStep6Submit(array $sessionData): void
         $stmt->execute(['app_name', 'CI-Inbox']);
         $stmt->execute(['threads_per_page', '25']);
         $stmt->execute(['email_retention_days', '0']);
+
+        // Webcron token, so mail import can be scheduled right away
+        $webcronToken = bin2hex(random_bytes(32));
+        $stmt->execute(['cron.webhook_token', $webcronToken]);
         
         // Write production .htaccess
         if (!writeProductionHtaccess($projectRoot)) {
@@ -183,6 +187,7 @@ function handleStep6Submit(array $sessionData): void
         @chmod($envPath, 0600);
         
         $_SESSION['setup_just_completed'] = true;
+        $_SESSION['setup_webcron_url'] = rtrim($appUrl, '/') . '/webcron/poll?token=' . $webcronToken;
         updateSessionStep(7);
         redirectToStep(7);
         
