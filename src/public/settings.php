@@ -10,62 +10,18 @@
  * - Notification Preferences (Future)
  */
 
-require_once __DIR__ . '/../core/session.php';
-ci_session_start();
+require_once __DIR__ . '/../bootstrap/page.php';
 
-// Generate CSRF token if not exists
-if (!isset($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
-
-// Check authentication
-if (!isset($_SESSION['user_email']) || !isset($_SESSION['user_id'])) {
-    header('Location: /login.php');
-    exit;
-}
-
-// Get user info from session
-$userEmail = $_SESSION['user_email'];
-$userId = $_SESSION['user_id'];
-
-// Get user's theme preference and calculate initials
-$themeMode = 'auto'; // Default
-$userName = '';
-$userInitials = strtoupper(substr($userEmail, 0, 2)); // Fallback
-
-try {
-    require_once __DIR__ . '/../../vendor/autoload.php';
-    require_once __DIR__ . '/../config/version.php';
-    require_once __DIR__ . '/../config/i18n.php';
-    require_once __DIR__ . '/../bootstrap/database.php';
-    $config = new \CiInbox\Modules\Config\ConfigService(__DIR__ . '/../../');
-    initDatabase($config);
-    $user = \CiInbox\App\Models\User::find($userId);
-    if ($user) {
-        if (isset($user->theme_mode)) {
-            $themeMode = $user->theme_mode;
-        }
-        $userName = $user->name ?? $user->email;
-        
-        // Set user language for i18n
-        $_SESSION['user_lang'] = $user->language ?? 'de';
-        i18n_init();
-        
-        // Calculate proper initials from name
-        if (!empty($user->name) && strpos($user->name, ' ') !== false) {
-            $parts = explode(' ', trim($user->name));
-            $userInitials = strtoupper(substr($parts[0], 0, 1) . substr($parts[count($parts) - 1], 0, 1));
-        } elseif (!empty($user->name)) {
-            $userInitials = strtoupper(substr($user->name, 0, 2));
-        }
-    }
-} catch (Exception $e) {
-    // Fallback to auto if DB error
-}
+$user = ci_require_user();
+$userEmail = $user->email;
+$userId = $user->id;
+$userName = $user->name ?? $user->email;
+$userInitials = ci_initials($user->name, $user->email);
+$themeMode = $user->theme_mode ?? 'auto';
 
 ?>
 <!DOCTYPE html>
-<html lang="de" data-user-theme="<?= htmlspecialchars($themeMode) ?>">
+<html lang="<?= i18n_lang() ?>" data-user-theme="<?= htmlspecialchars($themeMode) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

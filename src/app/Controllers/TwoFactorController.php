@@ -15,7 +15,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * 
  * Handles 2FA setup, verification, and management.
  */
-class TwoFactorController
+class TwoFactorController extends Controller
 {
     private TwoFactorAuthService $twoFactorService;
     private LoggerInterface $logger;
@@ -38,51 +38,39 @@ class TwoFactorController
             $userId = $_SESSION['user_id'] ?? null;
             
             if (!$userId) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Not authenticated'
-                ]));
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(401);
+                ], 401);
             }
             
             $user = User::find($userId);
             
             if (!$user) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'User not found'
-                ]));
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(404);
+                ], 404);
             }
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => [
                     'enabled' => $this->twoFactorService->isEnabled($user),
                     'verified_at' => $user->totp_verified_at?->toIso8601String(),
                     'backup_codes_remaining' => $this->twoFactorService->getBackupCodeCount($user)
                 ]
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Error checking 2FA status', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Internal server error'
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(500);
+            ], 500);
         }
     }
 
@@ -96,36 +84,27 @@ class TwoFactorController
             $userId = $_SESSION['user_id'] ?? null;
             
             if (!$userId) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Not authenticated'
-                ]));
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(401);
+                ], 401);
             }
             
             $user = User::find($userId);
             
             if (!$user) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'User not found'
-                ]));
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(404);
+                ], 404);
             }
             
             // Check if already enabled
             if ($this->twoFactorService->isEnabled($user)) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => '2FA is already enabled. Disable it first to reconfigure.'
-                ]));
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(400);
+                ], 400);
             }
             
             // Generate secret and backup codes
@@ -138,7 +117,7 @@ class TwoFactorController
                 'expires' => time() + 600 // 10 minutes
             ];
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => [
                     'qr_uri' => $setupData['qr_uri'],
@@ -146,23 +125,17 @@ class TwoFactorController
                     'secret' => $setupData['secret'], // For manual entry
                     'backup_codes' => $setupData['backup_codes'] // Show once!
                 ]
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Error setting up 2FA', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Internal server error'
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(500);
+            ], 500);
         }
     }
 
@@ -176,26 +149,20 @@ class TwoFactorController
             $userId = $_SESSION['user_id'] ?? null;
             
             if (!$userId) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Not authenticated'
-                ]));
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(401);
+                ], 401);
             }
             
             // Check setup session
             $setupData = $_SESSION['2fa_setup'] ?? null;
             
             if (!$setupData || time() > ($setupData['expires'] ?? 0)) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Setup session expired. Please start again.'
-                ]));
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(400);
+                ], 400);
             }
             
             $user = User::find($userId);
@@ -203,13 +170,10 @@ class TwoFactorController
             $code = $body['code'] ?? '';
             
             if (empty($code)) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Verification code required'
-                ]));
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(400);
+                ], 400);
             }
             
             // Enable 2FA
@@ -221,38 +185,29 @@ class TwoFactorController
             );
             
             if (!$enabled) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Invalid verification code. Please try again.'
-                ]));
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(400);
+                ], 400);
             }
             
             // Clear setup session
             unset($_SESSION['2fa_setup']);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'Two-factor authentication enabled successfully'
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Error enabling 2FA', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Internal server error'
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(500);
+            ], 500);
         }
     }
 
@@ -266,13 +221,10 @@ class TwoFactorController
             $userId = $_SESSION['user_id'] ?? null;
             
             if (!$userId) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Not authenticated'
-                ]));
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(401);
+                ], 401);
             }
             
             $user = User::find($userId);
@@ -280,47 +232,35 @@ class TwoFactorController
             $code = $body['code'] ?? '';
             
             if (empty($code)) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Verification code required'
-                ]));
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(400);
+                ], 400);
             }
             
             $disabled = $this->twoFactorService->disable($user, $code);
             
             if (!$disabled) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Invalid verification code'
-                ]));
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(400);
+                ], 400);
             }
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'Two-factor authentication disabled'
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Error disabling 2FA', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Internal server error'
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(500);
+            ], 500);
         }
     }
 
@@ -334,13 +274,10 @@ class TwoFactorController
             $userId = $_SESSION['user_id'] ?? null;
             
             if (!$userId) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Not authenticated'
-                ]));
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(401);
+                ], 401);
             }
             
             $user = User::find($userId);
@@ -348,51 +285,39 @@ class TwoFactorController
             $code = $body['code'] ?? '';
             
             if (empty($code)) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Verification code required'
-                ]));
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(400);
+                ], 400);
             }
             
             $verified = $this->twoFactorService->verify($user, $code);
             
             if (!$verified) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Invalid verification code'
-                ]));
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(400);
+                ], 400);
             }
             
             // Mark session as 2FA verified
             $_SESSION['2fa_verified'] = true;
             $_SESSION['2fa_verified_at'] = time();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'Verification successful'
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Error verifying 2FA', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Internal server error'
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(500);
+            ], 500);
         }
     }
 
@@ -406,13 +331,10 @@ class TwoFactorController
             $userId = $_SESSION['user_id'] ?? null;
             
             if (!$userId) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Not authenticated'
-                ]));
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(401);
+                ], 401);
             }
             
             $user = User::find($userId);
@@ -421,39 +343,30 @@ class TwoFactorController
             
             // Verify current code first
             if (!$this->twoFactorService->verify($user, $code)) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Invalid verification code'
-                ]));
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(400);
+                ], 400);
             }
             
             $newCodes = $this->twoFactorService->regenerateBackupCodes($user);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => [
                     'backup_codes' => $newCodes
                 ]
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Error regenerating backup codes', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => 'Internal server error'
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(500);
+            ], 500);
         }
     }
 

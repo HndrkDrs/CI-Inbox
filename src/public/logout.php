@@ -1,17 +1,9 @@
 <?php
 /**
- * Logout Handler
+ * Logout: end the session and go back to the login page.
  */
 
-require_once __DIR__ . '/../core/session.php';
-ci_session_start();
-$_SESSION = [];
+require_once __DIR__ . '/../bootstrap/page.php';
 
-if (isset($_COOKIE[session_name()])) {
-    setcookie(session_name(), '', time() - 3600, '/');
-}
-
-session_destroy();
-
-header('Location: /login.php');
-exit;
+ci_end_session();
+ci_redirect('/login.php');

@@ -10,14 +10,7 @@
  * - Secure password verification
  */
 
-require_once __DIR__ . '/../../vendor/autoload.php';
-require_once __DIR__ . '/../config/version.php';
-require_once __DIR__ . '/../config/i18n.php';
-
-use CiInbox\App\Middleware\CsrfMiddleware;
-
-require_once __DIR__ . '/../core/session.php';
-ci_session_start();
+require_once __DIR__ . '/../bootstrap/page.php';
 i18n_init();
 
 // ============================================================================
@@ -51,10 +44,7 @@ if (file_exists($rateLimitFile)) {
 // CSRF TOKEN
 // ============================================================================
 
-if (!isset($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
-$csrfToken = $_SESSION['csrf_token'];
+$csrfToken = ci_csrf_token();
 
 // ============================================================================
 // HONEYPOT TRACKING

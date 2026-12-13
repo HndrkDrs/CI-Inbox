@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use CiInbox\App\Services\OAuthAdminService;
 use CiInbox\Modules\Logger\LoggerInterface;
 
-class OAuthAdminController
+class OAuthAdminController extends Controller
 {
     public function __construct(
         private OAuthAdminService $service,
@@ -30,24 +30,20 @@ class OAuthAdminController
         try {
             $config = $this->service->getConfig();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $config
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[OAuthAdminController] getConfig failed', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -61,25 +57,21 @@ class OAuthAdminController
             $data = $request->getParsedBody();
             $config = $this->service->updateGlobalSettings($data);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $config,
                 'message' => 'OAuth settings updated successfully'
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[OAuthAdminController] updateConfig failed', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -94,22 +86,19 @@ class OAuthAdminController
             $data = $request->getParsedBody();
             
             if (empty($provider)) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Provider not specified'
-                ]));
-                return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+                ], 400);
             }
             
             $config = $this->service->updateProvider($provider, $data);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $config,
                 'message' => ucfirst($provider) . ' provider updated successfully'
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[OAuthAdminController] updateProvider failed', [
@@ -117,12 +106,10 @@ class OAuthAdminController
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -135,24 +122,20 @@ class OAuthAdminController
         try {
             $stats = $this->service->getStats();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $stats
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[OAuthAdminController] getStats failed', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -165,24 +148,20 @@ class OAuthAdminController
         try {
             $users = $this->service->getOAuthUsers();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $users
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[OAuthAdminController] getUsers failed', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
 }

@@ -16,39 +16,12 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../core/session.php';
-ci_session_start();
+require_once __DIR__ . '/../bootstrap/page.php';
 
-// Generate CSRF token if not exists
-if (!isset($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
-
-// Check if user is logged in and is admin
-if (!isset($_SESSION['user_id']) || !isset($_SESSION['user_role']) || $_SESSION['user_role'] !== 'admin') {
-    header('Location: /login.php');
-    exit;
-}
-
-$userEmail = $_SESSION['user_email'] ?? 'Unknown';
-
-// Get user's theme preference
-$themeMode = 'auto'; // Default
-try {
-    require_once __DIR__ . '/../../vendor/autoload.php';
-    require_once __DIR__ . '/../config/version.php';
-    require_once __DIR__ . '/../bootstrap/database.php';
-    $config = new \CiInbox\Modules\Config\ConfigService(__DIR__ . '/../../');
-    $logger = new \CiInbox\Modules\Logger\LoggerService(__DIR__ . '/../../logs/');
-    initDatabase($config);
-    $user = \CiInbox\App\Models\User::find($_SESSION['user_id']);
-    if ($user && isset($user->theme_mode)) {
-        $themeMode = $user->theme_mode;
-    }
-} catch (Exception $e) {
-    // Fallback to auto if error
-    error_log("Admin Settings Error: " . $e->getMessage());
-}
+$user = ci_require_user(admin: true);
+$userEmail = $user->email;
+$themeMode = $user->theme_mode ?? 'auto';
+$logger = \CiInbox\Core\Container::getInstance()->get(\CiInbox\Modules\Logger\LoggerInterface::class);
 
 // Auto-discover modules from src/views/admin/modules/
 $modulesPath = dirname(__DIR__) . '/views/admin/modules/';
@@ -74,7 +47,7 @@ $logger->debug('Admin settings loaded', [
 ]);
 ?>
 <!DOCTYPE html>
-<html lang="de" data-user-theme="<?= htmlspecialchars($themeMode) ?>">
+<html lang="<?= i18n_lang() ?>" data-user-theme="<?= htmlspecialchars($themeMode) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

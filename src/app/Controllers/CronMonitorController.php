@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use CiInbox\App\Services\CronMonitorService;
 use CiInbox\Modules\Logger\LoggerInterface;
 
-class CronMonitorController
+class CronMonitorController extends Controller
 {
     public function __construct(
         private CronMonitorService $service,
@@ -30,24 +30,20 @@ class CronMonitorController
         try {
             $status = $this->service->getStatus();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $status
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[CronMonitorController] Failed to get status', [
                 'exception' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -63,24 +59,20 @@ class CronMonitorController
             
             $history = $this->service->getHistory($limit);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $history
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[CronMonitorController] Failed to get history', [
                 'exception' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -93,24 +85,20 @@ class CronMonitorController
         try {
             $stats = $this->service->getStatistics();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $stats
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[CronMonitorController] Failed to get statistics', [
                 'exception' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -123,24 +111,20 @@ class CronMonitorController
         try {
             $config = $this->service->getWebhookConfig();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $config
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[CronMonitorController] Failed to get webhook config', [
                 'exception' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -153,28 +137,24 @@ class CronMonitorController
         try {
             $result = $this->service->regenerateWebhookToken();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => $result['success'],
                 'data' => [
                     'token' => $result['token'],
                     'url' => $result['url']
                 ],
                 'message' => $result['message']
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('[CronMonitorController] Failed to regenerate webhook', [
                 'exception' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
 }

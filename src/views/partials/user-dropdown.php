@@ -27,20 +27,7 @@ declare(strict_types=1);
 $userEmail = $_SESSION['user_email'] ?? '';
 $userName = $_SESSION['user_name'] ?? 'User';
 $userRole = $_SESSION['user_role'] ?? 'user';
-$userInitials = strtoupper(substr($userEmail, 0, 2));
-
-// Load i18n if not already loaded
-if (!function_exists('__')) {
-    require_once __DIR__ . '/../../config/i18n.php';
-}
-
-// Calculate proper initials from name
-if (!empty($userName) && strpos($userName, ' ') !== false) {
-    $parts = explode(' ', trim($userName));
-    $userInitials = strtoupper(substr($parts[0], 0, 1) . substr($parts[count($parts) - 1], 0, 1));
-} elseif (!empty($userName)) {
-    $userInitials = strtoupper(substr($userName, 0, 2));
-}
+$userInitials = ci_initials($userName, $userEmail);
 
 // Default active page
 $activePage = $activePage ?? '';

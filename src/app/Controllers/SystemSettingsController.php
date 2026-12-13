@@ -13,7 +13,7 @@ use CiInbox\Modules\Logger\LoggerInterface;
  * 
  * Handles system-wide configuration endpoints (admin only).
  */
-class SystemSettingsController
+class SystemSettingsController extends Controller
 {
     public function __construct(
         private SystemSettingsService $service,
@@ -35,24 +35,20 @@ class SystemSettingsController
                 $config['password'] = '********';
             }
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $config
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Failed to get IMAP config', [
                 'exception' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -72,25 +68,21 @@ class SystemSettingsController
                 $config['password'] = '********';
             }
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $config,
                 'message' => 'IMAP configuration updated successfully'
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Failed to update IMAP config', [
                 'exception' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -106,25 +98,21 @@ class SystemSettingsController
             // Test with provided config or use stored config
             $result = $this->service->testImapConnection($data ?? null);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => $result['success'],
                 'message' => $result['message'],
                 'data' => $result['folders'] ?? []
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Failed to test IMAP connection', [
                 'exception' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -142,24 +130,20 @@ class SystemSettingsController
                 $config['password'] = '********';
             }
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $config
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Failed to get SMTP config', [
                 'exception' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -179,25 +163,21 @@ class SystemSettingsController
                 $config['password'] = '********';
             }
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $config,
                 'message' => 'SMTP configuration updated successfully'
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Failed to update SMTP config', [
                 'exception' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -219,24 +199,20 @@ class SystemSettingsController
                 $testEmail
             );
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => $result['success'],
                 'message' => $result['message']
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Failed to test SMTP connection', [
                 'exception' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -249,24 +225,20 @@ class SystemSettingsController
         try {
             $settings = $this->service->getAllSettings();
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $settings
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
             
         } catch (\Exception $e) {
             $this->logger->error('Failed to get all settings', [
                 'exception' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -286,20 +258,17 @@ class SystemSettingsController
             
             $result = $this->autoDiscover->discoverImap($email);
             
-            $response->getBody()->write(json_encode($result));
-            return $response->withHeader('Content-Type', 'application/json');
+            return $this->json($response, $result);
             
         } catch (\Exception $e) {
             $this->logger->error('IMAP autodiscover failed', [
                 'exception' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
     
@@ -319,20 +288,17 @@ class SystemSettingsController
             
             $result = $this->autoDiscover->discoverSmtp($email);
             
-            $response->getBody()->write(json_encode($result));
-            return $response->withHeader('Content-Type', 'application/json');
+            return $this->json($response, $result);
             
         } catch (\Exception $e) {
             $this->logger->error('SMTP autodiscover failed', [
                 'exception' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json')->withStatus(500);
+            ], 500);
         }
     }
 }

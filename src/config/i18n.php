@@ -20,10 +20,13 @@ declare(strict_types=1);
  *   3. Users select language in their profile settings
  */
 
-// Prevent double-loading
-if (function_exists('__')) {
+// Prevent double-loading. (Not function_exists('__'): top-level functions in
+// this file are declared at compile time, so that check was always true
+// and the globals below were never initialised.)
+if (defined('CI_I18N_LOADED')) {
     return;
 }
+define('CI_I18N_LOADED', true);
 
 /**
  * Global translation store

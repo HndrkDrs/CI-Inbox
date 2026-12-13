@@ -17,7 +17,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
  * IMPORTANT: These are USER's personal IMAP accounts (Gmail, Outlook, etc.)
  * NOT the main shared inbox connection!
  */
-class PersonalImapAccountController
+class PersonalImapAccountController extends Controller
 {
     public function __construct(
         private PersonalImapAccountService $service,
@@ -56,29 +56,21 @@ class PersonalImapAccountController
                 ];
             }, $accounts);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $publicAccounts,
                 'count' => count($publicAccounts)
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(200);
+            ], 200);
                 
         } catch (\Exception $e) {
             $this->logger->error('API: Failed to list personal IMAP accounts', [
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(500);
+            ], 500);
         }
     }
 
@@ -100,14 +92,10 @@ class PersonalImapAccountController
             $account = $this->service->getAccount($accountId, $userId);
             
             if (!$account) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Account not found or access denied'
-                ]));
-                
-                return $response
-                    ->withHeader('Content-Type', 'application/json')
-                    ->withStatus(404);
+                ], 404);
             }
             
             // Remove sensitive data
@@ -125,14 +113,10 @@ class PersonalImapAccountController
                 'updated_at' => $account->updated_at
             ];
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $publicAccount
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(200);
+            ], 200);
                 
         } catch (\Exception $e) {
             $this->logger->error('API: Failed to get personal IMAP account', [
@@ -140,14 +124,10 @@ class PersonalImapAccountController
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(500);
+            ], 500);
         }
     }
 
@@ -181,14 +161,10 @@ class PersonalImapAccountController
                 'created_at' => $account->created_at
             ];
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $publicAccount
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(201);
+            ], 201);
                 
         } catch (\Exception $e) {
             $this->logger->error('API: Failed to create personal IMAP account', [
@@ -196,14 +172,10 @@ class PersonalImapAccountController
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(400);
+            ], 400);
         }
     }
 
@@ -238,14 +210,10 @@ class PersonalImapAccountController
                 'updated_at' => $account->updated_at
             ];
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'data' => $publicAccount
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(200);
+            ], 200);
                 
         } catch (\Exception $e) {
             $this->logger->error('API: Failed to update personal IMAP account', [
@@ -253,14 +221,10 @@ class PersonalImapAccountController
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(400);
+            ], 400);
         }
     }
 
@@ -281,14 +245,10 @@ class PersonalImapAccountController
         try {
             $this->service->deleteAccount($accountId, $userId);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => true,
                 'message' => 'Account deleted successfully'
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(200);
+            ], 200);
                 
         } catch (\Exception $e) {
             $this->logger->error('API: Failed to delete personal IMAP account', [
@@ -296,14 +256,10 @@ class PersonalImapAccountController
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(400);
+            ], 400);
         }
     }
 
@@ -324,14 +280,10 @@ class PersonalImapAccountController
         try {
             $result = $this->service->testConnection($accountId, $userId);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => $result['success'],
                 'message' => $result['message']
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus($result['success'] ? 200 : 400);
+            ], $result['success'] ? 200 : 400);
                 
         } catch (\Exception $e) {
             $this->logger->error('API: Failed to test IMAP connection', [
@@ -339,14 +291,10 @@ class PersonalImapAccountController
                 'error' => $e->getMessage()
             ]);
             
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response
-                ->withHeader('Content-Type', 'application/json')
-                ->withStatus(500);
+            ], 500);
         }
     }
 }

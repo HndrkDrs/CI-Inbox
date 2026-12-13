@@ -13,7 +13,7 @@ use CiInbox\App\Services\HealthAdminService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
-class HealthAdminController
+class HealthAdminController extends Controller
 {
     public function __construct(
         private HealthAdminService $healthService
@@ -101,11 +101,10 @@ class HealthAdminController
             $body = json_decode((string)$request->getBody(), true);
             
             if (!$body) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Invalid request body'
-                ]));
-                return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+                ], 400);
             }
             
             $schedule = $this->healthService->updateSchedule($body);
@@ -135,21 +134,19 @@ class HealthAdminController
             $testName = $args['testName'] ?? '';
             
             if (empty($testName)) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Test name is required'
-                ]));
-                return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+                ], 400);
             }
             
             // Validate test name
             $validTests = ['database', 'imap', 'smtp', 'disk', 'cron', 'queue', 'sessions'];
             if (!in_array($testName, $validTests)) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Invalid test name. Valid tests: ' . implode(', ', $validTests)
-                ]));
-                return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+                ], 400);
             }
             
             $result = $this->healthService->runTest($testName);
@@ -206,21 +203,19 @@ class HealthAdminController
             $healType = $args['healType'] ?? '';
             
             if (empty($healType)) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Heal type is required'
-                ]));
-                return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+                ], 400);
             }
             
             // Validate heal type
             $validTypes = ['disk', 'queue', 'sessions'];
             if (!in_array($healType, $validTypes)) {
-                $response->getBody()->write(json_encode([
+                return $this->json($response, [
                     'success' => false,
                     'error' => 'Invalid heal type. Valid types: ' . implode(', ', $validTypes)
-                ]));
-                return $response->withHeader('Content-Type', 'application/json')->withStatus(400);
+                ], 400);
             }
             
             $result = $this->healthService->selfHeal($healType);
@@ -306,12 +301,10 @@ class HealthAdminController
                 ->withHeader('Content-Disposition', 'attachment; filename="' . $filename . '"');
             
         } catch (\Exception $e) {
-            $response->getBody()->write(json_encode([
+            return $this->json($response, [
                 'success' => false,
                 'error' => $e->getMessage()
-            ]));
-            
-            return $response->withHeader('Content-Type', 'application/json');
+            ]);
         }
     }
 }
