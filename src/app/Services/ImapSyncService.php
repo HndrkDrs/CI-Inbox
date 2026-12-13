@@ -35,7 +35,8 @@ class ImapSyncService
         private EmailParserInterface $emailParser,
         private ThreadManagerInterface $threadManager,
         private EncryptionInterface $encryptionService,
-        private LoggerInterface $logger
+        private LoggerInterface $logger,
+        private AttachmentStorage $attachmentStorage
     ) {}
 
     /**
@@ -304,6 +305,15 @@ class ImapSyncService
             'direction' => 'incoming',
             'is_read' => false
         ]);
+
+        // Attachment contents go to disk, the metadata says what was stored
+        if ($parsedEmail->attachments !== []) {
+            foreach ($parsedEmail->attachments as $index => $attachment) {
+                $attachments[$index]['stored'] = $this->attachmentStorage->store($email->id, $index, $attachment->content);
+            }
+            $email->attachment_metadata = $attachments;
+            $email->save();
+        }
 
         $this->logger->debug('Email stored', [
             'email_id' => $email->id,

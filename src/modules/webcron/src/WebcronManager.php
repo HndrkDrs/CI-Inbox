@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace CiInbox\Modules\Webcron;
 
 use CiInbox\App\Repositories\ImapAccountRepository;
+use CiInbox\App\Services\AttachmentStorage;
 use CiInbox\App\Services\ImapSyncService;
 use CiInbox\Modules\Webcron\Exceptions\WebcronException;
 use Psr\Log\LoggerInterface;
@@ -27,6 +28,7 @@ class WebcronManager implements WebcronManagerInterface
 
     private ImapAccountRepository $accountRepository;
     private ImapSyncService $syncService;
+    private AttachmentStorage $attachmentStorage;
     private LoggerInterface $logger;
     private array $config;
     private string $apiBaseUrl;
@@ -35,11 +37,13 @@ class WebcronManager implements WebcronManagerInterface
     public function __construct(
         ImapAccountRepository $accountRepository,
         ImapSyncService $syncService,
+        AttachmentStorage $attachmentStorage,
         LoggerInterface $logger,
         array $config = []
     ) {
         $this->accountRepository = $accountRepository;
         $this->syncService = $syncService;
+        $this->attachmentStorage = $attachmentStorage;
         $this->logger = $logger;
         $this->config = $config;
 
@@ -78,6 +82,21 @@ class WebcronManager implements WebcronManagerInterface
             fclose($this->lockHandle);
             $this->lockHandle = null;
         }
+    }
+
+    /**
+     * True once per hour (marker file next to the lock file).
+     */
+    private function dueHourly(): bool
+    {
+        $marker = dirname($this->lockFile) . '/webcron-hourly.stamp';
+        $last = is_file($marker) ? (int) @filemtime($marker) : 0;
+        if ($last > time() - 3600) {
+            return false;
+        }
+        @touch($marker);
+
+        return true;
     }
 
     private function isLocked(): bool
@@ -186,11 +205,21 @@ class WebcronManager implements WebcronManagerInterface
                 ];
             }
             
-            // Run database integrity check (every 10th execution)
-            static $executionCounter = 0;
-            $executionCounter++;
-            
-            if ($executionCounter % 10 === 0) {
+            // Housekeeping at most once per hour (each webcron call is a new
+            // PHP process, so an in-process counter never triggered it)
+            if ($this->dueHourly()) {
+                try {
+                    $results['attachments_purged'] = $this->attachmentStorage->purgeOrphans(
+                        fn (array $ids): array => \Illuminate\Database\Capsule\Manager::table('emails')
+                            ->whereIn('id', $ids)
+                            ->pluck('id')
+                            ->map(fn ($id) => (int) $id)
+                            ->all()
+                    );
+                } catch (\Throwable $purgeEx) {
+                    $this->logger->error('Attachment cleanup failed', ['error' => $purgeEx->getMessage()]);
+                }
+
                 try {
                     $integrityResult = $this->runIntegrityCheck();
                     $results['integrity_check'] = $integrityResult;

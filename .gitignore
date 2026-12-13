@@ -14,6 +14,7 @@ node_modules/
 /data/sessions/*
 /data/uploads/*
 /data/*.lock
+/data/*.stamp
 
 # Keep directory structure
 !data/cache/.gitkeep

@@ -11,6 +11,7 @@ use CiInbox\App\Repositories\EloquentEmailRepository;
 use CiInbox\App\Repositories\ImapAccountRepository;
 use CiInbox\App\Repositories\LabelRepository;
 use CiInbox\App\Repositories\ThreadRepository;
+use CiInbox\App\Services\AttachmentStorage;
 use CiInbox\App\Services\ImapSyncService;
 use CiInbox\Modules\Encryption\EncryptionInterface;
 use CiInbox\Modules\Imap\ImapClientInterface;
@@ -32,6 +33,7 @@ final class ImapSyncServiceTest extends TestCase
     private FakeImapClient $imap;
     private ImapSyncService $service;
     private int $accountId;
+    private string $attachmentDir;
 
     protected function setUp(): void
     {
@@ -144,8 +146,40 @@ final class ImapSyncServiceTest extends TestCase
                 public function getCipher(): string { return 'none'; }
                 public function isKeyValid(): bool { return true; }
             },
-            $logger
+            $logger,
+            new AttachmentStorage($logger, $this->attachmentDir = sys_get_temp_dir() . '/ci-inbox-att-' . bin2hex(random_bytes(4)))
         );
+    }
+
+    protected function tearDown(): void
+    {
+        foreach (glob($this->attachmentDir . '/*/*') ?: [] as $file) {
+            unlink($file);
+        }
+        foreach (glob($this->attachmentDir . '/*') ?: [] as $dir) {
+            rmdir($dir);
+        }
+        @rmdir($this->attachmentDir);
+    }
+
+    public function testAttachmentsAreStoredOnDisk(): void
+    {
+        $raw = "From: eve@example.com\r\nTo: team@example.org\r\nSubject: Anhang\r\nMessage-ID: <att@x>\r\n"
+            . "MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"b\"\r\n\r\n"
+            . "--b\r\nContent-Type: text/plain\r\n\r\nSiehe Anhang\r\n"
+            . "--b\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename=\"r.pdf\"\r\n"
+            . "Content-Transfer-Encoding: base64\r\n\r\n" . base64_encode('%PDF-data') . "\r\n--b--\r\n";
+        $this->imap->add(1, $raw);
+
+        $this->service->syncAccount($this->accountId);
+
+        $email = Email::where('message_id', '<att@x>')->first();
+        $this->assertTrue($email->has_attachments);
+        $this->assertSame('r.pdf', $email->attachment_metadata[0]['filename']);
+        $this->assertTrue($email->attachment_metadata[0]['stored']);
+        $this->assertArrayNotHasKey('content', $email->attachment_metadata[0]);
+        $this->assertSame('%PDF-data', file_get_contents($this->attachmentDir . '/' . $email->id . '/0.bin'));
+        $this->assertTrue(Thread::find($email->thread_id)->has_attachments);
     }
 
     private static function mail(string $id, string $subject, string $from = 'anna@example.com', string $extra = '', string $date = 'Sat, 12 Dec 2026 10:00:00 +0000'): string

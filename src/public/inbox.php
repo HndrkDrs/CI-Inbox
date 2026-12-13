@@ -475,6 +475,7 @@ window.currentUser = {
                     <?php endif; ?>                    <div class="c-user-dropdown__divider"></div>
                     
                     <form method="POST" action="/logout.php" style="margin: 0;">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(ci_csrf_token()) ?>">
                         <button type="submit" class="c-user-dropdown__item c-user-dropdown__item--danger">
                             <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
                                 <path fill-rule="evenodd" d="M3 3a1 1 0 00-1 1v12a1 1 0 001 1h12a1 1 0 001-1V4a1 1 0 00-1-1H3zm11 4.414l-4.293 4.293a1 1 0 01-1.414 0L4 7.414 5.414 6l3.293 3.293L13.586 6 15 7.414z" clip-rule="evenodd"/>

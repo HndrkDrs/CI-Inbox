@@ -17,6 +17,8 @@
     "nav.system_health": "System Health",
     "nav.backup": "Backup Management",
     "nav.logout": "Logout",
+    "logout.confirm": "Log out now?",
+    "logout.back": "Back to the inbox",
 
     "common.save": "Save",
     "common.cancel": "Cancel",

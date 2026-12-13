@@ -40,6 +40,7 @@
 /data/uploads/*
 /data/backups/*
 /data/*.lock
+/data/*.stamp
 !/data/cache/.gitkeep
 !/data/sessions/.gitkeep
 !/data/uploads/.gitkeep

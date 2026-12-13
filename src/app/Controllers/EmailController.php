@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CiInbox\App\Controllers;
 
+use CiInbox\App\Services\AttachmentStorage;
 use CiInbox\App\Services\EmailSendService;
 use Psr\Log\LoggerInterface;
 use CiInbox\App\Repositories\EmailRepositoryInterface;
@@ -18,8 +19,46 @@ class EmailController extends Controller
     public function __construct(
         private EmailSendService $emailSendService,
         private LoggerInterface $logger,
-        private EmailRepositoryInterface $emailRepository
+        private EmailRepositoryInterface $emailRepository,
+        private AttachmentStorage $attachmentStorage
     ) {}
+
+    /**
+     * Download an attachment of an imported email
+     * GET /api/emails/{id}/attachments/{index}
+     *
+     * Always sent as download (never rendered inline), so an HTML or SVG
+     * attachment cannot run script in the app's origin.
+     */
+    public function downloadAttachment(Request $request, Response $response, array $args): Response
+    {
+        $emailId = (int) $args['id'];
+        $index = (int) $args['index'];
+
+        $email = $this->emailRepository->findById($emailId);
+        $meta = $email ? ((array) $email->attachment_metadata)[$index] ?? null : null;
+        $path = is_array($meta) ? $this->attachmentStorage->path($emailId, $index) : null;
+
+        if ($path === null) {
+            return $this->json($response, ['success' => false, 'error' => 'Attachment not found'], 404);
+        }
+
+        $filename = (string) ($meta['filename'] ?? 'attachment');
+        $ascii = preg_replace('/[^A-Za-z0-9._ -]/u', '_', $filename) ?: 'attachment';
+
+        $response->getBody()->write((string) file_get_contents($path));
+
+        return $response
+            ->withHeader('Content-Type', 'application/octet-stream')
+            ->withHeader('Content-Disposition', sprintf(
+                'attachment; filename="%s"; filename*=UTF-8\'\'%s',
+                $ascii,
+                rawurlencode($filename)
+            ))
+            ->withHeader('Content-Length', (string) filesize($path))
+            ->withHeader('X-Content-Type-Options', 'nosniff')
+            ->withHeader('Cache-Control', 'private, no-store');
+    }
 
     /**
      * Send new email

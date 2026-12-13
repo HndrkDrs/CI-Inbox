@@ -93,6 +93,7 @@ return function (App $app) {
         $group->post('/send',                               [EmailController::class, 'send']);
         $group->post('/{id}/read',                          [EmailController::class, 'markAsRead']);
         $group->post('/{id}/unread',                        [EmailController::class, 'markAsUnread']);
+        $group->get('/{id}/attachments/{index}',            [EmailController::class, 'downloadAttachment']);
         $group->patch('/{emailId}/thread',                  [ThreadController::class, 'moveEmailToThread']);
     }));
 

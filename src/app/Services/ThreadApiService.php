@@ -686,15 +686,17 @@ class ThreadApiService
                 'position' => ($index + 1) * 100, // 100, 200, 300...
                 'from_name' => $email->from_name,
                 'from_email' => $email->from_email,
-                'to_email' => $email->to_email,
-                'to_name' => $email->to_name,
+                'to' => array_values(array_filter((array) $email->to_addresses, 'is_array')),
+                'to_email' => ((array) $email->to_addresses)[0]['email'] ?? null,
+                'to_name' => ((array) $email->to_addresses)[0]['name'] ?? null,
+                'cc' => array_values(array_filter((array) $email->cc_addresses, 'is_array')),
                 'subject' => $email->subject,
                 'body_html' => $email->body_html,
                 'body_plain' => $email->body_plain,
                 'sent_at' => $email->sent_at->toIso8601String(),
                 'sent_at_human' => $email->sent_at->format('d.m.Y H:i'),
                 'has_attachments' => $email->has_attachments,
-                'attachments' => $email->attachments ? json_decode($email->attachments, true) : [],
+                'attachments' => self::formatAttachments($email),
                 'is_read' => (bool) $email->is_read,
             ];
         });
@@ -860,5 +862,28 @@ class ThreadApiService
         $note->type = 'system';
 
         $this->noteRepository->save($note);
+    }
+
+    /**
+     * Attachment list for the thread view; download_url only for stored files.
+     */
+    private static function formatAttachments(Email $email): array
+    {
+        $result = [];
+        foreach ((array) $email->attachment_metadata as $index => $meta) {
+            if (!is_array($meta)) {
+                continue;
+            }
+            $result[] = [
+                'filename' => $meta['filename'] ?? 'attachment',
+                'mime_type' => $meta['mime_type'] ?? 'application/octet-stream',
+                'size' => (int) ($meta['size'] ?? 0),
+                'download_url' => !empty($meta['stored'])
+                    ? "/api/emails/{$email->id}/attachments/{$index}"
+                    : null,
+            ];
+        }
+
+        return $result;
     }
 }
