@@ -592,6 +592,23 @@ This document provides a complete reference for all REST API endpoints in CI-Inb
 
 ---
 
+## Team Mailboxes API (admin)
+
+Team mailboxes are `imap_accounts` rows with `is_shared = 1`. Visibility: a mailbox without assigned users is visible to all users; otherwise only to the assigned users. Admins see all. All `/api/threads*` and `/api/emails*` routes go through `MailboxAccessMiddleware` and answer **404** for threads of mailboxes the user cannot see; `GET /api/threads` only lists visible ones and accepts `?mailbox={id}`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/admin/mailboxes` | List; also returns `oauth` (app registration status) and `oauth_redirect_uri` |
+| POST | `/api/admin/mailboxes` | Create. Body: `email`, `name`, `auth_type` (`password`/`oauth`), `oauth_provider` (`microsoft`/`google`), `imap_host`, `imap_port`, `imap_encryption`, `imap_username`, `imap_password`, `inbox_folder`, `validate_cert`, `smtp_host`, `smtp_port`, `smtp_encryption`, `smtp_username`, `smtp_password`, `is_active`, `user_ids` |
+| PUT | `/api/admin/mailboxes/{id}` | Update (same fields; empty passwords keep the stored ones) |
+| DELETE | `/api/admin/mailboxes/{id}` | Delete; 409 if the mailbox has conversations |
+| POST | `/api/admin/mailboxes/{id}/test` | IMAP login test, returns folders |
+| PUT | `/api/admin/mailboxes/oauth-config` | `{microsoft: {client_id, client_secret, tenant}, google: {client_id, client_secret}}` |
+| GET | `/api/admin/mailboxes/{id}/oauth/start` | Redirect to Microsoft/Google sign-in |
+| GET | `/api/admin/mailboxes/oauth/callback` | Redirect target registered at the provider |
+
+---
+
 ## Webhook API
 
 ### Register Webhook

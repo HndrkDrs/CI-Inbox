@@ -84,7 +84,7 @@ class ThreadRepository implements ThreadRepositoryInterface
      * @param int $windowDays
      * @return int|null Thread ID
      */
-    public function findBySubjectAndTimeWindow(string $subject, \DateTime $date, int $windowDays = 30): ?int
+    public function findBySubjectAndTimeWindow(string $subject, \DateTime $date, int $windowDays = 30, ?int $mailboxId = null): ?int
     {
         try {
             $normalized = $this->normalizeSubject($subject);
@@ -98,6 +98,8 @@ class ThreadRepository implements ThreadRepositoryInterface
             $like = '%' . addcslashes($normalized, '%_\\') . '%';
             $thread = Thread::where('subject', 'LIKE', $like)
                 ->where('last_message_at', '>=', $timeWindow)
+                // same team mailbox only: info@ and kasse@ stay apart
+                ->when($mailboxId !== null, fn ($q) => $q->where('imap_account_id', $mailboxId))
                 ->orderByDesc('last_message_at')
                 ->limit(20)
                 ->get()
@@ -199,6 +201,20 @@ class ThreadRepository implements ThreadRepositoryInterface
             // Load with relations for full detail view
             $query = Thread::with(['emails', 'labels', 'assignedUsers']);
             
+            // Team mailboxes: only the ones the user may see (null = all)
+            if (array_key_exists('mailbox_ids', $filters) && $filters['mailbox_ids'] !== null) {
+                $visible = $filters['mailbox_ids'];
+                $query->where(function ($q) use ($visible) {
+                    $q->whereNull('imap_account_id');
+                    if ($visible !== []) {
+                        $q->orWhereIn('imap_account_id', $visible);
+                    }
+                });
+            }
+            if (!empty($filters['mailbox'])) {
+                $query->where('imap_account_id', (int) $filters['mailbox']);
+            }
+
             // Apply filters
             if (isset($filters['status'])) {
                 $query->where('status', $filters['status']);

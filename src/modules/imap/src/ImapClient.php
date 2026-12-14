@@ -41,7 +41,8 @@ class ImapClient implements ImapClientInterface
         string $username,
         string $password,
         bool $ssl = true,
-        bool $validateCert = true
+        bool $validateCert = true,
+        string $authentication = 'plain'
     ): bool {
         $this->disconnect();
 
@@ -63,6 +64,7 @@ class ImapClient implements ImapClientInterface
             'password' => $password,
             'encryption' => $encryption,
             'validate_cert' => $validateCert,
+            'authentication' => $authentication === 'oauth' ? 'oauth' : 'plain',
             'timeout' => (int) (Env::get('IMAP_TIMEOUT', '30') ?? 30),
         ]);
 

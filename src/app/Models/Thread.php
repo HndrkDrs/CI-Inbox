@@ -12,6 +12,7 @@ class Thread extends BaseModel
     protected $table = 'threads';
 
     protected $fillable = [
+        'imap_account_id',
         'subject',
         'sender_name',
         'sender_email',
@@ -28,9 +29,18 @@ class Thread extends BaseModel
         'has_attachments' => 'boolean',
         'last_message_at' => 'datetime',
         'message_count' => 'integer',
+        'imap_account_id' => 'integer',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
+
+    /**
+     * Team mailbox this conversation belongs to
+     */
+    public function mailbox()
+    {
+        return $this->belongsTo(ImapAccount::class, 'imap_account_id');
+    }
 
     /**
      * Get emails in this thread

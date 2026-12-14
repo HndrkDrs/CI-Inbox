@@ -126,6 +126,7 @@
     "inbox.title": "Inbox - CI-Inbox",
     "inbox.search_placeholder": "Search emails...",
     "inbox.new_email": "New Email",
+    "inbox.sidebar_mailboxes": "Mailboxes",
     "inbox.sidebar_archive": "Archive",
     "inbox.sidebar_status": "Status",
     "inbox.sidebar_labels": "Labels",

@@ -32,7 +32,13 @@ final class EmailSendServiceAccountTest extends TestCase
             $t->unsignedBigInteger('user_id')->default(1);
             $t->string('email');
             $t->boolean('is_default')->default(false);
+            $t->boolean('is_shared')->default(false);
             $t->boolean('is_active')->default(true);
+            $t->timestamps();
+        });
+        Capsule::schema()->create('threads', function ($t) {
+            $t->id();
+            $t->unsignedBigInteger('imap_account_id')->nullable();
             $t->timestamps();
         });
         Capsule::schema()->create('emails', function ($t) {
@@ -106,6 +112,15 @@ final class EmailSendServiceAccountTest extends TestCase
         $this->assertSame($shared, $this->service->resolveImapAccountId(7, $private, 3));
         // Anna herself may use it
         $this->assertSame($private, $this->service->resolveImapAccountId(7, $private, 2));
+    }
+
+    public function testThreadMailboxWins(): void
+    {
+        $this->account('info@example.org', true);
+        $kasse = (int) Capsule::table('imap_accounts')->insertGetId(['email' => 'kasse@example.org', 'is_shared' => true]);
+        Capsule::table('threads')->insert(['id' => 7, 'imap_account_id' => $kasse]);
+
+        $this->assertSame($kasse, $this->service->resolveImapAccountId(7));
     }
 
     public function testNewEmailUsesOwnOrSharedAccountOnly(): void

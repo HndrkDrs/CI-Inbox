@@ -501,6 +501,11 @@
         div.className = 'c-thread-item';
         if (!thread.is_read) div.classList.add('is-unread');
         div.dataset.threadId = thread.id;
+        div.dataset.mailboxId = thread.imap_account_id || 0;
+        const mailboxes = window.ciMailboxes || {};
+        const mailboxTag = Object.keys(mailboxes).length > 1 && mailboxes[thread.imap_account_id]
+            ? `<span class="c-mailbox-tag">${escapeHtml(mailboxes[thread.imap_account_id])}</span>`
+            : '';
 
         // Get status badge
         const statusColors = {
@@ -556,6 +561,7 @@
                 </div>
                 <div class="c-thread-item__meta">
                     <span class="c-badge c-badge--${statusColors[thread.status] || 'neutral'}">${statusLabels[thread.status] || thread.status}</span>
+                    ${mailboxTag}
                     ${labelsHtml}
                     ${assignedHtml}
                 </div>
@@ -638,6 +644,7 @@
     // ========================================================================
 
     let activeStatusFilters = new Set();
+    let activeMailboxFilter = null; // team mailbox id (string) or null = all
 
     document.getElementById('status-filter-toggle')?.addEventListener('click', function(e) {
         e.preventDefault();
@@ -663,9 +670,24 @@
         }
     });
 
+    // Team-Postfach: only threads of one mailbox (click again = all)
+    document.querySelectorAll('.js-mailbox-filter').forEach(link => {
+        link.addEventListener('click', function(e) {
+            e.preventDefault();
+            const id = this.dataset.mailboxId;
+            activeMailboxFilter = activeMailboxFilter === id ? null : id;
+            document.querySelectorAll('.js-mailbox-filter').forEach(l => {
+                l.classList.toggle('is-active', l.dataset.mailboxId === activeMailboxFilter);
+            });
+            applyFilters();
+        });
+    });
+
     // Posteingang - Zeigt alle nicht-archivierten Threads (Standard)
     document.getElementById('filter-inbox')?.addEventListener('click', function(e) {
         e.preventDefault();
+        activeMailboxFilter = null;
+        document.querySelectorAll('.js-mailbox-filter').forEach(l => l.classList.remove('is-active'));
 
         // Clear all filters (shows all non-archived)
         activeStatusFilters.clear();
@@ -970,6 +992,11 @@
             if (shouldHideArchived && threadStatus === 'archived') {
                 item.style.display = 'none';
                 return;
+            }
+
+            // Team mailbox filter (if active)
+            if (activeMailboxFilter !== null) {
+                visible = visible && item.dataset.mailboxId === String(activeMailboxFilter);
             }
 
             // Status filter (if active)

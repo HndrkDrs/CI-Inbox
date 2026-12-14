@@ -49,6 +49,11 @@ class ThreadApiService
         $thread->last_message_at = Carbon::now();
         $thread->message_count = 0;
         $thread->has_attachments = false;
+        // Only team mailboxes (MailboxAccessMiddleware checks visibility)
+        if (!empty($data['imap_account_id'])
+            && \CiInbox\App\Models\ImapAccount::where('id', (int) $data['imap_account_id'])->where('is_shared', true)->exists()) {
+            $thread->imap_account_id = (int) $data['imap_account_id'];
+        }
 
         $this->threadRepository->save($thread);
 
@@ -456,6 +461,7 @@ class ThreadApiService
             // Create new thread
             $newThread = new Thread();
             $newThread->subject = $newSubject;
+            $newThread->imap_account_id = $thread->imap_account_id;
             $newThread->status = $thread->status;
             $newThread->participants = $thread->participants;
             $newThread->last_message_at = Carbon::now();

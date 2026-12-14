@@ -20,7 +20,8 @@ class ThreadController extends Controller
     public function __construct(
         private ThreadApiService $threadService,
         private ThreadBulkService $bulkService,
-        private LoggerInterface $logger
+        private LoggerInterface $logger,
+        private \CiInbox\App\Services\MailboxAccess $mailboxAccess
     ) {}
 
     /**
@@ -104,6 +105,11 @@ class ThreadController extends Controller
                 'assigned_to' => $queryParams['assigned_to'] ?? null,
                 'label' => $queryParams['label'] ?? null,
                 'search' => $queryParams['search'] ?? null,
+                'mailbox' => isset($queryParams['mailbox']) ? (int) $queryParams['mailbox'] : null,
+                'mailbox_ids' => $this->mailboxAccess->visibleMailboxIds(
+                    (int) $request->getAttribute('user_id', 0),
+                    (string) $request->getAttribute('user_role', 'user')
+                ),
                 'limit' => isset($queryParams['limit']) ? (int)$queryParams['limit'] : 50,
                 'offset' => isset($queryParams['offset']) ? (int)$queryParams['offset'] : 0,
             ];

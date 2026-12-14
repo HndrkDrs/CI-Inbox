@@ -37,7 +37,20 @@ class PHPMailerSmtpClient implements SmtpClientInterface
             $this->mailer->Port = $config->port;
             
             // Auth only if username provided
-            if (!empty($config->username)) {
+            if (!empty($config->username) && $config->authType === 'xoauth2') {
+                // Microsoft 365 / Google: OAuth2 access token instead of a password
+                $this->mailer->SMTPAuth = true;
+                $this->mailer->AuthType = 'XOAUTH2';
+                $user = $config->username;
+                $token = $config->password;
+                $this->mailer->setOAuth(new class ($user, $token) implements \PHPMailer\PHPMailer\OAuthTokenProvider {
+                    public function __construct(private string $user, private string $token) {}
+                    public function getOauth64(): string
+                    {
+                        return base64_encode("user={$this->user}\001auth=Bearer {$this->token}\001\001");
+                    }
+                });
+            } elseif (!empty($config->username)) {
                 $this->mailer->SMTPAuth = true;
                 $this->mailer->Username = $config->username;
                 $this->mailer->Password = $config->password;

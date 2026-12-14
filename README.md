@@ -18,7 +18,8 @@ CI-Inbox legt sich über ein bestehendes IMAP-Postfach (etwa `info@verein.de`) u
 - Interne Notizen im Thread, die der Absender nie sieht
 - Labels, Suche, Filter und Massenaktionen
 - Antworten und Weiterleiten aus der Inbox, mit persönlichen und globalen Signaturen
-- Persönliche IMAP-Konten für Themen, die nicht ins Team-Postfach gehören
+- Mehrere Team-Postfächer (z. B. info@ und kasse@), der Admin legt fest, wer welches sieht
+- Microsoft 365 und Google Workspace über OAuth2, andere Anbieter per IMAP/SMTP-Passwort
 
 **Unterwegs**
 - Als App installierbar (PWA) auf Android, iPhone und Desktop

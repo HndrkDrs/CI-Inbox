@@ -83,3 +83,12 @@
     transform: translateX(0);
   }
 }
+
+.c-sidebar__heading {
+  padding: 0 var(--spacing-3) var(--spacing-1);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted, var(--color-neutral-500));
+}

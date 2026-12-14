@@ -36,7 +36,8 @@ class ImapSyncService
         private ThreadManagerInterface $threadManager,
         private EncryptionInterface $encryptionService,
         private LoggerInterface $logger,
-        private AttachmentStorage $attachmentStorage
+        private AttachmentStorage $attachmentStorage,
+        private ?MailOAuthService $oauth = null
     ) {}
 
     /**
@@ -72,8 +73,17 @@ class ImapSyncService
         }
 
         try {
-            // 2. Passwort entschlüsseln
-            $password = $this->encryptionService->decrypt($account->imap_password_encrypted);
+            // 2. Passwort entschlüsseln bzw. OAuth2-Token holen
+            $authentication = 'plain';
+            if ($account->usesOAuth()) {
+                if ($this->oauth === null) {
+                    throw new \RuntimeException('OAuth2 not available');
+                }
+                $password = $this->oauth->accessToken($account);
+                $authentication = 'oauth';
+            } else {
+                $password = $this->encryptionService->decrypt($account->imap_password_encrypted);
+            }
 
             // 3. IMAP verbinden
             $ssl = in_array($account->imap_encryption, ['ssl', 'tls']);
@@ -83,7 +93,8 @@ class ImapSyncService
                 $account->imap_username,
                 $password,
                 $ssl,
-                $account->validate_cert ?? true
+                $account->validate_cert ?? true,
+                $authentication
             );
 
             if (!$connected) {
@@ -280,7 +291,7 @@ class ImapSyncService
     ): int {
         $parsedEmail = $this->emailParser->parseMessage($imapMessage);
 
-        $threadId = $this->findOrCreateThread($parsedEmail);
+        $threadId = $this->findOrCreateThread($parsedEmail, $accountId);
 
         $attachments = array_map(
             fn ($attachment) => [
@@ -340,7 +351,7 @@ class ImapSyncService
      * 2. Gleicher Betreff (ohne Re:/AW:/WG:) innerhalb von 30 Tagen.
      * 3. Sonst neuer Thread.
      */
-    private function findOrCreateThread(ParsedEmail $parsedEmail): int
+    private function findOrCreateThread(ParsedEmail $parsedEmail, int $accountId): int
     {
         $referenced = array_filter(array_merge(
             [$parsedEmail->threadingInfo->inReplyTo],
@@ -358,7 +369,8 @@ class ImapSyncService
         $threadId = $this->threadRepository->findBySubjectAndTimeWindow(
             $parsedEmail->subject,
             $parsedEmail->date,
-            30
+            30,
+            $accountId
         );
 
         if ($threadId) {
@@ -367,6 +379,7 @@ class ImapSyncService
         }
 
         $thread = $this->threadRepository->create([
+            'imap_account_id' => $accountId,
             'subject' => mb_substr($parsedEmail->subject, 0, 500),
             'sender_email' => $parsedEmail->from['email'] ?: null,
             'sender_name' => $parsedEmail->from['name'] ?: null,

@@ -23,6 +23,8 @@ interface ImapClientInterface
      * @param string $password IMAP password
      * @param bool $ssl Use SSL/TLS encryption (default: true)
      * @param bool $validateCert Verify the server certificate (default: true)
+     * @param string $authentication 'plain' (password) or 'oauth' ($password
+     *        is an OAuth2 access token, XOAUTH2)
      * @return bool True on success
      * @throws ImapException On connection failure
      */
@@ -32,7 +34,8 @@ interface ImapClientInterface
         string $username,
         string $password,
         bool $ssl = true,
-        bool $validateCert = true
+        bool $validateCert = true,
+        string $authentication = 'plain'
     ): bool;
 
     /**

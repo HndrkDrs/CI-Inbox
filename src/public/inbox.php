@@ -22,8 +22,19 @@ $hasPersonalImap = ImapAccount::where('user_id', $currentUser->id)
 // Get user's theme preference for theme module
 $themeMode = $currentUser->theme_mode ?? 'auto';
 
+// Team mailboxes this user may see (sidebar filter, labels on threads)
+$mailboxAccess = new \CiInbox\App\Services\MailboxAccess();
+$visibleMailboxIds = $mailboxAccess->visibleMailboxIds((int) $currentUser->id, (string) $currentUser->role);
+$mailboxes = ImapAccount::where('is_shared', true)
+    ->when($visibleMailboxIds !== null, fn ($q) => $q->whereIn('id', $visibleMailboxIds ?: [0]))
+    ->orderBy('id')
+    ->get(['id', 'name', 'email', 'is_active']);
+$mailboxLabels = $mailboxes->mapWithKeys(fn ($m) => [$m->id => $m->label()])->all();
+
 // Get threads (latest 50) with all needed relations
-$threads = Thread::with(['emails', 'labels', 'assignedUsers'])
+$threadQuery = Thread::with(['emails', 'labels', 'assignedUsers']);
+$mailboxAccess->scopeThreads($threadQuery, (int) $currentUser->id, (string) $currentUser->role);
+$threads = $threadQuery
     ->orderBy('last_message_at', 'desc')
     ->limit(50)
     ->get();
@@ -55,6 +66,8 @@ $currentUserInitials = ci_initials($currentUser->name, $currentUser->email);
 <script>
 // Initialize global user settings for JavaScript
 window.currentUserSettings = <?= json_encode($userSettings) ?>;
+// Team mailboxes the user sees (id => label); filter + tag only with 2 or more
+window.ciMailboxes = <?= json_encode((object) $mailboxLabels) ?>;
 
 // i18n translations for JavaScript
 window.i18n = <?= json_encode([
@@ -513,6 +526,20 @@ window.currentUser = {
                     </svg>
                     <span><?= __('inbox.sidebar_archive') ?></span>
                 </a>
+
+                <?php if (count($mailboxLabels) > 1): ?>
+                <!-- Team mailboxes -->
+                <div class="c-sidebar__divider"></div>
+                <div class="c-sidebar__heading"><?= __('inbox.sidebar_mailboxes') ?></div>
+                <?php foreach ($mailboxLabels as $mailboxId => $mailboxLabel): ?>
+                <a href="#" class="c-sidebar__link js-mailbox-filter" data-mailbox-id="<?= (int) $mailboxId ?>">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                    </svg>
+                    <span><?= htmlspecialchars($mailboxLabel) ?></span>
+                </a>
+                <?php endforeach; ?>
+                <?php endif; ?>
                 
                 <!-- Divider -->
                 <div class="c-sidebar__divider"></div>
@@ -624,7 +651,7 @@ window.currentUser = {
                         </div>
                     <?php else: ?>
                         <?php foreach ($threads as $thread): ?>
-                            <div class="c-thread-item <?= $thread->is_read ? '' : 'is-unread' ?>" data-thread-id="<?= $thread->id ?>">
+                            <div class="c-thread-item <?= $thread->is_read ? '' : 'is-unread' ?>" data-thread-id="<?= $thread->id ?>" data-mailbox-id="<?= (int) $thread->imap_account_id ?>">
                                 <!-- Sender Avatars Stack -->
                                 <div class="c-thread-item__avatars">
                                     <?php 
@@ -686,6 +713,9 @@ window.currentUser = {
                                         $statusLabel = $statusLabels[$thread->status] ?? ucfirst($thread->status);
                                         ?>
                                         <span class="c-badge c-badge--<?= $statusColor ?>"><?= $statusLabel ?></span>
+                                        <?php if (count($mailboxLabels) > 1 && isset($mailboxLabels[$thread->imap_account_id])): ?>
+                                            <span class="c-mailbox-tag"><?= htmlspecialchars($mailboxLabels[$thread->imap_account_id]) ?></span>
+                                        <?php endif; ?>
                                         
                                         <!-- Labels -->
                                         <?php if ($thread->labels && count($thread->labels) > 0): ?>

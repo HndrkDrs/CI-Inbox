@@ -16,7 +16,9 @@ class SmtpConfig
         public readonly string $password,
         public readonly string $encryption, // 'tls', 'ssl', 'none'
         public readonly string $fromEmail,
-        public readonly string $fromName
+        public readonly string $fromName,
+        // 'password' or 'xoauth2' ($password is then an OAuth2 access token)
+        public readonly string $authType = 'password'
     ) {}
 
     /**

@@ -64,6 +64,7 @@ final class ImapSyncServiceTest extends TestCase
         });
         $schema->create('threads', function ($t) {
             $t->id();
+            $t->unsignedBigInteger('imap_account_id')->nullable();
             $t->string('subject', 500)->nullable();
             $t->string('sender_name')->nullable();
             $t->string('sender_email')->nullable();
@@ -227,6 +228,26 @@ final class ImapSyncServiceTest extends TestCase
         $this->assertSame(1, $account->sync_count);
     }
 
+    public function testSameSubjectInTwoTeamMailboxesStaysApart(): void
+    {
+        $kasse = ImapAccount::create([
+            'email' => 'kasse@example.org', 'imap_host' => 'imap.example.org', 'imap_port' => 993,
+            'imap_username' => 'kasse@example.org', 'imap_password_encrypted' => 'secret',
+            'imap_encryption' => 'ssl', 'is_active' => true, 'is_shared' => true,
+        ]);
+
+        $this->imap->add(1, self::mail('a@x', 'Frage zur Anmeldung'));
+        $this->service->syncAccount($this->accountId);
+        $this->imap->add(2, self::mail('b@x', 'Frage zur Anmeldung', 'bob@example.com'));
+        $this->service->syncAccount($kasse->id);
+
+        $a = Thread::find(Email::where('message_id', '<a@x>')->value('thread_id'));
+        $b = Thread::find(Email::where('message_id', '<b@x>')->value('thread_id'));
+        $this->assertNotSame($a->id, $b->id);
+        $this->assertSame($this->accountId, $a->imap_account_id);
+        $this->assertSame($kasse->id, $b->imap_account_id);
+    }
+
     public function testPersonalAccountsAreNeverImported(): void
     {
         $personal = ImapAccount::create([
@@ -352,7 +373,9 @@ final class FakeImapClient implements ImapClientInterface
         $this->mails[(string) $uid] = $raw;
     }
 
-    public function connect(string $host, int $port, string $username, string $password, bool $ssl = true, bool $validateCert = true): bool { return true; }
+    public function connect(string $host, int $port, string $username, string $password, bool $ssl = true, bool $validateCert = true, string $authentication = 'plain'): bool { $this->lastAuth = [$password, $authentication]; return true; }
+    /** @var array{0: string, 1: string}|null */
+    public ?array $lastAuth = null;
     public function disconnect(): void {}
     public function isConnected(): bool { return true; }
     public function getFolders(): array { return ['INBOX']; }

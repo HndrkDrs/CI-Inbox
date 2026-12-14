@@ -46,7 +46,7 @@ interface ThreadRepositoryInterface
      * @param int $windowDays Days to look back (default 30)
      * @return int|null Thread ID if found
      */
-    public function findBySubjectAndTimeWindow(string $subject, \DateTime $date, int $windowDays = 30): ?int;
+    public function findBySubjectAndTimeWindow(string $subject, \DateTime $date, int $windowDays = 30, ?int $mailboxId = null): ?int;
 
     /**
      * Find all threads with optional filters

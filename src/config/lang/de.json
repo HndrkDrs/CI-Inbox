@@ -126,6 +126,7 @@
     "inbox.title": "Posteingang - CI-Inbox",
     "inbox.search_placeholder": "Suche in E-Mails...",
     "inbox.new_email": "Neue E-Mail",
+    "inbox.sidebar_mailboxes": "Postfächer",
     "inbox.sidebar_archive": "Archiv",
     "inbox.sidebar_status": "Status",
     "inbox.sidebar_labels": "Labels",

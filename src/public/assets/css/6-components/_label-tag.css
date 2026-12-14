@@ -61,3 +61,16 @@
   background-color: #fce7f3;
   color: #9f1239;
 }
+
+/* Team mailbox a thread belongs to (only shown with 2+ mailboxes) */
+.c-mailbox-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--spacing-1) var(--spacing-2);
+  font-size: var(--font-size-xs);
+  line-height: 1;
+  border-radius: var(--border-radius-sm);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted, var(--color-neutral-600));
+  background: transparent;
+}

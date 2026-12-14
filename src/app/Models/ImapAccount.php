@@ -27,10 +27,24 @@ class ImapAccount extends BaseModel
         'last_sync_at',
         'last_error',
         'sync_count',
+        'name',
+        'smtp_host',
+        'smtp_port',
+        'smtp_encryption',
+        'smtp_username',
+        'smtp_password_encrypted',
+        'auth_type',
+        'oauth_provider',
+        'oauth_refresh_token_encrypted',
+        'oauth_access_token_encrypted',
+        'oauth_expires_at',
     ];
 
     protected $hidden = [
         'imap_password_encrypted',
+        'smtp_password_encrypted',
+        'oauth_refresh_token_encrypted',
+        'oauth_access_token_encrypted',
     ];
 
     protected $casts = [
@@ -41,6 +55,8 @@ class ImapAccount extends BaseModel
         'is_active' => 'boolean',
         'sync_count' => 'integer',
         'last_sync_at' => 'datetime',
+        'smtp_port' => 'integer',
+        'oauth_expires_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
@@ -51,6 +67,30 @@ class ImapAccount extends BaseModel
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Users assigned to this team mailbox (none = visible to everyone)
+     */
+    public function members()
+    {
+        return $this->belongsToMany(User::class, 'imap_account_user', 'imap_account_id', 'user_id')->withTimestamps();
+    }
+
+    /**
+     * Uses OAuth2 (Microsoft 365 / Google) instead of a password
+     */
+    public function usesOAuth(): bool
+    {
+        return $this->auth_type === 'oauth';
+    }
+
+    /**
+     * Label shown in the inbox: name, else the address
+     */
+    public function label(): string
+    {
+        return (string) ($this->name ?: $this->email);
     }
 
     /**
