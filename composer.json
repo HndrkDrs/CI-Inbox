@@ -17,6 +17,7 @@
         "ezyang/htmlpurifier": "^4.16",
         "guzzlehttp/guzzle": "^7.9",
         "illuminate/database": "^13.0",
+        "illuminate/events": "^13.0",
         "minishlink/web-push": "^11.0",
         "monolog/monolog": "^3.5",
         "php-di/php-di": "^7.0",

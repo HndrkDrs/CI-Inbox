@@ -18,7 +18,10 @@ trait MigratedDatabase
         $capsule = new Capsule();
         $capsule->addConnection(['driver' => 'sqlite', 'database' => ':memory:']);
         $capsule->setAsGlobal();
+        // Like src/bootstrap/database.php: model events (Thread::booted) need it
+        $capsule->setEventDispatcher(new \Illuminate\Events\Dispatcher(new \Illuminate\Container\Container()));
         $capsule->bootEloquent();
+        \Illuminate\Database\Eloquent\Model::clearBootedModels();
 
         ob_start(); // some migrations echo progress
         try {

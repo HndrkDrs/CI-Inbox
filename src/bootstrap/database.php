@@ -40,6 +40,10 @@ function initDatabase(ConfigInterface $config): Capsule
     // Make this Capsule instance available globally via static methods
     $capsule->setAsGlobal();
 
+    // Model events need a dispatcher: without it Email/ThreadAssignment
+    // observers (reopen on customer reply, push on new mail) never fire
+    $capsule->setEventDispatcher(new \Illuminate\Events\Dispatcher(new \Illuminate\Container\Container()));
+
     // Setup the Eloquent ORM
     $capsule->bootEloquent();
     
