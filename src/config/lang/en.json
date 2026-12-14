@@ -545,5 +545,14 @@
     "presence.viewing": "%s also has this conversation open.",
     "presence.composer_also_writing": "Heads up: %s is writing a reply too.",
     "presence.composer_answered": "A teammate replied meanwhile. Please check the conversation before sending.",
-    "presence.composer_new_mail": "A new message from %s arrived meanwhile."
+    "presence.composer_new_mail": "A new message from %s arrived meanwhile.",
+    "thread.block_sender": "Block sender",
+    "block.title": "Block sender",
+    "block.message": "Further mail from this sender will not be imported into the inbox. This conversation moves to the archive.",
+    "block.scope_address": "Only this address: %s",
+    "block.scope_domain": "The whole domain: %s",
+    "block.hint": "The mails stay on the mail server. An admin can lift the block under Admin > Blocked.",
+    "block.confirm": "Block",
+    "block.done": "%s is blocked.",
+    "block.no_sender": "This conversation has no external sender."
 }

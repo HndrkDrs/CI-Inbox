@@ -37,6 +37,7 @@ use CiInbox\App\Controllers\OAuthController;
 use CiInbox\App\Controllers\OnboardingController;
 use CiInbox\App\Controllers\PersonalImapAccountController;
 use CiInbox\App\Controllers\PushController;
+use CiInbox\App\Controllers\BlockedSenderController;
 use CiInbox\App\Controllers\HousekeepingController;
 use CiInbox\App\Controllers\PresenceController;
 use CiInbox\App\Controllers\ReplyTemplateController;
@@ -95,6 +96,7 @@ return function (App $app) {
         $group->post('/{id}/reply',                         [EmailController::class, 'reply']);
         $group->post('/{id}/forward',                       [EmailController::class, 'forward']);
         $group->post('/{id}/presence',                      [PresenceController::class, 'ping']);
+        $group->post('/{id}/block-sender',                  [BlockedSenderController::class, 'blockThreadSender']);
     }));
 
     // Single emails
@@ -180,6 +182,13 @@ return function (App $app) {
     }));
 
     // Team mailboxes (admin): CRUD, user assignment, OAuth2 sign-in
+    // Blocked senders ("digitales Hausrecht")
+    $admin($app->group('/api/admin/blocked-senders', function (Group $group) {
+        $group->get('',                                     [BlockedSenderController::class, 'index']);
+        $group->post('',                                    [BlockedSenderController::class, 'store']);
+        $group->delete('/{id}',                             [BlockedSenderController::class, 'delete']);
+    }));
+
     // Reminders, auto-archive, retention (DSGVO)
     $admin($app->group('/api/admin/housekeeping', function (Group $group) {
         $group->get('',                                     [HousekeepingController::class, 'show']);

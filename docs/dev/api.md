@@ -608,6 +608,20 @@ owner. Placeholders (`{name}`, `{vorname}`, `{mein_name}`, `{postfach}`,
 
 Another user's personal template answers 404. Validation errors answer 422.
 
+## Blocked Senders API
+
+"Digitales Hausrecht": mail from a blocked address or domain is not imported
+(the import marks it so it is not fetched again; it stays on the server).
+
+| Method | Path | Who | Body |
+|---|---|---|---|
+| POST | `/api/threads/{id}/block-sender` | user | `scope` = `address`\|`domain`, `reason`? – blocks the latest external sender, archives the thread |
+| GET | `/api/admin/blocked-senders` | admin | – |
+| POST | `/api/admin/blocked-senders` | admin | `pattern` (`a@b.de` or `@b.de`), `reason`? |
+| DELETE | `/api/admin/blocked-senders/{id}` | admin | – |
+
+Own team mailbox addresses and domains cannot be blocked.
+
 ## Presence API (collision warning)
 
 `POST /api/threads/{id}/presence` with `state` = `viewing` | `composing` | `left`.

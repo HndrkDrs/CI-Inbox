@@ -193,7 +193,8 @@ return [
     Services\ThreadApiService::class => autowire()
         ->constructorParameter('webhookService', get(Services\WebhookService::class)),
     Services\ImapSyncService::class => autowire()
-        ->constructorParameter('oauth', get(Services\MailOAuthService::class)),
+        ->constructorParameter('oauth', get(Services\MailOAuthService::class))
+        ->constructorParameter('blockedSenders', get(Services\BlockedSenderService::class)),
     Services\MailboxSmtp::class => autowire()
         ->constructorParameter('oauth', get(Services\MailOAuthService::class)),
     Services\TeamMailboxService::class => fn (ContainerInterface $c) => new Services\TeamMailboxService(

@@ -17,6 +17,7 @@ CI-Inbox legt sich über ein bestehendes IMAP-Postfach (etwa `info@verein.de`) u
 - Zuweisen an eine oder mehrere Personen, Status offen / in Arbeit / erledigt
 - Interne Notizen im Thread, die der Absender nie sieht
 - Labels, Volltextsuche (auch in Mailtexten und internen Notizen), Filter und Massenaktionen
+- Absender blockieren (Adresse oder ganze Domain), Admin sieht und verwaltet die Liste
 - Kollisionswarnung: „Anna schreibt gerade eine Antwort“, Hinweis wenn inzwischen jemand geantwortet hat
 - Antworten und Weiterleiten aus der Inbox, mit Anhängen und persönlichen und globalen Signaturen; Kopie landet im Gesendet-Ordner des Postfachs
 - Erinnerung bei Anfragen, die seit X Tagen unbeantwortet sind; Auto-Archiv und DSGVO-Löschfristen

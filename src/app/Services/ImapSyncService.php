@@ -37,7 +37,8 @@ class ImapSyncService
         private EncryptionInterface $encryptionService,
         private LoggerInterface $logger,
         private AttachmentStorage $attachmentStorage,
-        private ?MailOAuthService $oauth = null
+        private ?MailOAuthService $oauth = null,
+        private ?BlockedSenderService $blockedSenders = null
     ) {}
 
     /**
@@ -234,8 +235,11 @@ class ImapSyncService
                     continue;
                 }
 
-                $this->processEmail($imapMessage, $accountId, $folder);
-                $processed++;
+                if ($this->processEmail($imapMessage, $accountId, $folder) === null) {
+                    $skipped++; // blocked sender, marked so it is not fetched again
+                } else {
+                    $processed++;
+                }
                 $done[] = $uid;
             } catch (\Throwable $e) {
                 // One broken mail must not stop the import of the others.
@@ -282,14 +286,25 @@ class ImapSyncService
     /**
      * Verarbeitet eine einzelne E-Mail: Parse → Thread → Store → Auto-Label
      *
-     * @return int Gespeicherte Email-ID
+     * @return int|null Gespeicherte Email-ID, null = Absender blockiert
      */
     private function processEmail(
         ImapMessageInterface $imapMessage,
         int $accountId,
         string $folder
-    ): int {
+    ): ?int {
         $parsedEmail = $this->emailParser->parseMessage($imapMessage);
+
+        // Blocked sender ("digitales Hausrecht"): not imported, stays on the server
+        $blockedBy = $this->blockedSenders?->match((string) ($parsedEmail->from['email'] ?? ''));
+        if ($blockedBy !== null) {
+            $this->blockedSenders->recordHit($blockedBy);
+            $this->logger->info('Mail from blocked sender not imported', [
+                'account_id' => $accountId,
+                'pattern' => $blockedBy,
+            ]);
+            return null;
+        }
 
         $threadId = $this->findOrCreateThread($parsedEmail, $accountId);
 

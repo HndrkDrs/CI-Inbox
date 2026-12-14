@@ -545,5 +545,14 @@
     "presence.viewing": "%s hat die Konversation auch ge\u00f6ffnet.",
     "presence.composer_also_writing": "Achtung: %s schreibt gerade ebenfalls eine Antwort.",
     "presence.composer_answered": "Inzwischen hat jemand aus dem Team geantwortet. Bitte pr\u00fcfe die Konversation vor dem Senden.",
-    "presence.composer_new_mail": "Inzwischen ist eine neue Nachricht von %s eingegangen."
+    "presence.composer_new_mail": "Inzwischen ist eine neue Nachricht von %s eingegangen.",
+    "thread.block_sender": "Absender blockieren",
+    "block.title": "Absender blockieren",
+    "block.message": "Weitere Mails dieses Absenders werden nicht mehr in die Inbox \u00fcbernommen. Diese Konversation wandert ins Archiv.",
+    "block.scope_address": "Nur diese Adresse: %s",
+    "block.scope_domain": "Die ganze Domain: %s",
+    "block.hint": "Die Mails bleiben auf dem Mailserver. Ein Admin kann die Sperre unter Admin > Blockiert wieder aufheben.",
+    "block.confirm": "Blockieren",
+    "block.done": "%s ist blockiert.",
+    "block.no_sender": "Diese Konversation hat keinen externen Absender."
 }

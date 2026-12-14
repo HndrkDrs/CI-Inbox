@@ -125,6 +125,10 @@ Unter **Admin > Aufbewahrung** (der Webcron prüft einmal pro Stunde, 0 = aus):
 - **Auto-Archiv:** erledigte Konversationen wandern nach X Tagen (Standard 14) ins Archiv. Schreibt der Kontakt erneut, ist die Konversation wieder offen.
 - **Löschfrist (DSGVO):** archivierte Konversationen werden X Monate nach der letzten Nachricht mit Mails, Notizen und Anhängen gelöscht (Standard: aus). Die Mails auf dem Mailserver bleiben davon unberührt; dort beim Anbieter eine eigene Aufbewahrungsregel setzen.
 
+### Absender blockieren
+
+In einer Konversation unter **Mehr > Absender blockieren** (Adresse oder ganze Domain). Weitere Mails davon übernimmt der Abruf nicht mehr; sie bleiben auf dem Mailserver. Die Liste und das Aufheben stehen unter **Admin > Blockiert**.
+
 ## 6. Handy-App (PWA) und Push
 
 CI-Inbox lässt sich als App installieren; es gibt keinen App-Store und keinen Build-Schritt. Voraussetzung ist **HTTPS** (bei fast allen Hostern als kostenloses Let's-Encrypt-Zertifikat). Ohne HTTPS läuft alles, nur ohne Installation und Push.

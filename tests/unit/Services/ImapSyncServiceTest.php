@@ -12,6 +12,7 @@ use CiInbox\App\Repositories\ImapAccountRepository;
 use CiInbox\App\Repositories\LabelRepository;
 use CiInbox\App\Repositories\ThreadRepository;
 use CiInbox\App\Services\AttachmentStorage;
+use CiInbox\App\Services\BlockedSenderService;
 use CiInbox\App\Services\ImapSyncService;
 use CiInbox\Modules\Encryption\EncryptionInterface;
 use CiInbox\Modules\Imap\ImapClientInterface;
@@ -60,6 +61,15 @@ final class ImapSyncServiceTest extends TestCase
             $t->timestamp('last_sync_at')->nullable();
             $t->text('last_error')->nullable();
             $t->unsignedInteger('sync_count')->default(0);
+            $t->timestamps();
+        });
+        $schema->create('blocked_senders', function ($t) {
+            $t->increments('id');
+            $t->string('pattern')->unique();
+            $t->string('reason')->nullable();
+            $t->unsignedInteger('created_by')->nullable();
+            $t->unsignedInteger('blocked_count')->default(0);
+            $t->timestamp('last_blocked_at')->nullable();
             $t->timestamps();
         });
         $schema->create('threads', function ($t) {
@@ -154,7 +164,9 @@ final class ImapSyncServiceTest extends TestCase
                 public function isKeyValid(): bool { return true; }
             },
             $logger,
-            new AttachmentStorage($logger, $this->attachmentDir = sys_get_temp_dir() . '/ci-inbox-att-' . bin2hex(random_bytes(4)))
+            new AttachmentStorage($logger, $this->attachmentDir = sys_get_temp_dir() . '/ci-inbox-att-' . bin2hex(random_bytes(4))),
+            null,
+            new BlockedSenderService($logger)
         );
     }
 
@@ -194,6 +206,20 @@ final class ImapSyncServiceTest extends TestCase
         return "From: Anna <{$from}>\r\nTo: team@example.org\r\nSubject: {$subject}\r\n"
             . "Message-ID: <{$id}>\r\nDate: {$date}\r\n{$extra}"
             . "Content-Type: text/plain; charset=utf-8\r\n\r\nText von {$id}\r\n";
+    }
+
+    public function testBlockedSenderIsNotImportedButMarked(): void
+    {
+        Capsule::table('blocked_senders')->insert(['pattern' => '@spam.example']);
+        $this->imap->add(1, self::mail('s@x', 'Gewinnspiel', 'win@spam.example'));
+        $this->imap->add(2, self::mail('ok@x', 'Echte Anfrage'));
+
+        $result = $this->service->syncAccount($this->accountId);
+
+        $this->assertSame(1, $result['processed'], json_encode($result));
+        $this->assertSame(['1', '2'], $this->imap->marked, 'blocked mail is marked, not fetched again');
+        $this->assertNull(Email::where('message_id', '<s@x>')->first());
+        $this->assertSame(1, (int) Capsule::table('blocked_senders')->value('blocked_count'));
     }
 
     public function testImportsMailsIntoThreadsAndMarksThem(): void
