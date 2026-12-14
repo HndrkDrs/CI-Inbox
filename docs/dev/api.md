@@ -608,6 +608,20 @@ owner. Placeholders (`{name}`, `{vorname}`, `{mein_name}`, `{postfach}`,
 
 Another user's personal template answers 404. Validation errors answer 422.
 
+## Housekeeping API (admin)
+
+Reminder, auto-archive and retention settings; the webcron runs the jobs
+hourly (`HousekeepingService::run`). 0 switches a rule off.
+
+| Method | Path | Body |
+|---|---|---|
+| GET | `/api/admin/housekeeping` | – |
+| PUT | `/api/admin/housekeeping` | `reminder_days` (0–365), `archive_after_days` (0–3650), `delete_after_months` (0–240) |
+| POST | `/api/admin/housekeeping/run` | – runs all three now, returns counts |
+
+Threads carry `awaiting_reply_since` (first unanswered incoming mail; set and
+cleared by `EmailObserver`, cleared on close), `reminded_at` and `closed_at`.
+
 ## Team Mailboxes API (admin)
 
 Team mailboxes are `imap_accounts` rows with `is_shared = 1`. Visibility: a mailbox without assigned users is visible to all users; otherwise only to the assigned users. Admins see all. All `/api/threads*` and `/api/emails*` routes go through `MailboxAccessMiddleware` and answer **404** for threads of mailboxes the user cannot see; `GET /api/threads` only lists visible ones and accepts `?mailbox={id}`.

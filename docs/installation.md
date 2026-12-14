@@ -117,6 +117,14 @@ Microsoft 365 und Google Workspace lassen IMAP/SMTP nicht mehr mit Passwort zu. 
 
 ---
 
+### Erinnerungen, Archiv und Löschfristen
+
+Unter **Admin > Aufbewahrung** (der Webcron prüft einmal pro Stunde, 0 = aus):
+
+- **Erinnerung:** wartet eine Anfrage länger als X Tage (Standard 3) auf unsere Antwort, gibt es einen Push an die Zugewiesenen bzw. an alle, die das Postfach sehen. In der Inbox steht „wartet seit … Tagen“, die Seitenleiste hat den Filter „Wartet auf Antwort“.
+- **Auto-Archiv:** erledigte Konversationen wandern nach X Tagen (Standard 14) ins Archiv. Schreibt der Kontakt erneut, ist die Konversation wieder offen.
+- **Löschfrist (DSGVO):** archivierte Konversationen werden X Monate nach der letzten Nachricht mit Mails, Notizen und Anhängen gelöscht (Standard: aus). Die Mails auf dem Mailserver bleiben davon unberührt; dort beim Anbieter eine eigene Aufbewahrungsregel setzen.
+
 ## 6. Handy-App (PWA) und Push
 
 CI-Inbox lässt sich als App installieren; es gibt keinen App-Store und keinen Build-Schritt. Voraussetzung ist **HTTPS** (bei fast allen Hostern als kostenloses Let's-Encrypt-Zertifikat). Ohne HTTPS läuft alles, nur ohne Installation und Push.

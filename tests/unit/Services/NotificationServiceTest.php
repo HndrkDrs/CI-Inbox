@@ -33,6 +33,8 @@ final class NotificationServiceTest extends TestCase
             $t->id();
             $t->string('subject')->nullable();
             $t->string('status')->default('open');
+            $t->timestamp('closed_at')->nullable();
+            $t->timestamp('awaiting_reply_since')->nullable();
             $t->timestamps();
         });
         Capsule::schema()->create('thread_assignments', function ($t) {

@@ -537,5 +537,8 @@
     "settings.templates.empty_description": "Lege Antworten an, die ihr oft schreibt, z. B. \u00d6ffnungszeiten oder Anmeldebest\u00e4tigungen.",
     "settings.templates.confirm_delete": "Diesen Textbaustein l\u00f6schen?",
     "settings.templates.saved": "Textbaustein gespeichert",
-    "settings.templates.deleted": "Textbaustein gel\u00f6scht"
+    "settings.templates.deleted": "Textbaustein gel\u00f6scht",
+    "inbox.sidebar_overdue": "Wartet auf Antwort",
+    "inbox.overdue_days": "wartet seit %d Tagen",
+    "inbox.overdue_title": "Unbeantwortet l\u00e4nger als in Admin > Aufbewahrung eingestellt"
 }

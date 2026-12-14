@@ -27,6 +27,15 @@ class EmailObserver
      */
     public function created(Email $email): void
     {
+        // "Waiting for our reply" since the first unanswered incoming mail;
+        // our own reply clears it (reminders and the overdue marker use it)
+        if (($email->direction ?? 'incoming') === 'outgoing') {
+            Thread::where('id', $email->thread_id)->update(['awaiting_reply_since' => null]);
+        } else {
+            Thread::where('id', $email->thread_id)->whereNull('awaiting_reply_since')
+                ->update(['awaiting_reply_since' => $email->sent_at ?? \Carbon\Carbon::now()]);
+        }
+
         // Update thread status when new email arrives
         $thread = Thread::find($email->thread_id);
         

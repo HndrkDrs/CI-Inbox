@@ -30,9 +30,35 @@ class Thread extends BaseModel
         'last_message_at' => 'datetime',
         'message_count' => 'integer',
         'imap_account_id' => 'integer',
+        'closed_at' => 'datetime',
+        'reminded_at' => 'datetime',
+        'awaiting_reply_since' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
+
+    /**
+     * closed_at follows the status, whoever changes it (single edit, bulk,
+     * status service). Auto-archive counts from there. Closing also ends
+     * "waiting for our reply".
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Thread $thread) {
+            if (!$thread->isDirty('status')) {
+                return;
+            }
+            $done = in_array($thread->status, ['closed', 'archived'], true);
+            if ($done && $thread->awaiting_reply_since !== null) {
+                $thread->awaiting_reply_since = null; // done, nothing to answer
+            }
+            if ($thread->status === 'closed') {
+                $thread->closed_at = \Carbon\Carbon::now();
+            } elseif (!$done && $thread->closed_at !== null) {
+                $thread->closed_at = null; // reopened
+            }
+        });
+    }
 
     /**
      * Team mailbox this conversation belongs to

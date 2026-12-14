@@ -31,6 +31,17 @@ $mailboxes = ImapAccount::where('is_shared', true)
     ->get(['id', 'name', 'email', 'is_active']);
 $mailboxLabels = $mailboxes->mapWithKeys(fn ($m) => [$m->id => $m->label()])->all();
 
+// "Waiting for our reply" marker: same number of days as the reminder
+$reminderDays = (int) (\CiInbox\App\Models\SystemSetting::where('setting_key', 'housekeeping.reminder_days')->value('setting_value')
+    ?? \CiInbox\App\Services\HousekeepingService::DEFAULTS['reminder_days']);
+$overdueDays = function (Thread $thread) use ($reminderDays): int {
+    if ($reminderDays <= 0 || !$thread->awaiting_reply_since || !in_array($thread->status, ['open', 'assigned'], true)) {
+        return 0;
+    }
+    $days = (int) $thread->awaiting_reply_since->diffInDays(\Carbon\Carbon::now(), true);
+    return $days >= $reminderDays ? $days : 0;
+};
+
 // Get threads (latest 50) with all needed relations
 $threadQuery = Thread::with(['emails', 'labels', 'assignedUsers']);
 $mailboxAccess->scopeThreads($threadQuery, (int) $currentUser->id, (string) $currentUser->role);
@@ -68,6 +79,7 @@ $currentUserInitials = ci_initials($currentUser->name, $currentUser->email);
 window.currentUserSettings = <?= json_encode($userSettings) ?>;
 // Team mailboxes the user sees (id => label); filter + tag only with 2 or more
 window.ciMailboxes = <?= json_encode((object) $mailboxLabels) ?>;
+window.ciReminderDays = <?= (int) $reminderDays ?>;
 
 // i18n translations for JavaScript
 window.i18n = <?= json_encode([
@@ -232,6 +244,8 @@ window.i18n = <?= json_encode([
     'composer.attach_signature' => __('composer.attach_signature'),
     'composer.attachments' => __('composer.attachments'),
     'composer.template_insert' => __('composer.template_insert'),
+    'inbox.overdue_days' => __('inbox.overdue_days'),
+    'inbox.overdue_title' => __('inbox.overdue_title'),
     'composer.template_personal' => __('composer.template_personal'),
     'composer.from_mailbox' => __('composer.from_mailbox'),
     'composer.note_optional' => __('composer.note_optional'),
@@ -531,6 +545,17 @@ window.currentUser = {
                     <span><?= __('inbox.sidebar_archive') ?></span>
                 </a>
 
+                <?php $overdueCount = $reminderDays > 0 ? $threads->filter(fn ($t) => $overdueDays($t) > 0)->count() : 0; ?>
+                <?php if ($reminderDays > 0): ?>
+                <a href="#" class="c-sidebar__link" id="show-overdue-filter">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span><?= __('inbox.sidebar_overdue') ?></span>
+                    <span class="c-badge c-badge--warning" id="overdue-count"<?= $overdueCount ? '' : ' hidden' ?>><?= $overdueCount ?></span>
+                </a>
+                <?php endif; ?>
+
                 <?php if (count($mailboxLabels) > 1): ?>
                 <!-- Team mailboxes -->
                 <div class="c-sidebar__divider"></div>
@@ -655,7 +680,7 @@ window.currentUser = {
                         </div>
                     <?php else: ?>
                         <?php foreach ($threads as $thread): ?>
-                            <div class="c-thread-item <?= $thread->is_read ? '' : 'is-unread' ?>" data-thread-id="<?= $thread->id ?>" data-mailbox-id="<?= (int) $thread->imap_account_id ?>">
+                            <div class="c-thread-item <?= $thread->is_read ? '' : 'is-unread' ?>" data-thread-id="<?= $thread->id ?>" data-mailbox-id="<?= (int) $thread->imap_account_id ?>"<?= $overdueDays($thread) ? ' data-overdue="1"' : '' ?>>
                                 <!-- Sender Avatars Stack -->
                                 <div class="c-thread-item__avatars">
                                     <?php 
@@ -719,6 +744,9 @@ window.currentUser = {
                                         <span class="c-badge c-badge--<?= $statusColor ?>"><?= $statusLabel ?></span>
                                         <?php if (count($mailboxLabels) > 1 && isset($mailboxLabels[$thread->imap_account_id])): ?>
                                             <span class="c-mailbox-tag"><?= htmlspecialchars($mailboxLabels[$thread->imap_account_id]) ?></span>
+                                        <?php endif; ?>
+                                        <?php if ($waiting = $overdueDays($thread)): ?>
+                                            <span class="c-overdue-tag" title="<?= htmlspecialchars(__('inbox.overdue_title')) ?>"><?= htmlspecialchars(sprintf(__('inbox.overdue_days'), $waiting)) ?></span>
                                         <?php endif; ?>
                                         
                                         <!-- Labels -->

@@ -537,5 +537,8 @@
     "settings.templates.empty_description": "Add answers you write often, e.g. opening hours or registration confirmations.",
     "settings.templates.confirm_delete": "Delete this template?",
     "settings.templates.saved": "Template saved",
-    "settings.templates.deleted": "Template deleted"
+    "settings.templates.deleted": "Template deleted",
+    "inbox.sidebar_overdue": "Awaiting reply",
+    "inbox.overdue_days": "waiting %d days",
+    "inbox.overdue_title": "Unanswered longer than set in Admin > Retention"
 }

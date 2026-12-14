@@ -37,6 +37,7 @@ use CiInbox\App\Controllers\OAuthController;
 use CiInbox\App\Controllers\OnboardingController;
 use CiInbox\App\Controllers\PersonalImapAccountController;
 use CiInbox\App\Controllers\PushController;
+use CiInbox\App\Controllers\HousekeepingController;
 use CiInbox\App\Controllers\ReplyTemplateController;
 use CiInbox\App\Controllers\SignatureController;
 use CiInbox\App\Controllers\SystemSettingsController;
@@ -177,6 +178,13 @@ return function (App $app) {
     }));
 
     // Team mailboxes (admin): CRUD, user assignment, OAuth2 sign-in
+    // Reminders, auto-archive, retention (DSGVO)
+    $admin($app->group('/api/admin/housekeeping', function (Group $group) {
+        $group->get('',                                     [HousekeepingController::class, 'show']);
+        $group->put('',                                     [HousekeepingController::class, 'update']);
+        $group->post('/run',                                [HousekeepingController::class, 'run']);
+    }));
+
     $admin($app->group('/api/admin/mailboxes', function (Group $group) {
         $group->get('',                                     [TeamMailboxController::class, 'index']);
         $group->post('',                                    [TeamMailboxController::class, 'store']);

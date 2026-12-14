@@ -74,6 +74,8 @@ final class ImapSyncServiceTest extends TestCase
             $t->timestamp('last_message_at')->nullable();
             $t->integer('message_count')->default(0);
             $t->boolean('has_attachments')->default(false);
+            $t->timestamp('closed_at')->nullable();
+            $t->timestamp('awaiting_reply_since')->nullable();
             $t->timestamps();
         });
         $schema->create('emails', function ($t) {

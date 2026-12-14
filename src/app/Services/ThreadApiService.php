@@ -134,17 +134,7 @@ class ThreadApiService
 
         if (isset($data['status']) && $data['status'] !== $thread->status) {
             $changes['status'] = ['old' => $thread->status, 'new' => $data['status']];
-            $thread->status = $data['status'];
-            
-            // Set closed_at timestamp when status changes to 'closed'
-            if ($data['status'] === 'closed' && $thread->status !== 'closed') {
-                $thread->closed_at = new \DateTime();
-            }
-            
-            // Clear closed_at when reopening
-            if ($data['status'] !== 'closed' && $thread->status === 'closed') {
-                $thread->closed_at = null;
-            }
+            $thread->status = $data['status']; // closed_at: see Thread::booted()
         }
 
         $this->threadRepository->save($thread);

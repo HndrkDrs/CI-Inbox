@@ -74,3 +74,20 @@
   color: var(--text-muted, var(--color-neutral-600));
   background: transparent;
 }
+
+/* Waiting for our reply longer than the reminder threshold */
+.c-overdue-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--spacing-1) var(--spacing-2);
+  font-size: var(--font-size-xs);
+  line-height: 1;
+  border-radius: var(--border-radius-sm);
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+[data-theme="dark"] .c-overdue-tag {
+  background-color: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+}

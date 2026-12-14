@@ -5,6 +5,7 @@ namespace CiInbox\Modules\Webcron;
 
 use CiInbox\App\Repositories\ImapAccountRepository;
 use CiInbox\App\Services\AttachmentStorage;
+use CiInbox\App\Services\HousekeepingService;
 use CiInbox\App\Services\ImapSyncService;
 use CiInbox\Modules\Webcron\Exceptions\WebcronException;
 use Psr\Log\LoggerInterface;
@@ -39,6 +40,7 @@ class WebcronManager implements WebcronManagerInterface
         ImapSyncService $syncService,
         AttachmentStorage $attachmentStorage,
         LoggerInterface $logger,
+        private HousekeepingService $housekeeping,
         array $config = []
     ) {
         $this->accountRepository = $accountRepository;
@@ -190,24 +192,12 @@ class WebcronManager implements WebcronManagerInterface
                 'duration_seconds' => round($duration, 2)
             ]);
             
-            // Run auto-archiving job (after email polling)
-            try {
-                $archiveResult = $this->runAutoArchiving();
-                $results['auto_archive'] = $archiveResult;
-                
-                $this->logger->info('Auto-archiving completed', $archiveResult);
-            } catch (\Exception $archiveEx) {
-                $this->logger->error('Auto-archiving failed', [
-                    'error' => $archiveEx->getMessage()
-                ]);
-                $results['auto_archive'] = [
-                    'error' => $archiveEx->getMessage()
-                ];
-            }
-            
             // Housekeeping at most once per hour (each webcron call is a new
             // PHP process, so an in-process counter never triggered it)
             if ($this->dueHourly()) {
+                // Reminders, auto-archive, retention (each catches its own errors)
+                $results['housekeeping'] = $this->housekeeping->run();
+
                 try {
                     $results['attachments_purged'] = $this->attachmentStorage->purgeOrphans(
                         fn (array $ids): array => \Illuminate\Database\Capsule\Manager::table('emails')
@@ -340,22 +330,6 @@ class WebcronManager implements WebcronManagerInterface
             'api_base_url' => $this->apiBaseUrl,
             'api_reachable' => $httpCode === 200,
             'issues' => $issues
-        ];
-    }
-    
-    /**
-     * Run auto-archiving job (archives closed threads after X hours)
-     * 
-     * @return array Result with archived count
-     */
-    private function runAutoArchiving(): array
-    {
-        // TODO: Implement auto-archiving via SystemSettingsService
-        //  For now, skip auto-archiving (not critical for email polling)
-        return [
-            'archived' => 0,
-            'skipped' => true,
-            'reason' => 'Auto-archiving not yet implemented'
         ];
     }
     
