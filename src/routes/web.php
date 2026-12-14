@@ -9,22 +9,24 @@
 use Slim\App;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
-use CiInbox\App\Controllers\AuthController;
-use CiInbox\Core\Container;
 
 return function (App $app) {
     
-    // Get container for dependency injection
-    $container = Container::getInstance();
+    // Logged in = session set up by login.php
+    $isLoggedIn = function (): bool {
+        if (session_status() === PHP_SESSION_NONE) {
+            \ci_session_start();
+        }
+        return isset($_SESSION['user_id'], $_SESSION['user_email']);
+    };
     
     // ============================================
     // Authentication Routes
     // ============================================
     
     // Redirect root to login or inbox
-    $app->get('/', function (Request $request, Response $response) use ($container) {
-        $authController = $container->get(AuthController::class);
-        if ($authController->isAuthenticated()) {
+    $app->get('/', function (Request $request, Response $response) use ($isLoggedIn) {
+        if ($isLoggedIn()) {
             return $response
                 ->withHeader('Location', '/inbox')
                 ->withStatus(302);
@@ -36,11 +38,10 @@ return function (App $app) {
     });
     
     // GET /auth/login - Redirect to full-featured login page
-    $app->get('/auth/login', function (Request $request, Response $response) use ($container) {
-        $authController = $container->get(AuthController::class);
+    $app->get('/auth/login', function (Request $request, Response $response) use ($isLoggedIn) {
         
         // Redirect if already logged in
-        if ($authController->isAuthenticated()) {
+        if ($isLoggedIn()) {
             return $response
                 ->withHeader('Location', '/inbox')
                 ->withStatus(302);
@@ -78,11 +79,10 @@ return function (App $app) {
     // ============================================
     
     // GET /inbox - Main inbox view
-    $app->get('/inbox', function (Request $request, Response $response) use ($container) {
-        $authController = $container->get(AuthController::class);
+    $app->get('/inbox', function (Request $request, Response $response) use ($isLoggedIn) {
         
         // Check authentication
-        if (!$authController->isAuthenticated()) {
+        if (!$isLoggedIn()) {
             return $response
                 ->withStatus(302)
                 ->withHeader('Location', '/auth/login');

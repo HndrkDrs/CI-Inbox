@@ -15,6 +15,9 @@ namespace CiInbox\App\Services;
  * Default limits (attempts per window):
  *   login:account  5 / 15 min      login:ip  20 / 15 min
  *   reset:account  3 / 60 min      reset:ip  10 / 60 min
+ *   login:device  10 / 15 min  (browser with a valid DeviceCookie; counted
+ *                               instead of login:account, so a known browser
+ *                               is not locked out by attacks on the address)
  */
 class LoginThrottle
 {
@@ -22,6 +25,7 @@ class LoginThrottle
     public const LIMITS = [
         'login:account' => [5, 900],
         'login:ip' => [20, 900],
+        'login:device' => [10, 900],
         'reset:account' => [3, 3600],
         'reset:ip' => [10, 3600],
     ];

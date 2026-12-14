@@ -218,6 +218,8 @@ final class ImapSyncServiceTest extends TestCase
         $this->assertSame('anna@example.com', $thread->sender_email);
         $this->assertSame('Anna', $thread->sender_name);
         $this->assertSame('Text von b@x', $thread->preview);
+        // The team mailbox itself is not listed as participant
+        $this->assertSame(['anna@example.com'], $thread->participants);
         $this->assertSame('2026-12-12 11:00:00', $thread->last_message_at->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'));
 
         $account = ImapAccount::find($this->accountId);

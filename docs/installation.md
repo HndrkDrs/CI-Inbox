@@ -131,7 +131,7 @@ CI-Inbox lässt sich als App installieren; es gibt keinen App-Store und keinen B
 | „Class not found“ | `vendor/` fehlt oder ist unvollständig hochgeladen |
 | Datenbank „Access denied“ | Zugangsdaten in `.env` prüfen (`DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`). Werte mit Leerzeichen, `#` oder `$` in doppelte Anführungszeichen setzen, `"` und `$` mit `\` maskieren |
 | IMAP-Verbindung scheitert | Admin > IMAP > „Test Connection“. Bei „certificate“-Fehlern stimmt meist der Hostname nicht mit dem Zertifikat überein (der Wizard schlägt den richtigen vor). Blockiert der Hoster ausgehende Verbindungen, hilft nur der Support |
-| „Zu viele Anmeldeversuche“ | Nach 5 Fehlversuchen pro Konto bzw. 20 pro IP in 15 Minuten wird die Anmeldung kurz gesperrt. Warten oder als Admin `data/cache/throttle/` leeren |
+| „Zu viele Anmeldeversuche“ | Nach 5 Fehlversuchen pro Konto bzw. 20 pro IP in 15 Minuten wird die Anmeldung kurz gesperrt. Die Kontosperre gilt nur für Browser, die sich bei diesem Konto noch nie angemeldet haben; ein bekannter Browser (Geräte-Cookie) hat ein eigenes Limit von 10 Versuchen. Warten oder als Admin `data/cache/throttle/` leeren |
 | Keine Schreibrechte | `data/` und `logs/` brauchen Schreibrechte für PHP (meist 755, sonst 775) |
 | Keine neuen Mails | Admin > Cron: läuft der Webcron? Admin > IMAP zeigt den letzten Abruf und den letzten Fehler |
 

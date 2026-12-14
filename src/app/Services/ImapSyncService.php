@@ -399,7 +399,15 @@ class ImapSyncService
         $emails = $this->emailRepository->findByThreadId($threadId);
         $latest = $emails->sortByDesc('sent_at')->first();
 
+        // Own addresses (team mailboxes, sender of our replies) are not
+        // participants: the list should show who we are talking to.
+        $own = $this->ownAddresses();
         $participants = [];
+        foreach ($emails as $email) {
+            if ($email->direction !== 'incoming' && $email->from_email) {
+                $own[] = strtolower($email->from_email);
+            }
+        }
         foreach ($emails as $email) {
             if ($email->direction === 'incoming' && $email->from_email) {
                 $participants[] = strtolower($email->from_email);
@@ -410,6 +418,7 @@ class ImapSyncService
                 }
             }
         }
+        $participants = array_diff($participants, $own);
 
         $thread->message_count = $emails->count();
         $thread->has_attachments = $emails->contains(fn ($e) => (bool) $e->has_attachments);
@@ -421,6 +430,28 @@ class ImapSyncService
         }
 
         $thread->save();
+    }
+
+    /** @var string[]|null */
+    private ?array $ownAddressCache = null;
+
+    /**
+     * Addresses of the team mailboxes (lower case).
+     *
+     * @return string[]
+     */
+    private function ownAddresses(): array
+    {
+        if ($this->ownAddressCache === null) {
+            $this->ownAddressCache = \CiInbox\App\Models\ImapAccount::where('is_shared', true)
+                ->pluck('email')
+                ->filter()
+                ->map(fn ($e) => strtolower((string) $e))
+                ->values()
+                ->all();
+        }
+
+        return $this->ownAddressCache;
     }
 
     private static function preview(?string $text, ?string $html): string
