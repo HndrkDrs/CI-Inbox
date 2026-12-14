@@ -37,6 +37,7 @@ use CiInbox\App\Controllers\OAuthController;
 use CiInbox\App\Controllers\OnboardingController;
 use CiInbox\App\Controllers\PersonalImapAccountController;
 use CiInbox\App\Controllers\PushController;
+use CiInbox\App\Controllers\ReplyTemplateController;
 use CiInbox\App\Controllers\SignatureController;
 use CiInbox\App\Controllers\SystemSettingsController;
 use CiInbox\App\Controllers\SystemStatusController;
@@ -283,6 +284,14 @@ return function (App $app) {
         $group->delete('/{id}',                             [WebhookController::class, 'delete']);
         $group->get('/{id}/deliveries',                     [WebhookController::class, 'deliveries']);
         $group->post('/deliveries/{id}/retry',              [WebhookController::class, 'retry']);
+    }));
+
+    // Text templates (Textbausteine): team-wide and personal
+    $user($app->group('/api/templates', function (Group $group) {
+        $group->get('',                                     [ReplyTemplateController::class, 'index']);
+        $group->post('',                                    [ReplyTemplateController::class, 'store']);
+        $group->put('/{id}',                                [ReplyTemplateController::class, 'update']);
+        $group->delete('/{id}',                             [ReplyTemplateController::class, 'delete']);
     }));
 
     // Personal signatures

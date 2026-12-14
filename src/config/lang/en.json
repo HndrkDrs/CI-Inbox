@@ -517,5 +517,25 @@
     "settings.2fa.enabled_ok": "2FA is now on. You will be asked for a code at the next login.",
     "settings.2fa.disabled_ok": "2FA was turned off.",
     "settings.2fa.backup_left": "{n} backup codes left.",
-    "settings.2fa.error": "That did not work. Please check the code and try again."
+    "settings.2fa.error": "That did not work. Please check the code and try again.",
+
+    "composer.template_insert": "Insert template …",
+    "composer.template_personal": "(personal)",
+    "settings.tab.templates": "Templates",
+    "settings.templates.title": "Text templates",
+    "settings.templates.add": "Add template",
+    "settings.templates.edit": "Edit template",
+    "settings.templates.intro": "Ready-made answers you insert in the composer via “Insert template”. Team templates can be used and edited by everyone, personal ones only by you.",
+    "settings.templates.placeholders": "Placeholders: {name} and {vorname} (first name) of the contact, {mein_name} (your name), {postfach} (mailbox), {betreff} (subject)",
+    "settings.templates.field_title": "Title",
+    "settings.templates.field_body": "Text",
+    "settings.templates.scope_team": "For the whole team",
+    "settings.templates.scope_personal": "Only for me",
+    "settings.templates.badge_team": "Team",
+    "settings.templates.badge_personal": "Personal",
+    "settings.templates.empty_title": "No templates yet",
+    "settings.templates.empty_description": "Add answers you write often, e.g. opening hours or registration confirmations.",
+    "settings.templates.confirm_delete": "Delete this template?",
+    "settings.templates.saved": "Template saved",
+    "settings.templates.deleted": "Template deleted"
 }

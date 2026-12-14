@@ -592,6 +592,22 @@ This document provides a complete reference for all REST API endpoints in CI-Inb
 
 ---
 
+## Text Templates API
+
+Textbausteine for the composer. `user_id` null = team template (every user
+can use, edit and delete it); personal templates are only visible to their
+owner. Placeholders (`{name}`, `{vorname}`, `{mein_name}`, `{postfach}`,
+`{betreff}`) are stored as written and filled in by the composer.
+
+| Method | Path | Body |
+|---|---|---|
+| GET | `/api/templates` | – (team first, then own, by title) |
+| POST | `/api/templates` | `title`, `body`, `scope` = `team`\|`personal` |
+| PUT | `/api/templates/{id}` | same as POST |
+| DELETE | `/api/templates/{id}` | – |
+
+Another user's personal template answers 404. Validation errors answer 422.
+
 ## Team Mailboxes API (admin)
 
 Team mailboxes are `imap_accounts` rows with `is_shared = 1`. Visibility: a mailbox without assigned users is visible to all users; otherwise only to the assigned users. Admins see all. All `/api/threads*` and `/api/emails*` routes go through `MailboxAccessMiddleware` and answer **404** for threads of mailboxes the user cannot see; `GET /api/threads` only lists visible ones and accepts `?mailbox={id}`.

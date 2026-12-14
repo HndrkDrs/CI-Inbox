@@ -517,5 +517,25 @@
     "settings.2fa.enabled_ok": "2FA ist jetzt aktiv. Beim nächsten Login wird der Code abgefragt.",
     "settings.2fa.disabled_ok": "2FA wurde ausgeschaltet.",
     "settings.2fa.backup_left": "Noch {n} Notfall-Codes übrig.",
-    "settings.2fa.error": "Das hat nicht geklappt. Bitte Code prüfen und erneut versuchen."
+    "settings.2fa.error": "Das hat nicht geklappt. Bitte Code prüfen und erneut versuchen.",
+
+    "composer.template_insert": "Textbaustein einf\u00fcgen \u2026",
+    "composer.template_personal": "(pers\u00f6nlich)",
+    "settings.tab.templates": "Textbausteine",
+    "settings.templates.title": "Textbausteine",
+    "settings.templates.add": "Textbaustein anlegen",
+    "settings.templates.edit": "Textbaustein bearbeiten",
+    "settings.templates.intro": "Vorgefertigte Antworten, die du im Antwortfenster \u00fcber \u201eTextbaustein einf\u00fcgen\u201c einsetzt. Team-Bausteine sehen und bearbeiten alle, pers\u00f6nliche nur du.",
+    "settings.templates.placeholders": "Platzhalter: {name} und {vorname} des Kontakts, {mein_name}, {postfach}, {betreff}",
+    "settings.templates.field_title": "Titel",
+    "settings.templates.field_body": "Text",
+    "settings.templates.scope_team": "F\u00fcr das ganze Team",
+    "settings.templates.scope_personal": "Nur f\u00fcr mich",
+    "settings.templates.badge_team": "Team",
+    "settings.templates.badge_personal": "Pers\u00f6nlich",
+    "settings.templates.empty_title": "Noch keine Textbausteine",
+    "settings.templates.empty_description": "Lege Antworten an, die ihr oft schreibt, z. B. \u00d6ffnungszeiten oder Anmeldebest\u00e4tigungen.",
+    "settings.templates.confirm_delete": "Diesen Textbaustein l\u00f6schen?",
+    "settings.templates.saved": "Textbaustein gespeichert",
+    "settings.templates.deleted": "Textbaustein gel\u00f6scht"
 }

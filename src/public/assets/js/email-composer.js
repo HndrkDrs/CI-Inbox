@@ -219,6 +219,9 @@ async function updateComposerForMode(mode, data) {
         }
     }
     
+    // Text templates (Textbausteine) above the message field
+    await setupTemplatePicker(body, data);
+
     // Load IMAP accounts for private reply
     if (mode === 'private-reply') {
         await loadImapAccounts();
@@ -441,6 +444,71 @@ async function loadImapAccounts() {
         console.error('[EmailComposer] Failed to load accounts:', error);
         select.innerHTML = '<option value="">' + _t('composer.load_error') + '</option>';
     }
+}
+
+/**
+ * Text template picker: inserts the chosen template at the cursor of the
+ * message (or forward note) and fills placeholders like {vorname}.
+ */
+async function setupTemplatePicker(body, data) {
+    const target = body.querySelector('#composer-message') || body.querySelector('#composer-note');
+    if (!target) return;
+
+    let templates = [];
+    try {
+        const res = await fetch('/api/templates', { credentials: 'same-origin' });
+        if (res.ok) templates = (await res.json()).data || [];
+    } catch (e) {
+        console.warn('[EmailComposer] Could not load templates', e);
+    }
+    if (templates.length === 0) return;
+
+    const field = document.createElement('div');
+    field.className = 'c-email-composer__template';
+    field.innerHTML = `
+        <select id="composer-template" class="c-email-composer__input" aria-label="${_t('composer.template_insert')}">
+            <option value="">${_t('composer.template_insert')}</option>
+            ${templates.map(t => `<option value="${t.id}">${escapeHtml(t.title)}${t.scope === 'personal' ? ' ' + _t('composer.template_personal') : ''}</option>`).join('')}
+        </select>
+    `;
+    target.closest('.c-email-composer__field').insertBefore(field, target);
+
+    const select = field.querySelector('select');
+    select.addEventListener('change', () => {
+        const template = templates.find(t => String(t.id) === select.value);
+        select.value = '';
+        if (!template) return;
+        insertAtCursor(target, fillTemplate(template.body, data));
+    });
+}
+
+/**
+ * Placeholders: {name}, {vorname}, {mein_name}, {postfach}, {betreff}
+ */
+function fillTemplate(text, data) {
+    const mailboxSelect = composerElement?.querySelector('#composer-mailbox');
+    const contact = (data.toName || '').trim()
+        || (composerElement?.querySelector('#composer-to')?.value || data.to || '').trim();
+    const mailbox = mailboxSelect
+        ? mailboxSelect.options[mailboxSelect.selectedIndex].text
+        : ((window.ciMailboxes || {})[data.mailboxId] || '');
+    const values = {
+        name: contact,
+        vorname: contact.includes('@') ? '' : contact.split(/\s+/)[0] || '',
+        mein_name: window.currentUser?.name || '',
+        postfach: mailbox,
+        betreff: data.subject || composerElement?.querySelector('#composer-subject')?.value || '',
+    };
+    return text.replace(/\{(name|vorname|mein_name|postfach|betreff)\}/g, (_, key) => values[key]);
+}
+
+function insertAtCursor(textarea, text) {
+    const start = textarea.selectionStart ?? textarea.value.length;
+    const end = textarea.selectionEnd ?? start;
+    textarea.value = textarea.value.slice(0, start) + text + textarea.value.slice(end);
+    const pos = start + text.length;
+    textarea.focus();
+    textarea.setSelectionRange(pos, pos);
 }
 
 /**

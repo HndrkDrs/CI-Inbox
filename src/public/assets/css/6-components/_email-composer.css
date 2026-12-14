@@ -290,3 +290,12 @@
 .c-email-composer__file-list span {
   color: var(--text-muted, var(--color-neutral-500));
 }
+
+/* Text template picker above the message */
+.c-email-composer__template {
+  margin-bottom: var(--spacing-2);
+}
+
+.c-email-composer__template select {
+  max-width: 20rem;
+}
