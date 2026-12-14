@@ -65,6 +65,10 @@ class MailboxAccessMiddleware implements MiddlewareInterface
             $body = json_decode((string) $request->getBody(), true);
             $request->getBody()->rewind();
         }
+        // Multipart (mail with attachments): fields are JSON in "payload"
+        if (is_array($body) && isset($body['payload']) && is_string($body['payload'])) {
+            $body = json_decode($body['payload'], true);
+        }
         $mailboxIds = [];
         if (is_array($body)) {
             foreach ((array) ($body['thread_ids'] ?? []) as $id) {
@@ -73,7 +77,7 @@ class MailboxAccessMiddleware implements MiddlewareInterface
             foreach ((array) ($body['email_ids'] ?? []) as $id) {
                 $emailIds[] = (int) $id;
             }
-            foreach (['source_thread_id', 'new_thread_id'] as $key) {
+            foreach (['source_thread_id', 'new_thread_id', 'thread_id'] as $key) {
                 if (!empty($body[$key])) {
                     $threadIds[] = (int) $body[$key];
                 }

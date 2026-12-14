@@ -273,3 +273,20 @@
     }
 }
 
+
+/* Attachments in the composer */
+.c-email-composer__file {
+  display: block;
+  font-size: var(--font-size-sm);
+}
+
+.c-email-composer__file-list {
+  list-style: none;
+  margin: var(--spacing-2) 0 0;
+  padding: 0;
+  font-size: var(--font-size-sm);
+}
+
+.c-email-composer__file-list span {
+  color: var(--text-muted, var(--color-neutral-500));
+}

@@ -363,6 +363,8 @@
     "composer.subject": "Betreff",
     "composer.message": "Nachricht",
     "composer.message_placeholder": "Ihre Nachricht...",
+    "composer.attachments": "Anh\u00e4nge",
+    "composer.from_mailbox": "Von (Postfach)",
     "composer.attach_signature": "Signatur anh\u00e4ngen",
     "composer.note_optional": "Notiz (optional)",
     "composer.note_placeholder": "Optionale Notiz f\u00fcr die Empf\u00e4nger...",

@@ -230,6 +230,8 @@ window.i18n = <?= json_encode([
     'composer.message' => __('composer.message'),
     'composer.message_placeholder' => __('composer.message_placeholder'),
     'composer.attach_signature' => __('composer.attach_signature'),
+    'composer.attachments' => __('composer.attachments'),
+    'composer.from_mailbox' => __('composer.from_mailbox'),
     'composer.note_optional' => __('composer.note_optional'),
     'composer.note_placeholder' => __('composer.note_placeholder'),
     'composer.subject_placeholder' => __('composer.subject_placeholder'),

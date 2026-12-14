@@ -42,6 +42,11 @@ async function showEmailComposer(mode, data = {}) {
         document.body.appendChild(composerElement);
     }
     
+    // Ready to send again (the button stays disabled after the last send)
+    const sendButton = composerElement.querySelector('#composer-send');
+    sendButton.disabled = false;
+    sendButton.classList.remove('is-loading');
+
     // Update composer for mode
     await updateComposerForMode(mode, data);
     
@@ -73,6 +78,7 @@ async function loadThreadReplyContext(threadId) {
         return {
             to: lastIncoming?.from_email || '',
             toName: lastIncoming?.from_name || '',
+            mailboxId: thread.imap_account_id || null,
             subject
         };
     } catch (e) {
@@ -123,6 +129,16 @@ function createComposerElement() {
     
     // Attach event listeners
     attachComposerEventListeners(div);
+
+    // Show chosen attachments with size
+    div.addEventListener('change', (e) => {
+        if (e.target.id !== 'composer-attachments') return;
+        const list = div.querySelector('#composer-attachment-list');
+        if (!list) return;
+        list.innerHTML = Array.from(e.target.files || []).map(f =>
+            `<li>${escapeHtml(f.name)} <span>(${f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB'})</span></li>`
+        ).join('');
+    });
     
     return div;
 }
@@ -181,7 +197,9 @@ async function updateComposerForMode(mode, data) {
     if (mode === 'private-reply') {
         senderInfo.textContent = _t('composer.from_select');
     } else {
-        senderInfo.textContent = _t('composer.from_prefix') + (data.fromEmail || 'Shared Inbox');
+        const mailboxes = window.ciMailboxes || {};
+        const label = mailboxes[data.mailboxId] || data.fromEmail || Object.values(mailboxes)[0] || 'Team-Postfach';
+        senderInfo.textContent = _t('composer.from_prefix') + label;
     }
     
     // Build form based on mode
@@ -191,6 +209,14 @@ async function updateComposerForMode(mode, data) {
         body.innerHTML = await buildForwardForm(data);
     } else if (mode === 'new') {
         body.innerHTML = await buildNewEmailForm(data);
+        const select = body.querySelector('#composer-mailbox');
+        if (select) {
+            const showMailbox = () => {
+                senderInfo.textContent = _t('composer.from_prefix') + select.options[select.selectedIndex].text;
+            };
+            select.addEventListener('change', showMailbox);
+            showMailbox();
+        }
     }
     
     // Load IMAP accounts for private reply
@@ -267,6 +293,7 @@ async function buildReplyForm(data, isPrivate) {
                 <span>${_t('composer.attach_signature')}</span>
             </label>
         </div>
+        ${attachmentFieldHtml()}
     `;
     
     return html;
@@ -308,6 +335,7 @@ async function buildForwardForm(data) {
             </svg>
             <span>${_t('composer.full_thread_forwarded')}</span>
         </div>
+        ${attachmentFieldHtml()}
     `;
 }
 
@@ -316,6 +344,7 @@ async function buildForwardForm(data) {
  */
 async function buildNewEmailForm(data) {
     return `
+        ${mailboxSelectHtml()}
         <div class="c-email-composer__field">
             <label class="c-email-composer__label c-email-composer__label--required" for="composer-to">
                 ${_t('composer.to')}
@@ -364,6 +393,7 @@ async function buildNewEmailForm(data) {
                 <span>${_t('composer.attach_signature')}</span>
             </label>
         </div>
+        ${attachmentFieldHtml()}
     `;
 }
 
@@ -414,6 +444,51 @@ async function loadImapAccounts() {
 }
 
 /**
+ * File picker for attachments (sent as multipart)
+ */
+function attachmentFieldHtml() {
+    return `
+        <div class="c-email-composer__field">
+            <label class="c-email-composer__label" for="composer-attachments">${_t('composer.attachments')}</label>
+            <input type="file" id="composer-attachments" class="c-email-composer__file" multiple />
+            <ul class="c-email-composer__file-list" id="composer-attachment-list"></ul>
+        </div>
+    `;
+}
+
+/**
+ * "From" for new mails when the user sees more than one team mailbox
+ */
+function mailboxSelectHtml() {
+    const mailboxes = window.ciMailboxes || {};
+    const ids = Object.keys(mailboxes);
+    if (ids.length < 2) return '';
+    return `
+        <div class="c-email-composer__field">
+            <label class="c-email-composer__label" for="composer-mailbox">${_t('composer.from_mailbox')}</label>
+            <select id="composer-mailbox" class="c-email-composer__input">
+                ${ids.map(id => `<option value="${escapeHtml(id)}">${escapeHtml(mailboxes[id])}</option>`).join('')}
+            </select>
+        </div>
+    `;
+}
+
+/**
+ * JSON body, or multipart with the JSON in "payload" when files are attached
+ */
+function buildRequestBody(emailData) {
+    const input = composerElement.querySelector('#composer-attachments');
+    const files = input ? Array.from(input.files || []) : [];
+    if (files.length === 0) {
+        return { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(emailData) };
+    }
+    const form = new FormData();
+    form.append('payload', JSON.stringify(emailData));
+    files.forEach(file => form.append('attachments[]', file, file.name));
+    return { headers: {}, body: form };
+}
+
+/**
  * Send email via API
  */
 async function sendEmail() {
@@ -442,20 +517,17 @@ async function sendEmail() {
         if (currentComposerMode === 'reply' || currentComposerMode === 'private-reply') {
             response = await fetch(`${EMAIL_API}/threads/${currentComposerData.threadId}/reply`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(emailData)
+                ...buildRequestBody(emailData)
             });
         } else if (currentComposerMode === 'forward') {
             response = await fetch(`${EMAIL_API}/threads/${currentComposerData.threadId}/forward`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(emailData)
+                ...buildRequestBody(emailData)
             });
         } else if (currentComposerMode === 'new') {
             response = await fetch(`${EMAIL_API}/emails/send`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(emailData)
+                ...buildRequestBody(emailData)
             });
         }
         
@@ -553,6 +625,11 @@ function gatherEmailData() {
             body_html: escapeHtml(body).replace(/\n/g, '<br />')
         };
         
+        const mailboxId = composerElement.querySelector('#composer-mailbox')?.value;
+        if (mailboxId) {
+            emailData.imap_account_id = parseInt(mailboxId, 10);
+        }
+
         // Add signature_id if selected
         if (signatureId && signatureId !== '') {
             emailData.signature_id = parseInt(signatureId);

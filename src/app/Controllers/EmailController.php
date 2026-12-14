@@ -61,13 +61,42 @@ class EmailController extends Controller
     }
 
     /**
+     * Body as JSON or multipart (fields in "payload" as JSON, files in
+     * "attachments[]"); the uploaded files are accepted into $files.
+     *
+     * @return array<string, mixed>
+     */
+    private function payload(Request $request, ?\CiInbox\App\Services\OutgoingAttachments $files = null): array
+    {
+        $data = $this->body($request);
+        if (isset($data['payload']) && is_string($data['payload'])) {
+            $decoded = json_decode($data['payload'], true);
+            $data = is_array($decoded) ? $decoded : [];
+        }
+        // Attachments only as uploads, never as server paths from the body
+        unset($data['attachments']);
+
+        if ($files !== null) {
+            $files->accept($request->getUploadedFiles()['attachments'] ?? []);
+        }
+
+        return $data;
+    }
+
+    private function newAttachments(): \CiInbox\App\Services\OutgoingAttachments
+    {
+        return new \CiInbox\App\Services\OutgoingAttachments($this->attachmentStorage);
+    }
+
+    /**
      * Send new email
      * POST /api/emails/send
      */
     public function send(Request $request, Response $response): Response
     {
+        $files = $this->newAttachments();
         try {
-            $data = $request->getParsedBody();
+            $data = $this->payload($request, $files);
 
             // Validation
             if (empty($data['subject'])) {
@@ -96,7 +125,7 @@ class EmailController extends Controller
                 $userId
             );
 
-            $email = $this->emailSendService->sendEmail($data);
+            $email = $this->emailSendService->sendEmail($data, $files);
 
             $this->logger->info('Email send service completed', [
                 'email_id' => $email->id,
@@ -108,6 +137,9 @@ class EmailController extends Controller
                 'email' => $email->toArray()
             ], 201);
 
+        } catch (\InvalidArgumentException $e) {
+            // Attachment too large etc.: message for the user
+            return $this->json($response, ['success' => false, 'error' => $e->getMessage()], 422);
         } catch (\Throwable $e) {
             $this->logger->error('Failed to send email', [
                 'error' => $e->getMessage(),
@@ -117,6 +149,8 @@ class EmailController extends Controller
             return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
+        } finally {
+            $files->cleanup();
         }
     }
 
@@ -126,9 +160,10 @@ class EmailController extends Controller
      */
     public function reply(Request $request, Response $response, array $args): Response
     {
+        $files = $this->newAttachments();
         try {
             $threadId = (int)$args['id'];
-            $data = $request->getParsedBody();
+            $data = $this->payload($request, $files);
 
             // Validation
             if (empty($data['body'])) {
@@ -146,7 +181,8 @@ class EmailController extends Controller
             $email = $this->emailSendService->replyToThread(
                 $threadId,
                 $data['body'],
-                $imapAccountId
+                $imapAccountId,
+                $files
             );
 
             return $this->json($response, [
@@ -154,6 +190,9 @@ class EmailController extends Controller
                 'email' => $email->toArray()
             ], 201);
 
+        } catch (\InvalidArgumentException $e) {
+            // Attachment too large etc.: message for the user
+            return $this->json($response, ['success' => false, 'error' => $e->getMessage()], 422);
         } catch (\Exception $e) {
             $this->logger->error('Failed to reply to thread', [
                 'error' => $e->getMessage(),
@@ -162,6 +201,8 @@ class EmailController extends Controller
             return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
+        } finally {
+            $files->cleanup();
         }
     }
 
@@ -171,9 +212,10 @@ class EmailController extends Controller
      */
     public function forward(Request $request, Response $response, array $args): Response
     {
+        $files = $this->newAttachments();
         try {
             $threadId = (int)$args['id'];
-            $data = $request->getParsedBody();
+            $data = $this->payload($request, $files);
 
             // Validation
             if (empty($data['recipients'])) {
@@ -192,7 +234,8 @@ class EmailController extends Controller
                 $threadId,
                 $data['recipients'],
                 $data['note'] ?? null,
-                $imapAccountId
+                $imapAccountId,
+                $files
             );
 
             return $this->json($response, [
@@ -200,6 +243,9 @@ class EmailController extends Controller
                 'email' => $email->toArray()
             ], 201);
 
+        } catch (\InvalidArgumentException $e) {
+            // Attachment too large etc.: message for the user
+            return $this->json($response, ['success' => false, 'error' => $e->getMessage()], 422);
         } catch (\Exception $e) {
             $this->logger->error('Failed to forward thread', [
                 'error' => $e->getMessage(),
@@ -208,6 +254,8 @@ class EmailController extends Controller
             return $this->json($response, [
                 'error' => $e->getMessage()
             ], 500);
+        } finally {
+            $files->cleanup();
         }
     }
 

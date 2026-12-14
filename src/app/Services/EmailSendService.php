@@ -34,6 +34,22 @@ class EmailSendService
     ) {}
 
     /**
+     * Keep the sent files with the e-mail (downloadable in the thread).
+     */
+    private function storeAttachments(Email $email, ?OutgoingAttachments $files): void
+    {
+        if ($files === null || $files->isEmpty() || !$email->id) {
+            return;
+        }
+        $email->attachment_metadata = $files->storeFor((int) $email->id);
+        $email->has_attachments = true;
+        $this->emailRepository->save($email);
+        if ($email->thread_id) {
+            Thread::where('id', $email->thread_id)->update(['has_attachments' => true]);
+        }
+    }
+
+    /**
      * After sending: copy into the mailbox's sent folder (never fails the send).
      */
     private function storeInSentFolder(?int $accountId): void
@@ -55,7 +71,7 @@ class EmailSendService
      * @param array $data Email data
      * @return Email Sent email record
      */
-    public function sendEmail(array $data): Email
+    public function sendEmail(array $data, ?OutgoingAttachments $files = null): Email
     {
         $this->logger->info('Sending new email', [
             'subject' => $data['subject'],
@@ -90,7 +106,7 @@ class EmailSendService
             to: $this->parseRecipients($data['to']),
             cc: $this->parseRecipients($data['cc'] ?? []),
             bcc: $this->parseRecipients($data['bcc'] ?? []),
-            attachments: $data['attachments'] ?? [],
+            attachments: $files?->forMessage() ?? [],
             messageId: $messageId
         );
 
@@ -126,6 +142,7 @@ class EmailSendService
         $email->sent_at = Carbon::now();
         
         $this->emailRepository->save($email);
+        $this->storeAttachments($email, $files);
 
         $this->logger->info('Email sent and saved', [
             'email_id' => $email->id,
@@ -245,7 +262,7 @@ class EmailSendService
      * @param int $imapAccountId IMAP account ID
      * @return Email Sent reply
      */
-    public function replyToThread(int $threadId, string $body, int $imapAccountId): Email
+    public function replyToThread(int $threadId, string $body, int $imapAccountId, ?OutgoingAttachments $files = null): Email
     {
         $thread = $this->threadRepository->findById($threadId);
 
@@ -302,6 +319,7 @@ class EmailSendService
             // - Same as sendEmail() but for reply context
             // - Consider quote formatting vs signature placement
             to: $to,
+            attachments: $files?->forMessage() ?? [],
             inReplyTo: $latestEmail->message_id,
             references: $references,
             messageId: $messageId
@@ -328,6 +346,7 @@ class EmailSendService
         $email->sent_at = Carbon::now();
         
         $this->emailRepository->save($email);
+        $this->storeAttachments($email, $files);
 
         $this->logger->info('Reply sent and saved', [
             'email_id' => $email->id,
@@ -346,7 +365,7 @@ class EmailSendService
      * @param int $imapAccountId IMAP account ID
      * @return Email Forwarded email
      */
-    public function forwardThread(int $threadId, array $recipients, ?string $note, int $imapAccountId): Email
+    public function forwardThread(int $threadId, array $recipients, ?string $note, int $imapAccountId, ?OutgoingAttachments $files = null): Email
     {
         $thread = $this->threadRepository->findById($threadId);
 
@@ -383,6 +402,7 @@ class EmailSendService
             bodyText: $forwardedBody,
             bodyHtml: nl2br(htmlspecialchars($forwardedBody, ENT_QUOTES, 'UTF-8')),
             to: $this->parseRecipients($recipients),
+            attachments: $files?->forMessage() ?? [],
             messageId: $messageId
         );
 
@@ -406,6 +426,7 @@ class EmailSendService
         $email->sent_at = Carbon::now();
         
         $this->emailRepository->save($email);
+        $this->storeAttachments($email, $files);
 
         $this->logger->info('Forward sent and saved', [
             'email_id' => $email->id,
