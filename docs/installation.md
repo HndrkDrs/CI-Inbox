@@ -84,11 +84,50 @@ Hat der Hoster Cronjobs: `*/5 * * * * curl -s "https://ihre-domain.de/webcron/po
 
 Optional in `.env`: `WEBCRON_ALLOWED_IPS` (nur diese IPs oder CIDR-Bereiche dürfen pollen), `WEBCRON_API_KEY` (Token per Datei statt Admin-Oberfläche).
 
-**Was beim Abruf passiert:** Importiert wird nur das **Team-Postfach** aus Admin > IMAP (bzw. Wizard-Schritt 5). Persönliche IMAP-Konten der Benutzer werden nie in die gemeinsame Inbox geholt. Pro Lauf kommen höchstens 50 Mails (`IMAP_SYNC_BATCH`), älteste zuerst; ein großes Postfach ist nach einigen Läufen vollständig. Die Mails bleiben auf dem Server ungelesen und bekommen nur das IMAP-Schlagwort `CI-Synced`. Antworten landen über `In-Reply-To`/`References` im richtigen Thread, sonst über den Betreff (ohne „Re:/AW:“). Anhänge werden unter `data/uploads/attachments` gespeichert (bis `ATTACHMENT_MAX_MB`, Standard 25 MB) und sind im Thread herunterladbar.
+**Was beim Abruf passiert:** Importiert werden alle aktiven **Team-Postfächer** aus Admin > Team-Postfächer (das erste legt der Wizard in Schritt 5 an). Persönliche IMAP-Konten der Benutzer werden nie in die gemeinsame Inbox geholt. Pro Lauf kommen höchstens 50 Mails (`IMAP_SYNC_BATCH`), älteste zuerst; ein großes Postfach ist nach einigen Läufen vollständig. Die Mails bleiben auf dem Server ungelesen und bekommen nur das IMAP-Schlagwort `CI-Synced`. Antworten landen über `In-Reply-To`/`References` im richtigen Thread, sonst über den Betreff (ohne „Re:/AW:“). Anhänge werden unter `data/uploads/attachments` gespeichert (bis `ATTACHMENT_MAX_MB`, Standard 25 MB) und sind im Thread herunterladbar.
 
-**Zertifikate:** Das Server-Zertifikat wird geprüft. Nur für Server mit selbstsigniertem Zertifikat in Admin > IMAP „Validate SSL Certificate“ abschalten (oder global `IMAP_VALIDATE_CERT=false` in `.env`).
+**Zertifikate:** Das Server-Zertifikat wird geprüft. Nur für Server mit selbstsigniertem Zertifikat beim Postfach „Zertifikat prüfen“ abschalten (oder global `IMAP_VALIDATE_CERT=false` in `.env`).
+
+### Mehrere Team-Postfächer
+
+Unter **Admin > Team-Postfächer** lassen sich beliebig viele Postfächer anlegen (z. B. `info@` und `kasse@`). Jede Konversation gehört zu dem Postfach, in dem die Mail ankam; Antworten gehen von dessen Adresse raus.
+
+- **Wer sieht was:** Unter „Sichtbar für“ Nutzer auswählen. Ohne Auswahl sieht jeder das Postfach. Admins sehen immer alle. Wer ein Postfach nicht sieht, bekommt dessen Konversationen weder in der Liste noch per Link, Suche oder Push.
+- **Versand:** Ohne eigenen SMTP-Server beim Postfach wird der Server aus Admin > SMTP benutzt, mit der Adresse des Postfachs als Absender. Erlaubt der Server das nicht, beim Postfach einen eigenen SMTP-Zugang eintragen.
+- **Gesendet-Ordner:** Antworten aus CI-Inbox werden zusätzlich im Ordner „Gesendet“ des Postfachs abgelegt (per IMAP), damit sie auch in Thunderbird, Outlook oder im Webmail auftauchen. Der Ordner wird automatisch erkannt; abschaltbar pro Postfach. Bei Microsoft 365 und Google übernimmt das der Anbieter selbst.
+- **Löschen** geht nur, solange ein Postfach keine Konversationen hat; sonst deaktivieren.
+
+### Microsoft 365 / Google (OAuth2)
+
+Microsoft 365 und Google Workspace lassen IMAP/SMTP nicht mehr mit Passwort zu. CI-Inbox meldet sich dort mit OAuth2 an. Dafür wird einmal pro Installation eine App beim Anbieter registriert:
+
+**Microsoft 365** ([Entra Admin Center](https://entra.microsoft.com) > Anwendungen > App-Registrierungen > Neue Registrierung)
+1. Name beliebig, Kontotyp „Nur Konten in diesem Organisationsverzeichnis“ (oder mehrere, dann Tenant `common`).
+2. Umleitungs-URI: Plattform **Web**, Adresse aus Admin > Team-Postfächer > „Microsoft 365 und Google einrichten“ (endet auf `/api/admin/mailboxes/oauth/callback`).
+3. API-Berechtigungen > Berechtigung hinzufügen > „Von meiner Organisation verwendete APIs“ > **Office 365 Exchange Online** > Delegiert: `IMAP.AccessAsUser.All` und `SMTP.Send`; dazu Microsoft Graph `offline_access`. Danach „Administratorzustimmung erteilen“.
+4. Zertifikate & Geheimnisse > Neuer geheimer Clientschlüssel. Den **Wert** (nicht die ID) zusammen mit der Anwendungs-ID und der Verzeichnis-ID (Tenant) in CI-Inbox eintragen. Das Geheimnis läuft ab (max. 24 Monate) und muss dann erneuert werden.
+5. Im Exchange Admin Center beim Postfach unter „E-Mail-Apps“ **Authentifiziertes SMTP** einschalten.
+
+**Google** ([Google Cloud Console](https://console.cloud.google.com) > APIs & Dienste)
+1. OAuth-Zustimmungsbildschirm: Typ „Intern“ (Workspace) anlegen, Bereich `https://mail.google.com/` hinzufügen.
+2. Anmeldedaten > OAuth-Client-ID > Webanwendung, autorisierte Weiterleitungs-URI wie oben.
+3. Client-ID und Clientschlüssel in CI-Inbox eintragen. IMAP muss im Gmail-Konto aktiviert sein (bei Workspace Standard).
+
+**Postfach verbinden:** Postfach anlegen, Anmeldung „Microsoft 365“ bzw. „Google“ wählen, speichern, auf **Verbinden** klicken und mit dem Postfach anmelden. Bei einem **freigegebenen Postfach** (Shared Mailbox) von Microsoft meldet man sich mit einem Benutzer an, der Vollzugriff und „Senden als“ für das Postfach hat. Wird die Anmeldung ungültig (Passwort geändert, Zugriff entzogen), zeigt die Postfachliste das an; dann einfach „Neu verbinden“.
 
 ---
+
+### Erinnerungen, Archiv und Löschfristen
+
+Unter **Admin > Aufbewahrung** (der Webcron prüft einmal pro Stunde, 0 = aus):
+
+- **Erinnerung:** wartet eine Anfrage länger als X Tage (Standard 3) auf unsere Antwort, gibt es einen Push an die Zugewiesenen bzw. an alle, die das Postfach sehen. In der Inbox steht „wartet seit … Tagen“, die Seitenleiste hat den Filter „Wartet auf Antwort“.
+- **Auto-Archiv:** erledigte Konversationen wandern nach X Tagen (Standard 14) ins Archiv. Schreibt der Kontakt erneut, ist die Konversation wieder offen.
+- **Löschfrist (DSGVO):** archivierte Konversationen werden X Monate nach der letzten Nachricht mit Mails, Notizen und Anhängen gelöscht (Standard: aus). Die Mails auf dem Mailserver bleiben davon unberührt; dort beim Anbieter eine eigene Aufbewahrungsregel setzen.
+
+### Absender blockieren
+
+In einer Konversation unter **Mehr > Absender blockieren** (Adresse oder ganze Domain). Weitere Mails davon übernimmt der Abruf nicht mehr; sie bleiben auf dem Mailserver. Die Liste und das Aufheben stehen unter **Admin > Blockiert**.
 
 ## 6. Handy-App (PWA) und Push
 
@@ -131,7 +170,7 @@ CI-Inbox lässt sich als App installieren; es gibt keinen App-Store und keinen B
 | „Class not found“ | `vendor/` fehlt oder ist unvollständig hochgeladen |
 | Datenbank „Access denied“ | Zugangsdaten in `.env` prüfen (`DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`). Werte mit Leerzeichen, `#` oder `$` in doppelte Anführungszeichen setzen, `"` und `$` mit `\` maskieren |
 | IMAP-Verbindung scheitert | Admin > IMAP > „Test Connection“. Bei „certificate“-Fehlern stimmt meist der Hostname nicht mit dem Zertifikat überein (der Wizard schlägt den richtigen vor). Blockiert der Hoster ausgehende Verbindungen, hilft nur der Support |
-| „Zu viele Anmeldeversuche“ | Nach 5 Fehlversuchen pro Konto bzw. 20 pro IP in 15 Minuten wird die Anmeldung kurz gesperrt. Warten oder als Admin `data/cache/throttle/` leeren |
+| „Zu viele Anmeldeversuche“ | Nach 5 Fehlversuchen pro Konto bzw. 20 pro IP in 15 Minuten wird die Anmeldung kurz gesperrt. Die Kontosperre gilt nur für Browser, die sich bei diesem Konto noch nie angemeldet haben; ein bekannter Browser (Geräte-Cookie) hat ein eigenes Limit von 10 Versuchen. Warten oder als Admin `data/cache/throttle/` leeren |
 | Keine Schreibrechte | `data/` und `logs/` brauchen Schreibrechte für PHP (meist 755, sonst 775) |
 | Keine neuen Mails | Admin > Cron: läuft der Webcron? Admin > IMAP zeigt den letzten Abruf und den letzten Fehler |
 

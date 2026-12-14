@@ -36,6 +36,8 @@ document.querySelectorAll('.c-tabs__tab').forEach(tab => {
             loadImapAccounts();
         } else if (tabId === 'signatures') {
             loadSignatures();
+        } else if (tabId === 'templates' && typeof loadTemplates === 'function') {
+            loadTemplates();
         }
     });
 });

@@ -454,7 +454,6 @@ $app->post('/api/threads/{id}/assign', function ($request, $response, $args) use
 | `OAuthAdminController` | `OAuthAdminService` | `/api/admin/oauth` |
 | `HealthAdminController` | `HealthAdminService` | `/api/admin/health` |
 | `OAuthController` | `OAuthService` | `/oauth/*` (Public) |
-| `AuthController` | — | Utility (Login/Logout UI in Standalone-Seiten) |
 
 ### 7.2 Services (23)
 
@@ -903,7 +902,7 @@ Keine.
 | ~5.800 Zeilen toter Code | 14+ Dateien/Verzeichnisse gelöscht |
 | Zombie-Middleware (nie angewendet) | CSRF + RateLimit auf alle 24 Route-Gruppen |
 | 4 Repos ohne Interface | 4 Interfaces erstellt, implementiert, im DI registriert |
-| AuthController mit header()/exit | Slim-Routes redirecten zu Standalone-Seiten |
+| AuthController mit header()/exit | Entfernt; Slim-Routen prüfen nur die Session und leiten zu login.php weiter |
 | Duale CSS-Lade-Strategie | Alle Seiten nutzen einheitlich main.css |
 | 6× dupliziertes escapeHtml() | Zentralisiert in utils.js |
 | Fehlender Dark-Mode auf inbox.php | Via main.css import behoben |

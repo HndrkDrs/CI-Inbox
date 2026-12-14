@@ -28,8 +28,42 @@ class EmailSendService
         private ThreadRepositoryInterface $threadRepository,
         private LoggerInterface $logger,
         private SmtpConfig $smtpConfig,
-        private ?WebhookService $webhookService = null
+        private ?WebhookService $webhookService = null,
+        private ?MailboxSmtp $mailboxSmtp = null,
+        private ?SentFolderService $sentFolder = null
     ) {}
+
+    /**
+     * Keep the sent files with the e-mail (downloadable in the thread).
+     */
+    private function storeAttachments(Email $email, ?OutgoingAttachments $files): void
+    {
+        if ($files === null || $files->isEmpty() || !$email->id) {
+            return;
+        }
+        $email->attachment_metadata = $files->storeFor((int) $email->id);
+        $email->has_attachments = true;
+        $this->emailRepository->save($email);
+        if ($email->thread_id) {
+            Thread::where('id', $email->thread_id)->update(['has_attachments' => true]);
+        }
+    }
+
+    /**
+     * After sending: copy into the mailbox's sent folder (never fails the send).
+     */
+    private function storeInSentFolder(?int $accountId): void
+    {
+        $this->sentFolder?->store($accountId, $this->smtpClient->getLastSentMessage());
+    }
+
+    /**
+     * SMTP settings for the mailbox the mail goes out from.
+     */
+    private function smtpFor(?int $accountId): SmtpConfig
+    {
+        return $this->mailboxSmtp?->configFor($accountId) ?? $this->smtpConfig;
+    }
 
     /**
      * Send new email
@@ -37,15 +71,16 @@ class EmailSendService
      * @param array $data Email data
      * @return Email Sent email record
      */
-    public function sendEmail(array $data): Email
+    public function sendEmail(array $data, ?OutgoingAttachments $files = null): Email
     {
         $this->logger->info('Sending new email', [
             'subject' => $data['subject'],
             'to' => $data['to']
         ]);
 
-        // Connect to SMTP
-        $this->smtpClient->connect($this->smtpConfig);
+        // Connect to SMTP (settings of the sending mailbox)
+        $smtp = $this->smtpFor(isset($data['imap_account_id']) ? (int) $data['imap_account_id'] : null);
+        $this->smtpClient->connect($smtp);
         
         // Get signature if provided
         $signature = $this->getSignature($data);
@@ -62,7 +97,7 @@ class EmailSendService
         // Create message
         // Same Message-ID in the mail and in the DB, so answers to it can
         // be matched to the thread on import (In-Reply-To/References).
-        $messageId = $this->generateMessageId();
+        $messageId = $this->generateMessageId($smtp);
 
         $message = new EmailMessage(
             subject: $data['subject'],
@@ -71,13 +106,14 @@ class EmailSendService
             to: $this->parseRecipients($data['to']),
             cc: $this->parseRecipients($data['cc'] ?? []),
             bcc: $this->parseRecipients($data['bcc'] ?? []),
-            attachments: $data['attachments'] ?? [],
+            attachments: $files?->forMessage() ?? [],
             messageId: $messageId
         );
 
         // Send via SMTP
         $this->smtpClient->send($message);
         $this->smtpClient->disconnect();
+        $this->storeInSentFolder(isset($data['imap_account_id']) ? (int) $data['imap_account_id'] : null);
         
         // Create thread if not provided
         $threadId = $data['thread_id'] ?? null;
@@ -96,8 +132,8 @@ class EmailSendService
         $email->imap_account_id = $data['imap_account_id'];
         $email->message_id = $messageId;
         $email->subject = $data['subject'];
-        $email->from_email = $this->smtpConfig->fromEmail;
-        $email->from_name = $this->smtpConfig->fromName;
+        $email->from_email = $smtp->fromEmail;
+        $email->from_name = $smtp->fromName;
         $email->to_addresses = $this->parseRecipients($data['to']);
         $email->cc_addresses = !empty($data['cc']) ? $this->parseRecipients($data['cc']) : null;
         $email->body_plain = $data['body_text'] ?? strip_tags($data['body_html'] ?? '');
@@ -106,6 +142,7 @@ class EmailSendService
         $email->sent_at = Carbon::now();
         
         $this->emailRepository->save($email);
+        $this->storeAttachments($email, $files);
 
         $this->logger->info('Email sent and saved', [
             'email_id' => $email->id,
@@ -119,7 +156,7 @@ class EmailSendService
                 'thread_id' => $email->thread_id,
                 'subject' => $email->subject,
                 'to' => $email->to_addresses,
-                'from' => $this->smtpConfig->fromEmail,
+                'from' => $smtp->fromEmail,
                 'sent_at' => $email->sent_at->toIso8601String()
             ]);
         }
@@ -138,11 +175,14 @@ class EmailSendService
      */
     public function resolveImapAccountId(int $threadId, ?int $requestedAccountId = null, ?int $userId = null): int
     {
-        $fromThread = Email::where('thread_id', $threadId)
-            ->where('direction', 'incoming')
-            ->whereNotNull('imap_account_id')
-            ->orderByDesc('id')
-            ->value('imap_account_id');
+        // The team mailbox the conversation belongs to, else the account
+        // the latest incoming mail arrived in
+        $fromThread = Thread::where('id', $threadId)->value('imap_account_id')
+            ?: Email::where('thread_id', $threadId)
+                ->where('direction', 'incoming')
+                ->whereNotNull('imap_account_id')
+                ->orderByDesc('id')
+                ->value('imap_account_id');
 
         if ($requestedAccountId !== null && $requestedAccountId > 0) {
             if ($this->mayUseAccount($requestedAccountId, $userId, $fromThread ? (int) $fromThread : null)) {
@@ -189,14 +229,17 @@ class EmailSendService
         if ($userId === null) {
             return true;
         }
+        // Team mailboxes: visibility is checked by MailboxAccessMiddleware
         return (int) $account->user_id === $userId
             || (bool) ($account->is_default ?? false)
+            || (bool) ($account->is_shared ?? false)
             || ($threadAccountId !== null && $threadAccountId === $accountId);
     }
 
     private function defaultAccountId(?int $threadId): int
     {
         $fallback = ImapAccount::where('is_active', true)
+            ->orderByDesc('is_shared')
             ->orderByDesc('is_default')
             ->orderBy('id')
             ->value('id');
@@ -219,7 +262,7 @@ class EmailSendService
      * @param int $imapAccountId IMAP account ID
      * @return Email Sent reply
      */
-    public function replyToThread(int $threadId, string $body, int $imapAccountId): Email
+    public function replyToThread(int $threadId, string $body, int $imapAccountId, ?OutgoingAttachments $files = null): Email
     {
         $thread = $this->threadRepository->findById($threadId);
 
@@ -254,7 +297,8 @@ class EmailSendService
         }
         $subject = self::replySubject((string) $thread->subject);
         $bodyHtml = nl2br(htmlspecialchars($body, ENT_QUOTES, 'UTF-8'));
-        $messageId = $this->generateMessageId();
+        $smtp = $this->smtpFor($imapAccountId);
+        $messageId = $this->generateMessageId($smtp);
 
         // Build references header
         $references = [];
@@ -264,7 +308,7 @@ class EmailSendService
         $references[] = $latestEmail->message_id;
 
         // Connect to SMTP
-        $this->smtpClient->connect($this->smtpConfig);
+        $this->smtpClient->connect($smtp);
 
         // Create reply message
         $message = new EmailMessage(
@@ -275,6 +319,7 @@ class EmailSendService
             // - Same as sendEmail() but for reply context
             // - Consider quote formatting vs signature placement
             to: $to,
+            attachments: $files?->forMessage() ?? [],
             inReplyTo: $latestEmail->message_id,
             references: $references,
             messageId: $messageId
@@ -283,6 +328,7 @@ class EmailSendService
         // Send via SMTP
         $this->smtpClient->send($message);
         $this->smtpClient->disconnect();
+        $this->storeInSentFolder($imapAccountId);
 
         // Save to database
         $email = new Email();
@@ -291,8 +337,8 @@ class EmailSendService
         $email->message_id = $messageId;
         $email->in_reply_to = $latestEmail->message_id;
         $email->subject = $subject;
-        $email->from_email = $this->smtpConfig->fromEmail;
-        $email->from_name = $this->smtpConfig->fromName;
+        $email->from_email = $smtp->fromEmail;
+        $email->from_name = $smtp->fromName;
         $email->to_addresses = $to;
         $email->body_plain = $body;
         $email->body_html = $bodyHtml;
@@ -300,6 +346,7 @@ class EmailSendService
         $email->sent_at = Carbon::now();
         
         $this->emailRepository->save($email);
+        $this->storeAttachments($email, $files);
 
         $this->logger->info('Reply sent and saved', [
             'email_id' => $email->id,
@@ -318,7 +365,7 @@ class EmailSendService
      * @param int $imapAccountId IMAP account ID
      * @return Email Forwarded email
      */
-    public function forwardThread(int $threadId, array $recipients, ?string $note, int $imapAccountId): Email
+    public function forwardThread(int $threadId, array $recipients, ?string $note, int $imapAccountId, ?OutgoingAttachments $files = null): Email
     {
         $thread = $this->threadRepository->findById($threadId);
 
@@ -344,22 +391,25 @@ class EmailSendService
         }
 
         // Connect to SMTP
-        $this->smtpClient->connect($this->smtpConfig);
+        $smtp = $this->smtpFor($imapAccountId);
+        $this->smtpClient->connect($smtp);
 
         // Create forward message
-        $messageId = $this->generateMessageId();
+        $messageId = $this->generateMessageId($smtp);
 
         $message = new EmailMessage(
             subject: "Fwd: " . $thread->subject,
             bodyText: $forwardedBody,
             bodyHtml: nl2br(htmlspecialchars($forwardedBody, ENT_QUOTES, 'UTF-8')),
             to: $this->parseRecipients($recipients),
+            attachments: $files?->forMessage() ?? [],
             messageId: $messageId
         );
 
         // Send via SMTP
         $this->smtpClient->send($message);
         $this->smtpClient->disconnect();
+        $this->storeInSentFolder($imapAccountId);
 
         // Save to database
         $email = new Email();
@@ -367,8 +417,8 @@ class EmailSendService
         $email->imap_account_id = $imapAccountId;
         $email->message_id = $messageId;
         $email->subject = "Fwd: " . $thread->subject;
-        $email->from_email = $this->smtpConfig->fromEmail;
-        $email->from_name = $this->smtpConfig->fromName;
+        $email->from_email = $smtp->fromEmail;
+        $email->from_name = $smtp->fromName;
         $email->to_addresses = $this->parseRecipients($recipients);
         $email->body_plain = $forwardedBody;
         $email->body_html = nl2br(htmlspecialchars($forwardedBody, ENT_QUOTES, 'UTF-8'));
@@ -376,6 +426,7 @@ class EmailSendService
         $email->sent_at = Carbon::now();
         
         $this->emailRepository->save($email);
+        $this->storeAttachments($email, $files);
 
         $this->logger->info('Forward sent and saved', [
             'email_id' => $email->id,
@@ -415,11 +466,10 @@ class EmailSendService
     /**
      * Generate unique Message-ID
      */
-    private function generateMessageId(): string
+    private function generateMessageId(?SmtpConfig $smtp = null): string
     {
-        $domain = parse_url($this->smtpConfig->fromEmail, PHP_URL_HOST) 
-            ?? explode('@', $this->smtpConfig->fromEmail)[1] 
-            ?? 'localhost';
+        $from = ($smtp ?? $this->smtpConfig)->fromEmail;
+        $domain = explode('@', $from)[1] ?? 'localhost';
         
         return '<' . uniqid('msg_', true) . '@' . $domain . '>';
     }
@@ -442,14 +492,20 @@ class EmailSendService
             $participants[] = $recipient['email'];
         }
         
+        $accountId = isset($data['imap_account_id']) ? (int) $data['imap_account_id'] : null;
+        $smtp = $this->smtpFor($accountId);
+        $isTeamMailbox = $accountId !== null
+            && ImapAccount::where('id', $accountId)->where('is_shared', true)->exists();
+
         $thread = $this->threadRepository->create([
+            'imap_account_id' => $isTeamMailbox ? $accountId : null,
             'subject' => $normalizedSubject,
             'participants' => $participants,
             'message_count' => 1,
             'status' => 'open',
             'last_message_at' => Carbon::now(),
-            'sender_email' => $this->smtpConfig->fromEmail,
-            'sender_name' => $this->smtpConfig->fromName
+            'sender_email' => $smtp->fromEmail,
+            'sender_name' => $smtp->fromName
         ]);
         
         return $thread;

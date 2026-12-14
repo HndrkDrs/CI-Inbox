@@ -73,9 +73,9 @@ class PasswordResetService
                 'email' => $email,
                 'error' => $e->getMessage()
             ]);
-            // Clear token since email wasn't sent
+            // Clear token since email wasn't sent. Do not tell the caller:
+            // a different message would reveal that the address exists.
             $user->clearPasswordResetToken();
-            throw new \Exception('E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es später erneut.');
         }
 
         return true;

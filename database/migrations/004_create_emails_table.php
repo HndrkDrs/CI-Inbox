@@ -38,5 +38,7 @@ Capsule::schema()->create('emails', function ($table) {
     $table->index('imap_account_id');
     $table->index('from_email');
     $table->index('sent_at');
-    $table->fullText(['subject', 'body_plain']); // For search
+    if (Capsule::connection()->getDriverName() === 'mysql') {
+        $table->fullText(['subject', 'body_plain']); // For search (MySQL/MariaDB only)
+    }
 });

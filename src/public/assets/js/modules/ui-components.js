@@ -39,8 +39,8 @@ const UiComponents = (function() {
             onCancel = () => {}
         } = options;
         
-        // Remove existing modal if any
-        const existingModal = document.querySelector('.c-modal');
+        // Remove an open confirm dialog (not the composer or other modals)
+        const existingModal = document.querySelector('.c-modal--confirm');
         if (existingModal) {
             existingModal.remove();
         }
@@ -49,7 +49,7 @@ const UiComponents = (function() {
         
         // Create modal
         const modal = document.createElement('div');
-        modal.className = `c-modal ${danger ? 'c-modal--danger' : ''}`;
+        modal.className = `c-modal c-modal--confirm ${danger ? 'c-modal--danger' : ''}`;
         modal.innerHTML = `
             <div class="c-modal__dialog">
                 <div class="c-modal__header">

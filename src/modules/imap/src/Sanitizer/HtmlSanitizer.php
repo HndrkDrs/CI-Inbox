@@ -33,7 +33,7 @@ class HtmlSanitizer {
         }
         
         $originalLength = strlen($html);
-        $sanitized = $this->purifier->purify($html);
+        $sanitized = $this->purifier->purify(self::markInlineImages($html));
         $sanitizedLength = strlen($sanitized);
         
         if ($sanitizedLength < $originalLength) {
@@ -48,6 +48,23 @@ class HtmlSanitizer {
         return $sanitized;
     }
     
+    /** Path prefix for embedded images; the thread view maps it to the attachment */
+    public const INLINE_PREFIX = '/inline-cid/';
+
+    /**
+     * Embedded images (src="cid:...") would be dropped by HTML Purifier
+     * (unknown URI scheme). Turn them into a relative marker path that
+     * survives; the thread view replaces it with the attachment URL.
+     */
+    public static function markInlineImages(string $html): string
+    {
+        return (string) preg_replace_callback(
+            '/(\bsrc\s*=\s*["\']?)\s*cid:([^"\'\s>]+)/i',
+            fn (array $m) => $m[1] . self::INLINE_PREFIX . rawurlencode(trim($m[2], '<>')),
+            $html
+        );
+    }
+
     /**
      * Configure HTML Purifier
      */

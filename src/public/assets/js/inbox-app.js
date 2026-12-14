@@ -128,6 +128,9 @@
             const html = renderThreadDetail(data);
             detailPanel.innerHTML = html;
 
+            // Collision warning: who else has it open or is replying
+            window.ciPresence?.watch(threadId);
+
             // Auto-resize iframes
             detailPanel.querySelectorAll('.c-email-message__iframe').forEach(iframe => {
                 iframe.onload = function() {
@@ -496,11 +499,32 @@
     // THREAD ITEM CREATION
     // ========================================================================
 
+    /**
+     * Days a thread has been waiting for our reply, once past the reminder
+     * threshold (Admin > Aufbewahrung); 0 = not overdue
+     */
+    function overdueDays(thread) {
+        const limit = window.ciReminderDays || 0;
+        if (!limit || !thread.awaiting_reply_since || !['open', 'assigned'].includes(thread.status)) return 0;
+        const days = Math.floor((Date.now() - new Date(thread.awaiting_reply_since).getTime()) / 86400000);
+        return days >= limit ? days : 0;
+    }
+
     function createThreadItem(thread) {
         const div = document.createElement('div');
         div.className = 'c-thread-item';
         if (!thread.is_read) div.classList.add('is-unread');
         div.dataset.threadId = thread.id;
+        div.dataset.mailboxId = thread.imap_account_id || 0;
+        const mailboxes = window.ciMailboxes || {};
+        const mailboxTag = Object.keys(mailboxes).length > 1 && mailboxes[thread.imap_account_id]
+            ? `<span class="c-mailbox-tag">${escapeHtml(mailboxes[thread.imap_account_id])}</span>`
+            : '';
+        const waitingDays = overdueDays(thread);
+        if (waitingDays) div.dataset.overdue = '1';
+        const overdueTag = waitingDays
+            ? `<span class="c-overdue-tag" title="${escapeHtml(_t('inbox.overdue_title'))}">${escapeHtml(_t('inbox.overdue_days').replace('%d', waitingDays))}</span>`
+            : '';
 
         // Get status badge
         const statusColors = {
@@ -556,6 +580,7 @@
                 </div>
                 <div class="c-thread-item__meta">
                     <span class="c-badge c-badge--${statusColors[thread.status] || 'neutral'}">${statusLabels[thread.status] || thread.status}</span>
+                    ${mailboxTag}${overdueTag}
                     ${labelsHtml}
                     ${assignedHtml}
                 </div>
@@ -638,6 +663,8 @@
     // ========================================================================
 
     let activeStatusFilters = new Set();
+    let activeMailboxFilter = null; // team mailbox id (string) or null = all
+    let overdueOnly = false;        // "Wartet auf Antwort"
 
     document.getElementById('status-filter-toggle')?.addEventListener('click', function(e) {
         e.preventDefault();
@@ -663,9 +690,25 @@
         }
     });
 
+    // Team-Postfach: only threads of one mailbox (click again = all)
+    document.querySelectorAll('.js-mailbox-filter').forEach(link => {
+        link.addEventListener('click', function(e) {
+            e.preventDefault();
+            const id = this.dataset.mailboxId;
+            activeMailboxFilter = activeMailboxFilter === id ? null : id;
+            document.querySelectorAll('.js-mailbox-filter').forEach(l => {
+                l.classList.toggle('is-active', l.dataset.mailboxId === activeMailboxFilter);
+            });
+            applyFilters();
+        });
+    });
+
     // Posteingang - Zeigt alle nicht-archivierten Threads (Standard)
     document.getElementById('filter-inbox')?.addEventListener('click', function(e) {
         e.preventDefault();
+        activeMailboxFilter = null;
+        overdueOnly = false;
+        document.querySelectorAll('.js-mailbox-filter').forEach(l => l.classList.remove('is-active'));
 
         // Clear all filters (shows all non-archived)
         activeStatusFilters.clear();
@@ -685,9 +728,30 @@
         this.classList.add('is-active');
     });
 
+    // Wartet auf Antwort - open threads past the reminder threshold
+    function showOverdue(link) {
+        overdueOnly = true;
+        activeStatusFilters.clear();
+        activeLabelFilters.clear();
+        activeUserFilters.clear();
+        updateStatusFilterUI();
+        applyFilters();
+        document.querySelectorAll('.c-sidebar__link').forEach(l => l.classList.remove('is-active'));
+        link.classList.add('is-active');
+    }
+    const overdueLink = document.getElementById('show-overdue-filter');
+    overdueLink?.addEventListener('click', function(e) {
+        e.preventDefault();
+        showOverdue(this);
+    });
+    if (overdueLink && new URLSearchParams(location.search).get('view') === 'overdue') {
+        setTimeout(() => showOverdue(overdueLink), 0); // after the filter state below is set up
+    }
+
     // Archiv anzeigen - Nur archivierte Threads
     document.getElementById('show-archived-filter')?.addEventListener('click', function(e) {
         e.preventDefault();
+        overdueOnly = false;
 
         // Clear all other filters
         activeStatusFilters.clear();
@@ -970,6 +1034,15 @@
             if (shouldHideArchived && threadStatus === 'archived') {
                 item.style.display = 'none';
                 return;
+            }
+
+            if (overdueOnly) {
+                visible = visible && item.dataset.overdue === '1';
+            }
+
+            // Team mailbox filter (if active)
+            if (activeMailboxFilter !== null) {
+                visible = visible && item.dataset.mailboxId === String(activeMailboxFilter);
             }
 
             // Status filter (if active)

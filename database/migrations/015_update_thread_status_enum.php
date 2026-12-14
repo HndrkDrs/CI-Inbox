@@ -10,6 +10,10 @@ use Illuminate\Database\Capsule\Manager as Capsule;
 
 // Idempotent: only run once. Re-running would turn every legitimately
 // 'pending' thread into 'assigned'.
+if (Capsule::connection()->getDriverName() !== 'mysql') {
+    return; // MySQL/MariaDB-specific column change; new installations already have it
+}
+
 $column = Capsule::selectOne("SHOW COLUMNS FROM threads LIKE 'status'");
 if ($column && str_contains((string) $column->Type, "'assigned'")) {
     return;

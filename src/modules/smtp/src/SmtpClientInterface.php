@@ -38,4 +38,10 @@ interface SmtpClientInterface
      * Get last error message
      */
     public function getLastError(): ?string;
+
+    /**
+     * Complete MIME source of the last sent message (for the sent folder),
+     * null before the first successful send.
+     */
+    public function getLastSentMessage(): ?string;
 }

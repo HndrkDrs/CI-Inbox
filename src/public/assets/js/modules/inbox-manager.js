@@ -81,6 +81,9 @@ const InboxManager = (function() {
             case 'delete':
                 confirmDeleteThread(threadId);
                 break;
+            case 'block-sender':
+                confirmBlockSender(threadId);
+                break;
             case 'reply':
                 replyToThread(threadId);
                 break;
@@ -194,6 +197,55 @@ const InboxManager = (function() {
         }
     }
     
+    /**
+     * Block the sender of a conversation ("digitales Hausrecht"): later mail
+     * from them is not imported; this conversation goes to the archive.
+     */
+    async function confirmBlockSender(threadId) {
+        let sender = '';
+        try {
+            const res = await fetch(`/api/threads/${threadId}`);
+            const thread = (await res.json()).thread || {};
+            const incoming = (thread.emails || []).filter(e => e.direction === 'incoming');
+            sender = (incoming[incoming.length - 1] || {}).from_email || '';
+        } catch (e) { /* shown as empty below */ }
+        if (!sender) {
+            UiComponents.showErrorMessage(_t('block.no_sender'));
+            return;
+        }
+        const esc = ApiClient.escapeHtml;
+        const domain = sender.slice(sender.lastIndexOf('@'));
+        UiComponents.showConfirmDialog({
+            title: _t('block.title'),
+            isHtml: true,
+            message: `
+                <p class="c-modal__message">${esc(_t('block.message'))}</p>
+                <label class="c-block-option"><input type="radio" name="block-scope" value="address" checked> ${esc(_t('block.scope_address').replace('%s', sender))}</label>
+                <label class="c-block-option"><input type="radio" name="block-scope" value="domain"> ${esc(_t('block.scope_domain').replace('%s', domain))}</label>
+                <p class="c-modal__hint">${esc(_t('block.hint'))}</p>`,
+            confirmText: _t('block.confirm'),
+            cancelText: _t('common.cancel'),
+            danger: true,
+            onConfirm: async () => {
+                const scope = document.querySelector('input[name="block-scope"]:checked')?.value || 'address';
+                try {
+                    const res = await fetch(`/api/threads/${threadId}/block-sender`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ scope }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) throw new Error(data.error || res.status);
+                    document.querySelector(`.c-thread-item[data-thread-id="${threadId}"]`)?.remove();
+                    clearDetailView();
+                    UiComponents.showSuccessMessage(_t('block.done').replace('%s', data.data.pattern));
+                } catch (err) {
+                    UiComponents.showErrorMessage(_t('action.error_prefix') + err.message);
+                }
+            }
+        });
+    }
+
     /**
      * Confirm and delete thread
      * @param {number} threadId - Thread ID

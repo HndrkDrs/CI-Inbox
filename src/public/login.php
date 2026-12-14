@@ -25,6 +25,17 @@ $clientIp = \CiInbox\Core\ClientIp::from($_SERVER);
 $lockoutRemaining = $throttle->retryAfter(['login:ip' => $clientIp]);
 $isLocked = $lockoutRemaining > 0;
 
+// A browser that logged in to an account before carries a signed device
+// cookie. Its failed attempts count on a per-device counter instead of the
+// account counter, so attacks on an address cannot lock out the team member.
+$deviceCookie = \CiInbox\App\Services\DeviceCookie::fromEnv();
+$accountSubject = function (string $email) use ($deviceCookie): array {
+    $account = \CiInbox\App\Services\LoginThrottle::account($email);
+    $device = $deviceCookie?->deviceFor($_COOKIE[\CiInbox\App\Services\DeviceCookie::NAME] ?? null, $account);
+
+    return $device !== null ? ['login:device' => $device] : ['login:account' => $account];
+};
+
 // ============================================================================
 // CSRF TOKEN
 // ============================================================================
@@ -46,7 +57,7 @@ $error = null;
 /**
  * Complete login: session fixation protection + session data.
  */
-$completeLogin = function (array $user) use ($throttle): void {
+$completeLogin = function (array $user) use ($throttle, $deviceCookie, $accountSubject): void {
     session_regenerate_id(true);
     unset($_SESSION['2fa_pending_user_id'], $_SESSION['2fa_pending_at']);
     $_SESSION['user_email'] = $user['email'];
@@ -61,6 +72,10 @@ $completeLogin = function (array $user) use ($throttle): void {
     // Successful login resets the account counter (the IP counter stays,
     // so one valid account cannot be used to reset password spraying)
     $throttle->clear('login:account', \CiInbox\App\Services\LoginThrottle::account((string) $user['email']));
+    foreach ($accountSubject((string) $user['email']) as $scope => $id) {
+        $throttle->clear($scope, $id);
+    }
+    $deviceCookie?->send(\CiInbox\App\Services\LoginThrottle::account((string) $user['email']));
 
     // Shown in user management and the user statistics
     try {
@@ -77,8 +92,8 @@ $completeLogin = function (array $user) use ($throttle): void {
 /**
  * Count a failed attempt (password or 2FA code) and re-check the limits.
  */
-$registerFailedAttempt = function (string $email) use ($throttle, $clientIp, &$isLocked, &$lockoutRemaining): void {
-    $subjects = ['login:ip' => $clientIp, 'login:account' => \CiInbox\App\Services\LoginThrottle::account($email)];
+$registerFailedAttempt = function (string $email) use ($throttle, $clientIp, $accountSubject, &$isLocked, &$lockoutRemaining): void {
+    $subjects = ['login:ip' => $clientIp] + $accountSubject($email);
     $throttle->hit($subjects);
     $lockoutRemaining = $throttle->retryAfter($subjects);
     $isLocked = $lockoutRemaining > 0;
@@ -88,8 +103,8 @@ $registerFailedAttempt = function (string $email) use ($throttle, $clientIp, &$i
 /**
  * Is the account itself locked (attempts from many IPs)?
  */
-$accountLocked = function (string $email) use ($throttle, &$isLocked, &$lockoutRemaining): bool {
-    $wait = $throttle->retryAfter(['login:account' => \CiInbox\App\Services\LoginThrottle::account($email)]);
+$accountLocked = function (string $email) use ($throttle, $accountSubject, &$isLocked, &$lockoutRemaining): bool {
+    $wait = $throttle->retryAfter($accountSubject($email));
     if ($wait > 0) {
         $isLocked = true;
         $lockoutRemaining = $wait;

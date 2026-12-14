@@ -36,7 +36,9 @@ class ImapSyncService
         private ThreadManagerInterface $threadManager,
         private EncryptionInterface $encryptionService,
         private LoggerInterface $logger,
-        private AttachmentStorage $attachmentStorage
+        private AttachmentStorage $attachmentStorage,
+        private ?MailOAuthService $oauth = null,
+        private ?BlockedSenderService $blockedSenders = null
     ) {}
 
     /**
@@ -72,8 +74,17 @@ class ImapSyncService
         }
 
         try {
-            // 2. Passwort entschlüsseln
-            $password = $this->encryptionService->decrypt($account->imap_password_encrypted);
+            // 2. Passwort entschlüsseln bzw. OAuth2-Token holen
+            $authentication = 'plain';
+            if ($account->usesOAuth()) {
+                if ($this->oauth === null) {
+                    throw new \RuntimeException('OAuth2 not available');
+                }
+                $password = $this->oauth->accessToken($account);
+                $authentication = 'oauth';
+            } else {
+                $password = $this->encryptionService->decrypt($account->imap_password_encrypted);
+            }
 
             // 3. IMAP verbinden
             $ssl = in_array($account->imap_encryption, ['ssl', 'tls']);
@@ -83,7 +94,8 @@ class ImapSyncService
                 $account->imap_username,
                 $password,
                 $ssl,
-                $account->validate_cert ?? true
+                $account->validate_cert ?? true,
+                $authentication
             );
 
             if (!$connected) {
@@ -223,8 +235,11 @@ class ImapSyncService
                     continue;
                 }
 
-                $this->processEmail($imapMessage, $accountId, $folder);
-                $processed++;
+                if ($this->processEmail($imapMessage, $accountId, $folder) === null) {
+                    $skipped++; // blocked sender, marked so it is not fetched again
+                } else {
+                    $processed++;
+                }
                 $done[] = $uid;
             } catch (\Throwable $e) {
                 // One broken mail must not stop the import of the others.
@@ -271,16 +286,27 @@ class ImapSyncService
     /**
      * Verarbeitet eine einzelne E-Mail: Parse → Thread → Store → Auto-Label
      *
-     * @return int Gespeicherte Email-ID
+     * @return int|null Gespeicherte Email-ID, null = Absender blockiert
      */
     private function processEmail(
         ImapMessageInterface $imapMessage,
         int $accountId,
         string $folder
-    ): int {
+    ): ?int {
         $parsedEmail = $this->emailParser->parseMessage($imapMessage);
 
-        $threadId = $this->findOrCreateThread($parsedEmail);
+        // Blocked sender ("digitales Hausrecht"): not imported, stays on the server
+        $blockedBy = $this->blockedSenders?->match((string) ($parsedEmail->from['email'] ?? ''));
+        if ($blockedBy !== null) {
+            $this->blockedSenders->recordHit($blockedBy);
+            $this->logger->info('Mail from blocked sender not imported', [
+                'account_id' => $accountId,
+                'pattern' => $blockedBy,
+            ]);
+            return null;
+        }
+
+        $threadId = $this->findOrCreateThread($parsedEmail, $accountId);
 
         $attachments = array_map(
             fn ($attachment) => [
@@ -340,7 +366,7 @@ class ImapSyncService
      * 2. Gleicher Betreff (ohne Re:/AW:/WG:) innerhalb von 30 Tagen.
      * 3. Sonst neuer Thread.
      */
-    private function findOrCreateThread(ParsedEmail $parsedEmail): int
+    private function findOrCreateThread(ParsedEmail $parsedEmail, int $accountId): int
     {
         $referenced = array_filter(array_merge(
             [$parsedEmail->threadingInfo->inReplyTo],
@@ -358,7 +384,8 @@ class ImapSyncService
         $threadId = $this->threadRepository->findBySubjectAndTimeWindow(
             $parsedEmail->subject,
             $parsedEmail->date,
-            30
+            30,
+            $accountId
         );
 
         if ($threadId) {
@@ -367,6 +394,7 @@ class ImapSyncService
         }
 
         $thread = $this->threadRepository->create([
+            'imap_account_id' => $accountId,
             'subject' => mb_substr($parsedEmail->subject, 0, 500),
             'sender_email' => $parsedEmail->from['email'] ?: null,
             'sender_name' => $parsedEmail->from['name'] ?: null,
@@ -399,7 +427,15 @@ class ImapSyncService
         $emails = $this->emailRepository->findByThreadId($threadId);
         $latest = $emails->sortByDesc('sent_at')->first();
 
+        // Own addresses (team mailboxes, sender of our replies) are not
+        // participants: the list should show who we are talking to.
+        $own = $this->ownAddresses();
         $participants = [];
+        foreach ($emails as $email) {
+            if ($email->direction !== 'incoming' && $email->from_email) {
+                $own[] = strtolower($email->from_email);
+            }
+        }
         foreach ($emails as $email) {
             if ($email->direction === 'incoming' && $email->from_email) {
                 $participants[] = strtolower($email->from_email);
@@ -410,6 +446,7 @@ class ImapSyncService
                 }
             }
         }
+        $participants = array_diff($participants, $own);
 
         $thread->message_count = $emails->count();
         $thread->has_attachments = $emails->contains(fn ($e) => (bool) $e->has_attachments);
@@ -421,6 +458,28 @@ class ImapSyncService
         }
 
         $thread->save();
+    }
+
+    /** @var string[]|null */
+    private ?array $ownAddressCache = null;
+
+    /**
+     * Addresses of the team mailboxes (lower case).
+     *
+     * @return string[]
+     */
+    private function ownAddresses(): array
+    {
+        if ($this->ownAddressCache === null) {
+            $this->ownAddressCache = \CiInbox\App\Models\ImapAccount::where('is_shared', true)
+                ->pluck('email')
+                ->filter()
+                ->map(fn ($e) => strtolower((string) $e))
+                ->values()
+                ->all();
+        }
+
+        return $this->ownAddressCache;
     }
 
     private static function preview(?string $text, ?string $html): string

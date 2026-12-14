@@ -59,7 +59,7 @@ const ThreadRenderer = (function() {
      * - Links open in a new tab; readable default typography.
      */
     function wrapEmailHtml(html, allowRemoteImages = false) {
-        const img = allowRemoteImages ? "img-src data: cid: https: http:" : "img-src data: cid:";
+        const img = allowRemoteImages ? "img-src 'self' data: https: http:" : "img-src 'self' data:";
         const csp = `default-src 'none'; style-src 'unsafe-inline'; ${img}; font-src data:; form-action 'none'`;
         const css = 'body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;'
             + 'font-size:14px;line-height:1.55;color:#1f2937;overflow-wrap:anywhere}'
@@ -78,6 +78,21 @@ const ThreadRenderer = (function() {
         if (!Array.isArray(list)) list = [list];
         return list.map(a => (a && typeof a === 'object') ? (a.email || a.address || '') : a)
             .filter(Boolean).join(', ');
+    }
+
+    /**
+     * Replace /inline-cid/<content-id> with the attachment's inline URL.
+     * Attachments used this way are added to `used` (not listed again).
+     */
+    function resolveInlineImages(html, attachments, used) {
+        return html.replace(/\/inline-cid\/([^"'\s>]+)/g, (match, encoded) => {
+            let cid;
+            try { cid = decodeURIComponent(encoded); } catch (e) { return match; }
+            const att = attachments.find(a => a.content_id && a.content_id === cid && a.inline_url);
+            if (!att) return match;
+            used.add(att);
+            return att.inline_url;
+        });
     }
 
     /** Does the mail reference images on other servers? */
@@ -355,6 +370,12 @@ const ThreadRenderer = (function() {
                         ${_t('thread.move')}
                     </button>
                     <div class="c-dropdown__separator"></div>
+                    <button class="c-dropdown__item c-dropdown__item--danger" data-action="block-sender">
+                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/>
+                        </svg>
+                        ${_t('thread.block_sender')}
+                    </button>
                     <button class="c-dropdown__item c-dropdown__item--danger" data-action="delete">
                         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
@@ -412,6 +433,12 @@ const ThreadRenderer = (function() {
                 <div class="c-email-message__body">
         `;
         
+        // Embedded images: /inline-cid/<id> (set at import) -> attachment URL
+        const embedded = new Set();
+        if (email.body_html && email.attachments) {
+            email = { ...email, body_html: resolveInlineImages(email.body_html, email.attachments, embedded) };
+        }
+
         // Email body (HTML or plain text)
         if (email.body_html) {
             const trimmedHtml = trimEmailContent(email.body_html);
@@ -465,9 +492,10 @@ const ThreadRenderer = (function() {
         
         html += '</div>';
         
-        // Attachments
-        if (email.has_attachments && email.attachments && email.attachments.length > 0) {
-            html += renderAttachments(email.attachments);
+        // Attachments (embedded images are already in the body)
+        const listed = (email.attachments || []).filter(a => !embedded.has(a));
+        if (email.has_attachments && listed.length > 0) {
+            html += renderAttachments(listed);
         }
         
         html += '</article>';

@@ -592,6 +592,77 @@ This document provides a complete reference for all REST API endpoints in CI-Inb
 
 ---
 
+## Text Templates API
+
+Textbausteine for the composer. `user_id` null = team template (every user
+can use, edit and delete it); personal templates are only visible to their
+owner. Placeholders (`{name}`, `{vorname}`, `{mein_name}`, `{postfach}`,
+`{betreff}`) are stored as written and filled in by the composer.
+
+| Method | Path | Body |
+|---|---|---|
+| GET | `/api/templates` | – (team first, then own, by title) |
+| POST | `/api/templates` | `title`, `body`, `scope` = `team`\|`personal` |
+| PUT | `/api/templates/{id}` | same as POST |
+| DELETE | `/api/templates/{id}` | – |
+
+Another user's personal template answers 404. Validation errors answer 422.
+
+## Blocked Senders API
+
+"Digitales Hausrecht": mail from a blocked address or domain is not imported
+(the import marks it so it is not fetched again; it stays on the server).
+
+| Method | Path | Who | Body |
+|---|---|---|---|
+| POST | `/api/threads/{id}/block-sender` | user | `scope` = `address`\|`domain`, `reason`? – blocks the latest external sender, archives the thread |
+| GET | `/api/admin/blocked-senders` | admin | – |
+| POST | `/api/admin/blocked-senders` | admin | `pattern` (`a@b.de` or `@b.de`), `reason`? |
+| DELETE | `/api/admin/blocked-senders/{id}` | admin | – |
+
+Own team mailbox addresses and domains cannot be blocked.
+
+## Presence API (collision warning)
+
+`POST /api/threads/{id}/presence` with `state` = `viewing` | `composing` | `left`.
+The browser pings every 15 s while a thread is open (no websockets on shared
+hosting); an entry counts for 45 s. Answer:
+`{"others": [{"user_id", "name", "state"}], "latest_email": {"id", "direction", "from"}}`.
+
+`GET /api/threads?search=` searches subject, sender, all mails (subject, text,
+sender; MySQL FULLTEXT with prefix words, LIKE elsewhere) and user notes.
+
+## Housekeeping API (admin)
+
+Reminder, auto-archive and retention settings; the webcron runs the jobs
+hourly (`HousekeepingService::run`). 0 switches a rule off.
+
+| Method | Path | Body |
+|---|---|---|
+| GET | `/api/admin/housekeeping` | – |
+| PUT | `/api/admin/housekeeping` | `reminder_days` (0–365), `archive_after_days` (0–3650), `delete_after_months` (0–240) |
+| POST | `/api/admin/housekeeping/run` | – runs all three now, returns counts |
+
+Threads carry `awaiting_reply_since` (first unanswered incoming mail; set and
+cleared by `EmailObserver`, cleared on close), `reminded_at` and `closed_at`.
+
+## Team Mailboxes API (admin)
+
+Team mailboxes are `imap_accounts` rows with `is_shared = 1`. Visibility: a mailbox without assigned users is visible to all users; otherwise only to the assigned users. Admins see all. All `/api/threads*` and `/api/emails*` routes go through `MailboxAccessMiddleware` and answer **404** for threads of mailboxes the user cannot see; `GET /api/threads` only lists visible ones and accepts `?mailbox={id}`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/admin/mailboxes` | List; also returns `oauth` (app registration status) and `oauth_redirect_uri` |
+| POST | `/api/admin/mailboxes` | Create. Body: `email`, `name`, `auth_type` (`password`/`oauth`), `oauth_provider` (`microsoft`/`google`), `imap_host`, `imap_port`, `imap_encryption`, `imap_username`, `imap_password`, `inbox_folder`, `validate_cert`, `smtp_host`, `smtp_port`, `smtp_encryption`, `smtp_username`, `smtp_password`, `is_active`, `user_ids` |
+| PUT | `/api/admin/mailboxes/{id}` | Update (same fields; empty passwords keep the stored ones) |
+| DELETE | `/api/admin/mailboxes/{id}` | Delete; 409 if the mailbox has conversations |
+| POST | `/api/admin/mailboxes/{id}/test` | IMAP login test, returns folders |
+| PUT | `/api/admin/mailboxes/oauth-config` | `{microsoft: {client_id, client_secret, tenant}, google: {client_id, client_secret}}` |
+| GET | `/api/admin/mailboxes/{id}/oauth/start` | Redirect to Microsoft/Google sign-in |
+| GET | `/api/admin/mailboxes/oauth/callback` | Redirect target registered at the provider |
+
+---
+
 ## Webhook API
 
 ### Register Webhook

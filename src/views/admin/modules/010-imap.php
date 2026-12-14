@@ -1,24 +1,22 @@
 <?php
 /**
- * Admin Tab Module: IMAP Configuration
- * 
- * Provides:
- * - Global IMAP configuration for email polling
- * - Connection testing with real-time feedback
- * - Auto-discovery from email address
- * - Folder selection and inbox configuration
- * 
- * Auto-discovered by admin dashboard
+ * Admin Tab Module: Team-Postfächer
+ *
+ * - Several team mailboxes (e.g. info@ and kasse@), imported by the webcron
+ * - Sign-in per mailbox: password (IMAP) or OAuth2 (Microsoft 365 / Google)
+ * - Optional own SMTP server per mailbox (otherwise Admin > SMTP)
+ * - Which users see which mailbox (none selected = everyone)
+ *
+ * API: /api/admin/mailboxes (TeamMailboxController)
  */
 
 return [
     'id' => 'imap',
-    'title' => 'IMAP',
-    'priority' => 10, // Lower = earlier in list
+    'title' => 'Team-Postfächer',
+    'priority' => 10,
     'icon' => '<path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>',
-    
-    // Dashboard card content
-    'card' => function() {
+
+    'card' => function () {
         ?>
         <div class="c-admin-card" data-module="imap" style="cursor: pointer;">
             <div class="c-admin-card__header">
@@ -28,547 +26,555 @@ return [
                     </svg>
                 </div>
                 <div>
-                    <h3 class="c-admin-card__title">Team-Postfach (IMAP)</h3>
+                    <h3 class="c-admin-card__title">Team-Postfächer</h3>
                 </div>
             </div>
-            <p class="c-admin-card__description">The shared mailbox the webcron imports into the inbox. Personal IMAP accounts of users are not imported.</p>
+            <p class="c-admin-card__description">Gemeinsame Postfächer, die der Webcron in den Posteingang importiert, und wer sie sieht.</p>
             <div class="c-admin-card__content">
-                <div id="imap-alert"></div>
-                <div id="imap-configured-info" style="display: none; background: #E8F5E9; border: 1px solid #4CAF50; border-radius: 8px; padding: 0.75rem; margin-bottom: 1rem;">
-                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
-                        <svg width="16" height="16" viewBox="0 0 20 20" fill="#4CAF50">
-                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-                        </svg>
-                        <strong style="color: #2E7D32;">IMAP Configured</strong>
-                    </div>
-                    <div style="color: #2E7D32; font-size: 0.875rem;">
-                        <div>Host: <strong id="imap-configured-host">—</strong></div>
-                        <div>User: <strong id="imap-configured-user">—</strong></div>
-                        <div>Last import: <strong id="imap-configured-sync">—</strong></div>
-                    </div>
-                    <div id="imap-configured-error" style="display: none; color: #C62828; font-size: 0.875rem; margin-top: 0.5rem;"></div>
-                </div>
                 <div class="c-info-row">
                     <span class="c-info-row__label">Status</span>
                     <span id="imap-status-badge" class="c-status-badge c-status-badge--warning">
                         <span class="status-dot"></span>
-                        Not Configured
+                        Nicht eingerichtet
                     </span>
                 </div>
                 <div class="c-info-row">
-                    <span class="c-info-row__label">Autodiscover</span>
-                    <span class="c-info-row__value">Available</span>
+                    <span class="c-info-row__label">Postfächer</span>
+                    <span class="c-info-row__value" id="imap-mailbox-count">–</span>
                 </div>
             </div>
         </div>
         <?php
     },
-    
-    // Tab content
-    'content' => function() {
+
+    'content' => function () {
         ?>
-        <div style="margin-bottom: 2rem;">
-            <h3 style="margin: 0 0 0.5rem 0; font-size: 1.25rem; font-weight: 600;">IMAP Configuration</h3>
-            <p style="margin: 0; color: #666; font-size: 0.875rem;">Configure global IMAP settings for email polling and autodiscovery.</p>
+        <div style="margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
+            <div>
+                <h3 style="margin: 0 0 0.5rem 0; font-size: 1.25rem; font-weight: 600;">Team-Postfächer</h3>
+                <p style="margin: 0; color: var(--text-muted, #666); font-size: 0.875rem; max-width: 60ch;">
+                    Jedes Postfach wird vom Webcron abgerufen; Antworten gehen von der Adresse des Postfachs raus.
+                    Ohne zugeordnete Nutzer sieht jeder das Postfach, sonst nur die ausgewählten Nutzer (Admins sehen immer alles).
+                </p>
+            </div>
+            <button type="button" id="mailbox-add-btn" class="c-button c-button--primary">+ Postfach hinzufügen</button>
         </div>
-        
-        <!-- Info Box -->
-        <div style="background: #E3F2FD; border-left: 4px solid #2196F3; padding: 1rem; border-radius: 4px; margin-bottom: 1.5rem;">
-            <div style="display: flex; align-items: flex-start; gap: 0.75rem;">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="#1976D2" style="flex-shrink: 0; margin-top: 2px;">
-                    <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/>
-                </svg>
+
+        <div id="mailbox-alert" style="margin-bottom: 1rem;"></div>
+
+        <div style="background: var(--surface, white); border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 1.5rem; overflow-x: auto;">
+            <table class="c-table" style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="text-align: left; border-bottom: 1px solid var(--border-color, #eee);">
+                        <th style="padding: 0.75rem 1rem;">Postfach</th>
+                        <th style="padding: 0.75rem 1rem;">Anmeldung</th>
+                        <th style="padding: 0.75rem 1rem;">Sichtbar für</th>
+                        <th style="padding: 0.75rem 1rem;">Letzter Abruf</th>
+                        <th style="padding: 0.75rem 1rem; text-align: right;">Aktionen</th>
+                    </tr>
+                </thead>
+                <tbody id="mailbox-table-body">
+                    <tr><td colspan="5" style="padding: 2rem; text-align: center; color: #666;">Lade …</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- OAuth2 app registration -->
+        <details id="mailbox-oauth-section" style="background: var(--surface, white); border-radius: 12px; padding: 1rem 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 1.5rem;">
+            <summary style="cursor: pointer; font-weight: 600;">Microsoft 365 und Google (OAuth2) einrichten</summary>
+            <p style="color: var(--text-muted, #666); font-size: 0.875rem; margin: 1rem 0;">
+                Microsoft 365 und Google Workspace erlauben keine Anmeldung per Passwort mehr. Dafür wird einmalig eine App beim Anbieter
+                registriert (Anleitung in <code>docs/installation.md</code>, Abschnitt „Microsoft 365 / Google“). Als Weiterleitungs-URI
+                (Redirect URI) dort eintragen:
+            </p>
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 1.25rem;">
+                <input type="text" id="oauth-redirect-uri" class="c-input" readonly style="font-family: monospace;">
+                <button type="button" class="c-button c-button--secondary" id="oauth-redirect-copy">Kopieren</button>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem;">
                 <div>
-                    <strong style="color: #1565C0;">About IMAP Configuration</strong>
-                    <p style="margin: 0.5rem 0 0 0; color: #1976D2; font-size: 0.875rem;">
-                        The global IMAP account is used for polling the shared team inbox. Emails received here are processed, 
-                        threaded, and made available to all team members. Use autodiscover for quick setup or configure manually.
-                    </p>
+                    <h4 style="margin: 0 0 0.75rem 0;">Microsoft 365</h4>
+                    <div class="c-input-group" style="margin-bottom: 0.75rem;">
+                        <label for="oauth-ms-client-id">Anwendungs-ID (Client-ID)</label>
+                        <input type="text" id="oauth-ms-client-id" class="c-input" autocomplete="off">
+                    </div>
+                    <div class="c-input-group" style="margin-bottom: 0.75rem;">
+                        <label for="oauth-ms-secret">Geheimer Clientschlüssel (Wert)</label>
+                        <input type="password" id="oauth-ms-secret" class="c-input" autocomplete="new-password" placeholder="leer lassen = unverändert">
+                    </div>
+                    <div class="c-input-group">
+                        <label for="oauth-ms-tenant">Verzeichnis-ID (Tenant)</label>
+                        <input type="text" id="oauth-ms-tenant" class="c-input" placeholder="common">
+                        <small style="color: #666;">„common“ passt meistens; bei Einschränkung auf eine Organisation deren Tenant-ID.</small>
+                    </div>
+                </div>
+                <div>
+                    <h4 style="margin: 0 0 0.75rem 0;">Google</h4>
+                    <div class="c-input-group" style="margin-bottom: 0.75rem;">
+                        <label for="oauth-google-client-id">Client-ID</label>
+                        <input type="text" id="oauth-google-client-id" class="c-input" autocomplete="off">
+                    </div>
+                    <div class="c-input-group">
+                        <label for="oauth-google-secret">Clientschlüssel</label>
+                        <input type="password" id="oauth-google-secret" class="c-input" autocomplete="new-password" placeholder="leer lassen = unverändert">
+                    </div>
                 </div>
             </div>
-        </div>
-        
-        <!-- Alert Container -->
-        <div id="imap-config-alert" style="margin-bottom: 1rem;"></div>
-        
-        <!-- Main Configuration Panel -->
-        <div style="background: white; border-radius: 12px; padding: 2rem; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 1.5rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
-                <h4 style="margin: 0; display: flex; align-items: center; gap: 0.5rem;">
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"/>
-                    </svg>
-                    Server Configuration
-                </h4>
-                <button type="button" id="imap-autodiscover-btn" class="c-button c-button--secondary" style="font-size: 0.875rem;">
-                    <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" style="margin-right: 0.25rem;">
-                        <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/>
-                    </svg>
-                    Auto-discover
-                </button>
+            <div style="margin-top: 1.25rem; text-align: right;">
+                <button type="button" class="c-button c-button--primary" id="oauth-config-save">App-Daten speichern</button>
             </div>
-            
-            <form id="imap-config-form">
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
-                    <!-- Left Column -->
-                    <div>
-                        <div class="c-input-group" style="margin-bottom: 1rem;">
-                            <label for="imap-host">IMAP Host <span style="color: #f44336;">*</span></label>
-                            <input type="text" id="imap-host" name="host" class="c-input" placeholder="imap.example.com" required>
-                            <small style="color: #666;">IMAP server hostname (e.g., imap.gmail.com)</small>
+        </details>
+
+        <!-- Edit modal -->
+        <div class="c-modal" id="mailbox-modal">
+            <div class="c-modal__content" style="max-width: 640px;">
+                <div class="c-modal__header">
+                    <h2 id="mailbox-modal-title">Postfach</h2>
+                    <button class="c-modal__close" id="mailbox-modal-close" aria-label="Schließen">&times;</button>
+                </div>
+                <div class="c-modal__body">
+                    <div id="mailbox-modal-alert"></div>
+                    <input type="hidden" id="mb-id">
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <div class="c-input-group">
+                            <label for="mb-email">E-Mail-Adresse <span style="color: #f44336;">*</span></label>
+                            <input type="email" id="mb-email" class="c-input" placeholder="info@verein.de">
                         </div>
-                        
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-                            <div class="c-input-group" style="margin-bottom: 1rem;">
-                                <label for="imap-port">Port <span style="color: #f44336;">*</span></label>
-                                <input type="number" id="imap-port" name="port" class="c-input" value="993" placeholder="993" required>
+                        <div class="c-input-group">
+                            <label for="mb-name">Anzeigename</label>
+                            <input type="text" id="mb-name" class="c-input" placeholder="z. B. Info oder Kasse">
+                        </div>
+                    </div>
+
+                    <div class="c-input-group" style="margin-top: 1rem;">
+                        <label for="mb-auth">Anmeldung</label>
+                        <select id="mb-auth" class="c-input">
+                            <option value="password">Passwort (IMAP/SMTP)</option>
+                            <option value="microsoft">Microsoft 365 (OAuth2)</option>
+                            <option value="google">Google Workspace / Gmail (OAuth2)</option>
+                        </select>
+                        <small id="mb-auth-hint" style="color: #666;"></small>
+                    </div>
+
+                    <div id="mb-password-fields">
+                        <h4 style="margin: 1.25rem 0 0.5rem 0; display: flex; justify-content: space-between; align-items: center;">
+                            Posteingang (IMAP)
+                            <button type="button" class="c-button c-button--secondary c-button--sm" id="mb-autodiscover">Server automatisch finden</button>
+                        </h4>
+                        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.75rem;">
+                            <div class="c-input-group">
+                                <label for="mb-imap-host">Server</label>
+                                <input type="text" id="mb-imap-host" class="c-input" placeholder="imap.example.org">
                             </div>
-                            <div class="c-input-group" style="margin-bottom: 1rem;">
-                                <label for="imap-encryption">Encryption</label>
-                                <select id="imap-encryption" name="encryption" class="c-input">
-                                    <option value="ssl">SSL/TLS (Port 993)</option>
-                                    <option value="tls">STARTTLS (Port 143)</option>
-                                    <option value="none">None (Not Recommended)</option>
+                            <div class="c-input-group">
+                                <label for="mb-imap-port">Port</label>
+                                <input type="number" id="mb-imap-port" class="c-input" value="993">
+                            </div>
+                            <div class="c-input-group">
+                                <label for="mb-imap-encryption">Verschlüsselung</label>
+                                <select id="mb-imap-encryption" class="c-input">
+                                    <option value="ssl">SSL/TLS</option>
+                                    <option value="tls">STARTTLS</option>
+                                    <option value="none">keine</option>
                                 </select>
                             </div>
                         </div>
-                        
-                        <div class="c-input-group" style="margin-bottom: 1rem;">
-                            <label for="imap-inbox-folder">Inbox Folder</label>
-                            <input type="text" id="imap-inbox-folder" name="inbox_folder" class="c-input" value="INBOX" placeholder="INBOX">
-                            <small style="color: #666;">Folder to monitor for new emails</small>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.75rem;">
+                            <div class="c-input-group">
+                                <label for="mb-imap-username">Benutzername</label>
+                                <input type="text" id="mb-imap-username" class="c-input" placeholder="meist die E-Mail-Adresse" autocomplete="off">
+                            </div>
+                            <div class="c-input-group">
+                                <label for="mb-imap-password">Passwort</label>
+                                <input type="password" id="mb-imap-password" class="c-input" autocomplete="new-password">
+                            </div>
                         </div>
-                    </div>
-                    
-                    <!-- Right Column -->
-                    <div>
-                        <div class="c-input-group" style="margin-bottom: 1rem;">
-                            <label for="imap-username">Username <span style="color: #f44336;">*</span></label>
-                            <input type="text" id="imap-username" name="username" class="c-input" placeholder="user@example.com" required>
-                            <small style="color: #666;">Usually your full email address</small>
-                        </div>
-                        
-                        <div class="c-input-group" style="margin-bottom: 1rem;">
-                            <label for="imap-password">Password <span style="color: #f44336;">*</span></label>
-                            <input type="password" id="imap-password" name="password" class="c-input" placeholder="Enter password or leave empty to keep current">
-                            <small style="color: #666;">Leave empty to keep existing password</small>
-                        </div>
-                        
-                        <div class="c-input-group" style="margin-bottom: 1rem;">
-                            <label>
-                                <input type="checkbox" id="imap-validate-cert" name="validate_cert" checked>
-                                Validate SSL Certificate
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.75rem; align-items: end;">
+                            <div class="c-input-group">
+                                <label for="mb-folder">Ordner</label>
+                                <input type="text" id="mb-folder" class="c-input" value="INBOX">
+                            </div>
+                            <label style="padding-bottom: 0.5rem;">
+                                <input type="checkbox" id="mb-validate-cert" checked>
+                                Zertifikat prüfen
                             </label>
-                            <small style="color: #666; display: block; margin-top: 0.25rem;">Disable only for self-signed certificates</small>
                         </div>
+
+                        <h4 style="margin: 1.25rem 0 0.25rem 0;">Versand (SMTP)</h4>
+                        <small style="color: #666; display: block; margin-bottom: 0.5rem;">Leer lassen = Server aus Admin &gt; SMTP, Absender ist trotzdem die Adresse dieses Postfachs.</small>
+                        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.75rem;">
+                            <div class="c-input-group">
+                                <label for="mb-smtp-host">Server</label>
+                                <input type="text" id="mb-smtp-host" class="c-input" placeholder="smtp.example.org">
+                            </div>
+                            <div class="c-input-group">
+                                <label for="mb-smtp-port">Port</label>
+                                <input type="number" id="mb-smtp-port" class="c-input" value="587">
+                            </div>
+                            <div class="c-input-group">
+                                <label for="mb-smtp-encryption">Verschlüsselung</label>
+                                <select id="mb-smtp-encryption" class="c-input">
+                                    <option value="tls">STARTTLS</option>
+                                    <option value="ssl">SSL/TLS</option>
+                                    <option value="none">keine</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.75rem;">
+                            <div class="c-input-group">
+                                <label for="mb-smtp-username">Benutzername</label>
+                                <input type="text" id="mb-smtp-username" class="c-input" autocomplete="off">
+                            </div>
+                            <div class="c-input-group">
+                                <label for="mb-smtp-password">Passwort</label>
+                                <input type="password" id="mb-smtp-password" class="c-input" autocomplete="new-password">
+                            </div>
+                        </div>
+                        <label style="display: block; margin-top: 0.75rem;">
+                            <input type="checkbox" id="mb-save-sent" checked>
+                            Gesendete Mails im Ordner „Gesendet“ des Postfachs ablegen
+                        </label>
+                        <small style="color: #666;" id="mb-sent-folder-hint"></small>
                     </div>
-                </div>
-                
-                <div style="border-top: 1px solid #eee; margin-top: 1.5rem; padding-top: 1.5rem; display: flex; justify-content: space-between; align-items: center;">
-                    <button type="button" id="imap-test-btn" class="c-button c-button--secondary">
-                        <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" style="margin-right: 0.25rem;">
-                            <path fill-rule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-                        </svg>
-                        Test Connection
-                    </button>
-                    <button type="submit" id="imap-save-btn" class="c-button c-button--primary">
-                        <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" style="margin-right: 0.25rem;">
-                            <path d="M7.707 10.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V6h5a2 2 0 012 2v7a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h5v5.586l-1.293-1.293zM9 4a1 1 0 012 0v2H9V4z"/>
-                        </svg>
-                        Save Configuration
-                    </button>
-                </div>
-            </form>
-        </div>
-        
-        <!-- Test Results Panel -->
-        <div id="imap-test-results" style="display: none; background: white; border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 1.5rem;">
-            <h4 style="margin: 0 0 1rem 0; display: flex; align-items: center; gap: 0.5rem;">
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-                </svg>
-                Connection Test Results
-            </h4>
-            <div id="imap-test-content"></div>
-        </div>
-        
-        <!-- Autodiscover Modal -->
-        <div class="c-modal" id="imap-autodiscover-modal">
-            <div class="c-modal__content" style="max-width: 500px;">
-                <div class="c-modal__header">
-                    <h2>Auto-discover IMAP Settings</h2>
-                    <button class="c-modal__close" id="imap-autodiscover-close">&times;</button>
-                </div>
-                <div class="c-modal__body">
-                    <p style="color: #666; margin-bottom: 1.5rem;">Enter your email address to automatically detect IMAP server settings.</p>
-                    <div class="c-input-group">
-                        <label for="imap-autodiscover-email">Email Address</label>
-                        <input type="email" id="imap-autodiscover-email" class="c-input" placeholder="user@example.com" required>
-                    </div>
-                    <div id="imap-autodiscover-result" style="margin-top: 1rem;"></div>
+
+                    <h4 style="margin: 1.25rem 0 0.25rem 0;">Sichtbar für</h4>
+                    <small style="color: #666; display: block; margin-bottom: 0.5rem;">Niemand ausgewählt = alle Nutzer. Admins sehen immer alle Postfächer.</small>
+                    <div id="mb-members" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.25rem 1rem; max-height: 180px; overflow-y: auto;"></div>
+
+                    <label style="display: block; margin-top: 1rem;">
+                        <input type="checkbox" id="mb-active" checked>
+                        Aktiv (wird abgerufen)
+                    </label>
                 </div>
                 <div class="c-modal__footer">
-                    <button type="button" class="c-button c-button--secondary" id="imap-autodiscover-cancel">Cancel</button>
-                    <button type="button" class="c-button c-button--primary" id="imap-autodiscover-submit">
-                        <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" style="margin-right: 0.25rem;">
-                            <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/>
-                        </svg>
-                        Discover
-                    </button>
+                    <button type="button" class="c-button c-button--secondary" id="mailbox-modal-cancel">Abbrechen</button>
+                    <button type="button" class="c-button c-button--primary" id="mailbox-modal-save">Speichern</button>
                 </div>
             </div>
         </div>
         <?php
     },
-    
-    // JavaScript initialization
-    'script' => function() {
+
+    'script' => function () {
         ?>
-        // IMAP Module State
-        const ImapModule = {
-            currentConfig: null,
-            
+        const MailboxModule = {
+            mailboxes: [],
+            users: [],
+            oauth: {},
+
             init() {
-                console.log('[IMAP] Initializing module...');
-                this.loadConfig();
-                this.bindEvents();
+                document.getElementById('mailbox-add-btn')?.addEventListener('click', () => this.openModal(null));
+                document.getElementById('mailbox-modal-close')?.addEventListener('click', () => this.closeModal());
+                document.getElementById('mailbox-modal-cancel')?.addEventListener('click', () => this.closeModal());
+                document.getElementById('mailbox-modal-save')?.addEventListener('click', () => this.save());
+                document.getElementById('mb-auth')?.addEventListener('change', () => this.updateAuthFields());
+                document.getElementById('mb-autodiscover')?.addEventListener('click', () => this.autodiscover());
+                document.getElementById('oauth-config-save')?.addEventListener('click', () => this.saveOAuthConfig());
+                document.getElementById('oauth-redirect-copy')?.addEventListener('click', () => {
+                    const input = document.getElementById('oauth-redirect-uri');
+                    input.select();
+                    navigator.clipboard?.writeText(input.value);
+                });
+                document.getElementById('mb-imap-encryption')?.addEventListener('change', (e) => {
+                    document.getElementById('mb-imap-port').value = e.target.value === 'ssl' ? 993 : 143;
+                });
+                document.getElementById('mailbox-table-body')?.addEventListener('click', (e) => {
+                    const btn = e.target.closest('button[data-action]');
+                    if (btn) this.action(btn.dataset.action, parseInt(btn.dataset.id, 10));
+                });
+
+                // Back from Microsoft/Google sign-in
+                const params = new URLSearchParams(location.search);
+                if (params.has('oauth_connected')) {
+                    this.alert('mailbox-alert', 'Verbunden: ' + params.get('oauth_connected'), 'success');
+                } else if (params.has('oauth_error')) {
+                    this.alert('mailbox-alert', params.get('oauth_error'), 'error');
+                }
+                if (params.has('oauth_connected') || params.has('oauth_error')) {
+                    history.replaceState(null, '', location.pathname + '#imap');
+                }
+
+                this.load();
             },
-            
-            bindEvents() {
-                // Form submission
-                const form = document.getElementById('imap-config-form');
-                if (form) {
-                    form.addEventListener('submit', (e) => {
-                        e.preventDefault();
-                        this.saveConfig();
-                    });
-                }
-                
-                // Test connection button
-                const testBtn = document.getElementById('imap-test-btn');
-                if (testBtn) {
-                    testBtn.addEventListener('click', () => this.testConnection());
-                }
-                
-                // Autodiscover button
-                const autodiscoverBtn = document.getElementById('imap-autodiscover-btn');
-                if (autodiscoverBtn) {
-                    autodiscoverBtn.addEventListener('click', () => this.openAutodiscoverModal());
-                }
-                
-                // Autodiscover modal events
-                const autodiscoverSubmit = document.getElementById('imap-autodiscover-submit');
-                if (autodiscoverSubmit) {
-                    autodiscoverSubmit.addEventListener('click', () => this.runAutodiscover());
-                }
-                
-                const autodiscoverClose = document.getElementById('imap-autodiscover-close');
-                const autodiscoverCancel = document.getElementById('imap-autodiscover-cancel');
-                if (autodiscoverClose) autodiscoverClose.addEventListener('click', () => this.closeAutodiscoverModal());
-                if (autodiscoverCancel) autodiscoverCancel.addEventListener('click', () => this.closeAutodiscoverModal());
-                
-                // Port auto-update based on encryption
-                const encryptionSelect = document.getElementById('imap-encryption');
-                if (encryptionSelect) {
-                    encryptionSelect.addEventListener('change', (e) => {
-                        const portInput = document.getElementById('imap-port');
-                        if (e.target.value === 'ssl') portInput.value = 993;
-                        else if (e.target.value === 'tls') portInput.value = 143;
-                    });
-                }
-            },
-            
-            async loadConfig() {
+
+            async load() {
                 try {
-                    const response = await fetch('/api/admin/settings/imap');
-                    const data = await response.json();
-                    
-                    if (data.success && data.data) {
-                        this.currentConfig = data.data;
-                        this.populateForm(data.data);
-                        this.updateCardStatus(data.data);
-                    }
+                    const [mbRes, userRes] = await Promise.all([
+                        fetch('/api/admin/mailboxes'),
+                        fetch('/api/users?limit=500')
+                    ]);
+                    const mb = await mbRes.json();
+                    const users = await userRes.json();
+                    if (!mb.success) throw new Error(mb.error || 'Laden fehlgeschlagen');
+                    this.mailboxes = mb.data || [];
+                    this.oauth = mb.oauth || {};
+                    this.users = users.data || [];
+                    document.getElementById('oauth-redirect-uri').value = mb.oauth_redirect_uri || '';
+                    this.renderOAuthConfig();
+                    this.render();
                 } catch (error) {
-                    console.error('[IMAP] Failed to load config:', error);
+                    this.alert('mailbox-alert', error.message, 'error');
                 }
             },
-            
-            populateForm(config) {
-                if (config.host) document.getElementById('imap-host').value = config.host;
-                if (config.port) document.getElementById('imap-port').value = config.port;
-                if (config.encryption) document.getElementById('imap-encryption').value = config.encryption;
-                if (config.username) document.getElementById('imap-username').value = config.username;
-                if (config.inbox_folder) document.getElementById('imap-inbox-folder').value = config.inbox_folder;
-                
-                document.getElementById('imap-password').placeholder = config.has_password
-                    ? 'Leave empty to keep the stored password' : 'Password';
-                const validateCert = document.getElementById('imap-validate-cert');
-                if (validateCert && config.validate_cert !== undefined) {
-                    validateCert.checked = config.validate_cert;
-                }
-            },
-            
-            updateCardStatus(config) {
+
+            render() {
+                const tbody = document.getElementById('mailbox-table-body');
+                const count = document.getElementById('imap-mailbox-count');
                 const badge = document.getElementById('imap-status-badge');
-                const info = document.getElementById('imap-configured-info');
-                
-                if (config.configured) {
-                    badge.className = 'c-status-badge c-status-badge--success';
-                    badge.innerHTML = '<span class="status-dot"></span>Configured';
-                    info.style.display = 'block';
-                    document.getElementById('imap-configured-host').textContent = config.host || '—';
-                    document.getElementById('imap-configured-user').textContent = config.username || '—';
-                    document.getElementById('imap-configured-sync').textContent = config.last_sync_at
-                        ? new Date(config.last_sync_at).toLocaleString() : '—';
-                    const errorBox = document.getElementById('imap-configured-error');
-                    errorBox.textContent = config.last_error ? 'Last error: ' + config.last_error : '';
-                    errorBox.style.display = config.last_error ? 'block' : 'none';
+                if (count) count.textContent = this.mailboxes.length;
+                if (badge) {
+                    const problems = this.mailboxes.filter(m => m.last_error || (m.auth_type === 'oauth' && !m.oauth_connected));
+                    const ok = this.mailboxes.length > 0 && problems.length === 0;
+                    badge.className = 'c-status-badge ' + (ok ? 'c-status-badge--success' : 'c-status-badge--warning');
+                    badge.innerHTML = '<span class="status-dot"></span>' + (this.mailboxes.length === 0 ? 'Nicht eingerichtet' : (ok ? 'Eingerichtet' : 'Prüfen'));
+                }
+
+                if (this.mailboxes.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="padding: 2rem; text-align: center; color: #666;">Noch kein Team-Postfach. Mit „Postfach hinzufügen“ anlegen.</td></tr>';
+                    return;
+                }
+
+                const esc = (s) => this.escape(s);
+                tbody.innerHTML = this.mailboxes.map(m => {
+                    let auth = 'Passwort';
+                    if (m.auth_type === 'oauth') {
+                        const name = m.oauth_provider === 'google' ? 'Google' : 'Microsoft 365';
+                        auth = m.oauth_connected
+                            ? `${name} <span style="color:#2E7D32;">✓ verbunden</span>`
+                            : `${name} <span style="color:#C62828;">nicht verbunden</span>`;
+                    }
+                    const members = m.user_ids.length === 0
+                        ? 'Alle Nutzer'
+                        : m.user_ids.map(id => (this.users.find(u => u.id === id) || {}).name || ('#' + id)).map(esc).join(', ');
+                    const sync = m.last_sync_at ? new Date(m.last_sync_at).toLocaleString() : '–';
+                    const error = m.last_error ? `<div style="color:#C62828; font-size: 0.8rem; max-width: 40ch;">${esc(m.last_error)}</div>` : '';
+                    const connect = m.auth_type === 'oauth'
+                        ? `<button class="c-button c-button--primary c-button--sm" data-action="connect" data-id="${m.id}">${m.oauth_connected ? 'Neu verbinden' : 'Verbinden'}</button>`
+                        : '';
+                    return `
+                        <tr style="border-bottom: 1px solid var(--border-color, #eee); ${m.is_active ? '' : 'opacity: 0.6;'}">
+                            <td style="padding: 0.75rem 1rem;"><strong>${esc(m.name || m.email)}</strong>${m.name ? `<div style="color:#666; font-size:0.8rem;">${esc(m.email)}</div>` : ''}${m.is_active ? '' : '<div style="font-size:0.8rem;">deaktiviert</div>'}</td>
+                            <td style="padding: 0.75rem 1rem;">${auth}</td>
+                            <td style="padding: 0.75rem 1rem;">${members}</td>
+                            <td style="padding: 0.75rem 1rem;">${sync}${error}</td>
+                            <td style="padding: 0.75rem 1rem; text-align: right; white-space: nowrap;">
+                                ${connect}
+                                <button class="c-button c-button--secondary c-button--sm" data-action="test" data-id="${m.id}">Testen</button>
+                                <button class="c-button c-button--secondary c-button--sm" data-action="edit" data-id="${m.id}">Bearbeiten</button>
+                                <button class="c-button c-button--secondary c-button--sm" data-action="delete" data-id="${m.id}" aria-label="Löschen">✕</button>
+                            </td>
+                        </tr>`;
+                }).join('');
+            },
+
+            renderOAuthConfig() {
+                const ms = this.oauth.microsoft || {};
+                const g = this.oauth.google || {};
+                document.getElementById('oauth-ms-client-id').value = ms.client_id || '';
+                document.getElementById('oauth-ms-tenant').value = ms.tenant || 'common';
+                document.getElementById('oauth-ms-secret').placeholder = ms.has_secret ? 'gespeichert, leer lassen = unverändert' : '';
+                document.getElementById('oauth-google-client-id').value = g.client_id || '';
+                document.getElementById('oauth-google-secret').placeholder = g.has_secret ? 'gespeichert, leer lassen = unverändert' : '';
+                if (this.mailboxes.some(m => m.auth_type === 'oauth') && !(ms.configured || g.configured)) {
+                    document.getElementById('mailbox-oauth-section').open = true;
+                }
+            },
+
+            async saveOAuthConfig() {
+                const body = {
+                    microsoft: {
+                        client_id: document.getElementById('oauth-ms-client-id').value,
+                        client_secret: document.getElementById('oauth-ms-secret').value,
+                        tenant: document.getElementById('oauth-ms-tenant').value
+                    },
+                    google: {
+                        client_id: document.getElementById('oauth-google-client-id').value,
+                        client_secret: document.getElementById('oauth-google-secret').value
+                    }
+                };
+                const res = await fetch('/api/admin/mailboxes/oauth-config', {
+                    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+                });
+                const data = await res.json();
+                if (data.success) {
+                    this.oauth = data.data;
+                    document.getElementById('oauth-ms-secret').value = '';
+                    document.getElementById('oauth-google-secret').value = '';
+                    this.renderOAuthConfig();
+                    this.alert('mailbox-alert', 'App-Daten gespeichert', 'success');
                 } else {
-                    badge.className = 'c-status-badge c-status-badge--warning';
-                    badge.innerHTML = '<span class="status-dot"></span>Not Configured';
-                    info.style.display = 'none';
+                    this.alert('mailbox-alert', data.error || 'Speichern fehlgeschlagen', 'error');
                 }
             },
-            
-            async saveConfig() {
-                const saveBtn = document.getElementById('imap-save-btn');
-                saveBtn.disabled = true;
-                saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Saving...';
-                
-                try {
-                    const formData = {
-                        host: document.getElementById('imap-host').value,
-                        port: parseInt(document.getElementById('imap-port').value),
-                        encryption: document.getElementById('imap-encryption').value,
-                        username: document.getElementById('imap-username').value,
-                        inbox_folder: document.getElementById('imap-inbox-folder').value,
-                        validate_cert: document.getElementById('imap-validate-cert').checked
-                    };
-                    
-                    // Only include password if it was entered
-                    const password = document.getElementById('imap-password').value;
-                    if (password) {
-                        formData.password = password;
-                    }
-                    
-                    const response = await fetch('/api/admin/settings/imap', {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(formData)
-                    });
-                    
-                    const data = await response.json();
-                    
+
+            async action(action, id) {
+                const m = this.mailboxes.find(x => x.id === id);
+                if (!m) return;
+                if (action === 'edit') return this.openModal(m);
+                if (action === 'connect') {
+                    location.href = `/api/admin/mailboxes/${id}/oauth/start`;
+                    return;
+                }
+                if (action === 'test') {
+                    this.alert('mailbox-alert', `Teste ${m.email} …`, 'info');
+                    const res = await fetch(`/api/admin/mailboxes/${id}/test`, { method: 'POST' });
+                    const data = await res.json();
+                    this.alert('mailbox-alert', data.success
+                        ? `${m.email}: Verbindung erfolgreich (${(data.data || []).length} Ordner)`
+                        : `${m.email}: ${data.message || data.error}`, data.success ? 'success' : 'error');
+                    return;
+                }
+                if (action === 'delete') {
+                    if (!confirm(`Postfach ${m.email} löschen?`)) return;
+                    const res = await fetch(`/api/admin/mailboxes/${id}`, { method: 'DELETE' });
+                    const data = await res.json();
                     if (data.success) {
-                        this.showAlert('imap-config-alert', 'IMAP configuration saved successfully!', 'success');
-                        this.currentConfig = data.data;
-                        this.updateCardStatus(data.data);
-                        document.getElementById('imap-password').value = '';
+                        this.alert('mailbox-alert', 'Postfach gelöscht', 'success');
+                        this.load();
                     } else {
-                        this.showAlert('imap-config-alert', data.error || 'Failed to save configuration', 'error');
+                        this.alert('mailbox-alert', data.error || 'Löschen fehlgeschlagen', 'error');
                     }
-                } catch (error) {
-                    console.error('[IMAP] Save failed:', error);
-                    this.showAlert('imap-config-alert', 'Failed to save configuration: ' + error.message, 'error');
-                } finally {
-                    saveBtn.disabled = false;
-                    saveBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" style="margin-right: 0.25rem;"><path d="M7.707 10.293a1 1 0 10-1.414 1.414l3 3a1 1 0 001.414 0l3-3a1 1 0 00-1.414-1.414L11 11.586V6h5a2 2 0 012 2v7a2 2 0 01-2 2H4a2 2 0 01-2-2V8a2 2 0 012-2h5v5.586l-1.293-1.293zM9 4a1 1 0 012 0v2H9V4z"/></svg> Save Configuration';
                 }
             },
-            
-            async testConnection() {
-                const testBtn = document.getElementById('imap-test-btn');
-                testBtn.disabled = true;
-                testBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Testing...';
-                
-                const resultsPanel = document.getElementById('imap-test-results');
-                const resultsContent = document.getElementById('imap-test-content');
-                
+
+            openModal(m) {
+                const set = (id, v) => { document.getElementById(id).value = v ?? ''; };
+                document.getElementById('mailbox-modal-title').textContent = m ? 'Postfach bearbeiten' : 'Postfach hinzufügen';
+                document.getElementById('mailbox-modal-alert').innerHTML = '';
+                set('mb-id', m ? m.id : '');
+                set('mb-email', m?.email);
+                set('mb-name', m?.name);
+                set('mb-auth', m ? (m.auth_type === 'oauth' ? m.oauth_provider : 'password') : 'password');
+                set('mb-imap-host', m?.auth_type === 'oauth' ? '' : m?.imap_host);
+                set('mb-imap-port', m?.imap_port || 993);
+                set('mb-imap-encryption', m?.imap_encryption || 'ssl');
+                set('mb-imap-username', m?.auth_type === 'oauth' ? '' : m?.imap_username);
+                set('mb-imap-password', '');
+                document.getElementById('mb-imap-password').placeholder = m?.has_password ? 'gespeichert, leer lassen = unverändert' : '';
+                set('mb-folder', m?.inbox_folder || 'INBOX');
+                document.getElementById('mb-validate-cert').checked = m ? m.validate_cert : true;
+                set('mb-smtp-host', m?.smtp_host);
+                set('mb-smtp-port', m?.smtp_port || 587);
+                set('mb-smtp-encryption', m?.smtp_encryption || 'tls');
+                set('mb-smtp-username', m?.smtp_username);
+                set('mb-smtp-password', '');
+                document.getElementById('mb-smtp-password').placeholder = m?.has_smtp_password ? 'gespeichert, leer lassen = unverändert' : '';
+                document.getElementById('mb-active').checked = m ? m.is_active : true;
+                document.getElementById('mb-save-sent').checked = m ? m.save_to_sent : true;
+                document.getElementById('mb-sent-folder-hint').textContent = m?.sent_folder ? `Erkannter Ordner: ${m.sent_folder}` : '';
+
+                const selected = new Set(m ? m.user_ids : []);
+                document.getElementById('mb-members').innerHTML = this.users
+                    .filter(u => u.role !== 'admin')
+                    .map(u => `<label><input type="checkbox" value="${u.id}" ${selected.has(u.id) ? 'checked' : ''}> ${this.escape(u.name || u.email)}</label>`)
+                    .join('') || '<small style="color:#666;">Keine Nutzer außer Admins.</small>';
+
+                this.updateAuthFields();
+                document.getElementById('mailbox-modal').classList.add('show');
+            },
+
+            closeModal() {
+                document.getElementById('mailbox-modal').classList.remove('show');
+            },
+
+            updateAuthFields() {
+                const auth = document.getElementById('mb-auth').value;
+                const hint = document.getElementById('mb-auth-hint');
+                document.getElementById('mb-password-fields').style.display = auth === 'password' ? '' : 'none';
+                const provider = this.oauth[auth];
+                if (auth === 'password') {
+                    hint.textContent = '';
+                } else if (!(provider && provider.configured)) {
+                    hint.textContent = 'Zuerst unten unter „Microsoft 365 und Google (OAuth2) einrichten“ die App-Daten eintragen.';
+                } else {
+                    hint.textContent = 'Nach dem Speichern auf „Verbinden“ klicken und mit diesem Postfach anmelden. Gesendete Mails legt der Anbieter selbst im Gesendet-Ordner ab.';
+                }
+            },
+
+            async autodiscover() {
+                const email = document.getElementById('mb-email').value;
+                if (!email) {
+                    this.alert('mailbox-modal-alert', 'Bitte zuerst die E-Mail-Adresse eingeben', 'error');
+                    return;
+                }
+                this.alert('mailbox-modal-alert', 'Suche Server …', 'info');
                 try {
-                    const formData = {
-                        host: document.getElementById('imap-host').value,
-                        port: parseInt(document.getElementById('imap-port').value),
-                        encryption: document.getElementById('imap-encryption').value,
-                        username: document.getElementById('imap-username').value,
-                        validate_cert: document.getElementById('imap-validate-cert').checked
-                    };
-                    
-                    // Include password if entered, otherwise use stored
-                    const password = document.getElementById('imap-password').value;
-                    if (password) {
-                        formData.password = password;
-                    }
-                    
-                    const response = await fetch('/api/admin/settings/imap/test', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(formData)
+                    const res = await fetch('/api/admin/settings/imap/autodiscover', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email })
                     });
-                    
-                    const data = await response.json();
-                    
-                    resultsPanel.style.display = 'block';
-                    
-                    if (data.success) {
-                        let foldersHtml = '';
-                        if (data.data && data.data.length > 0) {
-                            foldersHtml = '<div style="margin-top: 1rem;"><strong>Available Folders:</strong><ul style="margin: 0.5rem 0 0 1.5rem;">';
-                            data.data.forEach(folder => {
-                                foldersHtml += `<li>${this.escapeHtml(folder)}</li>`;
-                            });
-                            foldersHtml += '</ul></div>';
-                        }
-                        
-                        resultsContent.innerHTML = `
-                            <div style="background: #E8F5E9; border: 1px solid #4CAF50; border-radius: 8px; padding: 1rem;">
-                                <div style="display: flex; align-items: center; gap: 0.5rem; color: #2E7D32;">
-                                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-                                    </svg>
-                                    <strong>Connection Successful!</strong>
-                                </div>
-                                <p style="margin: 0.5rem 0 0 0; color: #2E7D32;">${this.escapeHtml(data.message || 'Connected to IMAP server')}</p>
-                                ${foldersHtml}
-                            </div>
-                        `;
+                    const data = await res.json();
+                    const cfg = data.config || data.data;
+                    if (data.success && cfg && cfg.host) {
+                        document.getElementById('mb-imap-host').value = cfg.host;
+                        document.getElementById('mb-imap-port').value = cfg.port || 993;
+                        if (cfg.encryption) document.getElementById('mb-imap-encryption').value = cfg.encryption;
+                        if (!document.getElementById('mb-imap-username').value) document.getElementById('mb-imap-username').value = email;
+                        this.alert('mailbox-modal-alert', 'Gefunden: ' + cfg.host, 'success');
                     } else {
-                        resultsContent.innerHTML = `
-                            <div style="background: #FFEBEE; border: 1px solid #f44336; border-radius: 8px; padding: 1rem;">
-                                <div style="display: flex; align-items: center; gap: 0.5rem; color: #c62828;">
-                                    <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
-                                    </svg>
-                                    <strong>Connection Failed</strong>
-                                </div>
-                                <p style="margin: 0.5rem 0 0 0; color: #c62828;">${this.escapeHtml(data.error || 'Could not connect to IMAP server')}</p>
-                            </div>
-                        `;
+                        this.alert('mailbox-modal-alert', 'Nicht gefunden, bitte von Hand eintragen', 'error');
                     }
-                } catch (error) {
-                    console.error('[IMAP] Test failed:', error);
-                    resultsPanel.style.display = 'block';
-                    resultsContent.innerHTML = `
-                        <div style="background: #FFEBEE; border: 1px solid #f44336; border-radius: 8px; padding: 1rem;">
-                            <div style="display: flex; align-items: center; gap: 0.5rem; color: #c62828;">
-                                <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
-                                </svg>
-                                <strong>Connection Test Error</strong>
-                            </div>
-                            <p style="margin: 0.5rem 0 0 0; color: #c62828;">${this.escapeHtml(error.message)}</p>
-                        </div>
-                    `;
-                } finally {
-                    testBtn.disabled = false;
-                    testBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" style="margin-right: 0.25rem;"><path fill-rule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg> Test Connection';
+                } catch (e) {
+                    this.alert('mailbox-modal-alert', e.message, 'error');
                 }
             },
-            
-            openAutodiscoverModal() {
-                document.getElementById('imap-autodiscover-modal').classList.add('show');
-                document.getElementById('imap-autodiscover-email').focus();
-            },
-            
-            closeAutodiscoverModal() {
-                document.getElementById('imap-autodiscover-modal').classList.remove('show');
-                document.getElementById('imap-autodiscover-result').innerHTML = '';
-            },
-            
-            async runAutodiscover() {
-                const email = document.getElementById('imap-autodiscover-email').value;
-                if (!email) return;
-                
-                const submitBtn = document.getElementById('imap-autodiscover-submit');
-                const resultDiv = document.getElementById('imap-autodiscover-result');
-                
-                submitBtn.disabled = true;
-                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Discovering...';
-                resultDiv.innerHTML = '<p style="color: #666;">Detecting IMAP settings...</p>';
-                
-                try {
-                    const response = await fetch('/api/admin/settings/imap/autodiscover', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ email })
-                    });
-                    
-                    const data = await response.json();
-                    
-                    if (data.success && data.data) {
-                        // Apply discovered settings
-                        if (data.data.host) document.getElementById('imap-host').value = data.data.host;
-                        if (data.data.port) document.getElementById('imap-port').value = data.data.port;
-                        if (data.data.encryption) document.getElementById('imap-encryption').value = data.data.encryption;
-                        document.getElementById('imap-username').value = email;
-                        
-                        resultDiv.innerHTML = `
-                            <div style="background: #E8F5E9; border: 1px solid #4CAF50; border-radius: 8px; padding: 1rem; margin-top: 1rem;">
-                                <strong style="color: #2E7D32;">Settings detected!</strong>
-                                <p style="margin: 0.5rem 0 0 0; color: #2E7D32; font-size: 0.875rem;">
-                                    Host: ${this.escapeHtml(data.data.host)}<br>
-                                    Port: ${data.data.port}<br>
-                                    Encryption: ${data.data.encryption}
-                                </p>
-                            </div>
-                        `;
-                        
-                        setTimeout(() => this.closeAutodiscoverModal(), 2000);
-                    } else {
-                        resultDiv.innerHTML = `
-                            <div style="background: #FFF3E0; border: 1px solid #FF9800; border-radius: 8px; padding: 1rem; margin-top: 1rem;">
-                                <strong style="color: #E65100;">Could not auto-detect settings</strong>
-                                <p style="margin: 0.5rem 0 0 0; color: #E65100; font-size: 0.875rem;">
-                                    ${this.escapeHtml(data.error || 'Please configure manually')}
-                                </p>
-                            </div>
-                        `;
-                    }
-                } catch (error) {
-                    resultDiv.innerHTML = `
-                        <div style="background: #FFEBEE; border: 1px solid #f44336; border-radius: 8px; padding: 1rem; margin-top: 1rem;">
-                            <strong style="color: #c62828;">Auto-discover failed</strong>
-                            <p style="margin: 0.5rem 0 0 0; color: #c62828; font-size: 0.875rem;">${this.escapeHtml(error.message)}</p>
-                        </div>
-                    `;
-                } finally {
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" style="margin-right: 0.25rem;"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg> Discover';
+
+            async save() {
+                const val = (id) => document.getElementById(id).value;
+                const id = val('mb-id');
+                const auth = val('mb-auth');
+                const body = {
+                    email: val('mb-email'),
+                    name: val('mb-name'),
+                    auth_type: auth === 'password' ? 'password' : 'oauth',
+                    oauth_provider: auth === 'password' ? null : auth,
+                    imap_host: val('mb-imap-host'),
+                    imap_port: parseInt(val('mb-imap-port'), 10) || 993,
+                    imap_encryption: val('mb-imap-encryption'),
+                    imap_username: val('mb-imap-username'),
+                    imap_password: val('mb-imap-password'),
+                    inbox_folder: val('mb-folder'),
+                    validate_cert: document.getElementById('mb-validate-cert').checked,
+                    smtp_host: val('mb-smtp-host'),
+                    smtp_port: parseInt(val('mb-smtp-port'), 10) || 587,
+                    smtp_encryption: val('mb-smtp-encryption'),
+                    smtp_username: val('mb-smtp-username'),
+                    smtp_password: val('mb-smtp-password'),
+                    is_active: document.getElementById('mb-active').checked,
+                    save_to_sent: document.getElementById('mb-save-sent').checked,
+                    user_ids: Array.from(document.querySelectorAll('#mb-members input:checked')).map(i => parseInt(i.value, 10))
+                };
+                const res = await fetch(id ? `/api/admin/mailboxes/${id}` : '/api/admin/mailboxes', {
+                    method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+                });
+                const data = await res.json();
+                if (!data.success) {
+                    this.alert('mailbox-modal-alert', data.error || 'Speichern fehlgeschlagen', 'error');
+                    return;
                 }
+                this.closeModal();
+                const needsConnect = data.data.auth_type === 'oauth' && !data.data.oauth_connected;
+                this.alert('mailbox-alert', needsConnect
+                    ? 'Gespeichert. Jetzt auf „Verbinden“ klicken und mit dem Postfach anmelden.'
+                    : 'Gespeichert', 'success');
+                this.load();
             },
-            
-            showAlert(containerId, message, type = 'info') {
+
+            alert(containerId, message, type) {
                 const container = document.getElementById(containerId);
                 if (!container) return;
-                
-                const alertClass = type === 'success' ? 'c-alert--success' : 
-                                   type === 'error' ? 'c-alert--error' : 'c-alert--info';
-                
-                container.innerHTML = `
-                    <div class="c-alert ${alertClass} is-visible">
-                        ${this.escapeHtml(message)}
-                    </div>
-                `;
-                
-                if (type !== 'error') {
-                    setTimeout(() => {
-                        container.innerHTML = '';
-                    }, 5000);
-                }
+                const cls = type === 'success' ? 'c-alert--success' : type === 'error' ? 'c-alert--error' : 'c-alert--info';
+                container.innerHTML = `<div class="c-alert ${cls} is-visible" role="status">${this.escape(message)}</div>`;
             },
-            
-            escapeHtml(text) {
-                // Escapes quotes too: results are used inside HTML attributes
-                if (text === null || text === undefined) return '';
-                return String(text).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+            escape(text) {
+                const div = document.createElement('div');
+                div.textContent = text == null ? '' : String(text);
+                return div.innerHTML;
             }
         };
-        
-        // Initialize on DOMContentLoaded or immediately if already loaded
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', () => ImapModule.init());
-        } else {
-            ImapModule.init();
-        }
+
+        MailboxModule.init();
         <?php
     }
 ];

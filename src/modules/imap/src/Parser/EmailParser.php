@@ -53,6 +53,10 @@ class EmailParser implements EmailParserInterface {
             $body = $this->bodyParser->parseBody($message);
             $bodyText = $body['text'] ? $this->textSanitizer->sanitize($body['text']) : null;
             $bodyHtml = $body['html'] ? $this->htmlSanitizer->sanitize($body['html']) : null;
+            // HTML-only mail: keep a text version for search, preview and quoting
+            if ($bodyText === null && $bodyHtml !== null) {
+                $bodyText = trim($this->htmlSanitizer->toPlainText($bodyHtml)) ?: null;
+            }
             
             // Parse attachments
             $attachments = $this->attachmentParser->parseAttachments($message);

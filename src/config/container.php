@@ -192,8 +192,27 @@ return [
 
     Services\ThreadApiService::class => autowire()
         ->constructorParameter('webhookService', get(Services\WebhookService::class)),
+    Services\ImapSyncService::class => autowire()
+        ->constructorParameter('oauth', get(Services\MailOAuthService::class))
+        ->constructorParameter('blockedSenders', get(Services\BlockedSenderService::class)),
+    Services\MailboxSmtp::class => autowire()
+        ->constructorParameter('oauth', get(Services\MailOAuthService::class)),
+    Services\TeamMailboxService::class => fn (ContainerInterface $c) => new Services\TeamMailboxService(
+        $c->get(EncryptionInterface::class),
+        $c->get(LoggerInterface::class),
+        fn () => $c->get(Imap\ImapClientInterface::class),
+        $c->get(Services\MailOAuthService::class)
+    ),
     Services\EmailSendService::class => autowire()
-        ->constructorParameter('webhookService', get(Services\WebhookService::class)),
+        ->constructorParameter('webhookService', get(Services\WebhookService::class))
+        ->constructorParameter('mailboxSmtp', get(Services\MailboxSmtp::class))
+        ->constructorParameter('sentFolder', get(Services\SentFolderService::class)),
+    // Own IMAP connection (not the shared instance the import uses)
+    Services\SentFolderService::class => fn (ContainerInterface $c) => new Services\SentFolderService(
+        $c->get(Services\TeamMailboxService::class),
+        fn () => new Imap\ImapClient($c->get(LoggerService::class)),
+        $c->get(LoggerInterface::class)
+    ),
     Services\CronMonitorService::class => autowire()
         ->constructorParameter('settingsRepository', get(Repositories\SystemSettingRepositoryInterface::class)),
     Services\OAuthAdminService::class => autowire()

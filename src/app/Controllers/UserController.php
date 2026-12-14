@@ -57,7 +57,10 @@ class UserController extends Controller
                 ];
             })->all();
 
+            // 'data' for the admin pages, 'users' for older callers
             return $this->json($response, [
+                'success' => true,
+                'data' => $users,
                 'users' => $users,
                 'meta' => [
                     'total' => $result['total'],

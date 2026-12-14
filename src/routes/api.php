@@ -20,6 +20,7 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 use CiInbox\Core\Container;
 use CiInbox\App\Middleware\AuthMiddleware;
 use CiInbox\App\Middleware\AdminMiddleware;
+use CiInbox\App\Middleware\MailboxAccessMiddleware;
 use CiInbox\App\Middleware\RateLimitMiddleware;
 use CiInbox\App\Middleware\CsrfMiddleware;
 
@@ -36,9 +37,14 @@ use CiInbox\App\Controllers\OAuthController;
 use CiInbox\App\Controllers\OnboardingController;
 use CiInbox\App\Controllers\PersonalImapAccountController;
 use CiInbox\App\Controllers\PushController;
+use CiInbox\App\Controllers\BlockedSenderController;
+use CiInbox\App\Controllers\HousekeepingController;
+use CiInbox\App\Controllers\PresenceController;
+use CiInbox\App\Controllers\ReplyTemplateController;
 use CiInbox\App\Controllers\SignatureController;
 use CiInbox\App\Controllers\SystemSettingsController;
 use CiInbox\App\Controllers\SystemStatusController;
+use CiInbox\App\Controllers\TeamMailboxController;
 use CiInbox\App\Controllers\ThemeController;
 use CiInbox\App\Controllers\ThreadController;
 use CiInbox\App\Controllers\TwoFactorController;
@@ -56,9 +62,12 @@ return function (App $app) {
     // Slim runs the middleware added last first
     $user = fn ($group) => $group->add($csrf)->add($auth)->add($rateLimit);
     $admin = fn ($group) => $group->add($csrf)->add($adminOnly)->add($auth)->add($rateLimit);
+    // Thread/e-mail routes: additionally only threads of the user's team mailboxes
+    $mailboxAccess = $container->get(MailboxAccessMiddleware::class);
+    $mailbox = fn ($group) => $user($group->add($mailboxAccess));
 
     // Threads: bulk operations (before /api/threads so /bulk is not taken as an {id})
-    $user($app->group('/api/threads/bulk', function (Group $group) {
+    $mailbox($app->group('/api/threads/bulk', function (Group $group) {
         $group->post('/update',                             [ThreadController::class, 'bulkUpdate']);
         $group->post('/delete',                             [ThreadController::class, 'bulkDelete']);
         $group->post('/assign',                             [ThreadController::class, 'bulkAssign']);
@@ -68,7 +77,7 @@ return function (App $app) {
     }));
 
     // Threads, notes, assignment, reply/forward
-    $user($app->group('/api/threads', function (Group $group) {
+    $mailbox($app->group('/api/threads', function (Group $group) {
         $group->post('',                                    [ThreadController::class, 'create']);
         $group->get('',                                     [ThreadController::class, 'list']);
         $group->get('/{id}',                                [ThreadController::class, 'get']);
@@ -86,10 +95,12 @@ return function (App $app) {
         $group->post('/{targetId}/merge',                   [ThreadController::class, 'mergeThreads']);
         $group->post('/{id}/reply',                         [EmailController::class, 'reply']);
         $group->post('/{id}/forward',                       [EmailController::class, 'forward']);
+        $group->post('/{id}/presence',                      [PresenceController::class, 'ping']);
+        $group->post('/{id}/block-sender',                  [BlockedSenderController::class, 'blockThreadSender']);
     }));
 
     // Single emails
-    $user($app->group('/api/emails', function (Group $group) {
+    $mailbox($app->group('/api/emails', function (Group $group) {
         $group->post('/send',                               [EmailController::class, 'send']);
         $group->post('/{id}/read',                          [EmailController::class, 'markAsRead']);
         $group->post('/{id}/unread',                        [EmailController::class, 'markAsUnread']);
@@ -168,6 +179,32 @@ return function (App $app) {
         $group->get('/health',                              [SystemStatusController::class, 'health']);
         $group->get('/cron-status',                         [SystemStatusController::class, 'cronStatus']);
         $group->get('/errors',                              [SystemStatusController::class, 'errors']);
+    }));
+
+    // Team mailboxes (admin): CRUD, user assignment, OAuth2 sign-in
+    // Blocked senders ("digitales Hausrecht")
+    $admin($app->group('/api/admin/blocked-senders', function (Group $group) {
+        $group->get('',                                     [BlockedSenderController::class, 'index']);
+        $group->post('',                                    [BlockedSenderController::class, 'store']);
+        $group->delete('/{id}',                             [BlockedSenderController::class, 'delete']);
+    }));
+
+    // Reminders, auto-archive, retention (DSGVO)
+    $admin($app->group('/api/admin/housekeeping', function (Group $group) {
+        $group->get('',                                     [HousekeepingController::class, 'show']);
+        $group->put('',                                     [HousekeepingController::class, 'update']);
+        $group->post('/run',                                [HousekeepingController::class, 'run']);
+    }));
+
+    $admin($app->group('/api/admin/mailboxes', function (Group $group) {
+        $group->get('',                                     [TeamMailboxController::class, 'index']);
+        $group->post('',                                    [TeamMailboxController::class, 'store']);
+        $group->put('/oauth-config',                        [TeamMailboxController::class, 'saveOAuthConfig']);
+        $group->get('/oauth/callback',                      [TeamMailboxController::class, 'oauthCallback']);
+        $group->put('/{id:[0-9]+}',                         [TeamMailboxController::class, 'update']);
+        $group->delete('/{id:[0-9]+}',                      [TeamMailboxController::class, 'delete']);
+        $group->post('/{id:[0-9]+}/test',                   [TeamMailboxController::class, 'test']);
+        $group->get('/{id:[0-9]+}/oauth/start',             [TeamMailboxController::class, 'oauthStart']);
     }));
 
     // System settings: IMAP/SMTP
@@ -266,6 +303,14 @@ return function (App $app) {
         $group->delete('/{id}',                             [WebhookController::class, 'delete']);
         $group->get('/{id}/deliveries',                     [WebhookController::class, 'deliveries']);
         $group->post('/deliveries/{id}/retry',              [WebhookController::class, 'retry']);
+    }));
+
+    // Text templates (Textbausteine): team-wide and personal
+    $user($app->group('/api/templates', function (Group $group) {
+        $group->get('',                                     [ReplyTemplateController::class, 'index']);
+        $group->post('',                                    [ReplyTemplateController::class, 'store']);
+        $group->put('/{id}',                                [ReplyTemplateController::class, 'update']);
+        $group->delete('/{id}',                             [ReplyTemplateController::class, 'delete']);
     }));
 
     // Personal signatures

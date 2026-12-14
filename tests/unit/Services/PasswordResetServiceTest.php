@@ -74,12 +74,9 @@ final class PasswordResetServiceTest extends TestCase
         $smtp->method('send')->willThrowException(new \RuntimeException('smtp down'));
 
         $service = new PasswordResetService(new NullLogger(), $smtp, new SmtpConfig('h', 25, 'u', 'p', 'none', 'a@example.org', 'A'));
-        try {
-            $service->initiateReset('anna@example.org');
-            $this->fail('expected a user-facing error');
-        } catch (\Exception $e) {
-            $this->assertStringContainsString('nicht gesendet', $e->getMessage());
-        }
+        // Same answer as for an unknown address: no enumeration via errors.
+        $this->assertTrue($service->initiateReset('anna@example.org'));
+        $this->assertTrue($service->initiateReset('nobody@example.org'));
 
         $this->assertNull(User::first()->password_reset_token);
     }

@@ -52,6 +52,7 @@ $themeMode = $user->theme_mode ?? 'auto';
             <button class="c-tabs__tab is-active" data-tab="profile"><?= __('settings.tab.profile') ?></button>
             <button class="c-tabs__tab" data-tab="imap"><?= __('settings.tab.imap') ?></button>
             <button class="c-tabs__tab" data-tab="signatures"><?= __('settings.tab.signatures') ?></button>
+            <button class="c-tabs__tab" data-tab="templates"><?= __('settings.tab.templates') ?></button>
             <button class="c-tabs__tab" data-tab="security"><?= __('settings.tab.security') ?></button>
         </div>
         
@@ -188,6 +189,25 @@ $themeMode = $user->theme_mode ?? 'auto';
             </div>
         </div>
         
+        <!-- Text Templates Tab -->
+        <div class="c-tabs__content" id="templates-tab">
+            <div class="c-settings-section">
+                <div class="c-settings-section__header c-settings-section__header--with-actions">
+                    <h2 class="c-settings-section__title"><?= __('settings.templates.title') ?></h2>
+                    <button class="c-button c-button--primary" id="add-template-btn">
+                        <span>+ <?= __('settings.templates.add') ?></span>
+                    </button>
+                </div>
+                <p class="c-settings-section__description"><?= __('settings.templates.intro') ?></p>
+                <div id="template-alert" class="c-alert is-hidden"></div>
+                <ul class="c-settings-list" id="templates-list"></ul>
+                <div class="c-empty-state" id="templates-empty-state" style="display: none;">
+                    <p class="c-empty-state__title"><?= __('settings.templates.empty_title') ?></p>
+                    <p class="c-empty-state__description"><?= __('settings.templates.empty_description') ?></p>
+                </div>
+            </div>
+        </div>
+
         <!-- Security Tab -->
         <div class="c-tabs__content" id="security-tab">
             <div class="c-settings-section">
@@ -397,7 +417,57 @@ $themeMode = $user->theme_mode ?? 'auto';
         </div>
     </div>
     
+    <!-- Add/Edit Text Template Modal -->
+    <div class="c-modal c-modal--large" id="template-modal">
+        <div class="c-modal__dialog">
+            <div class="c-modal__content">
+                <div class="c-modal__header">
+                    <h2 class="c-modal__title" id="template-modal-title"><?= __('settings.templates.add') ?></h2>
+                    <button type="button" class="c-modal__close" id="template-modal-close">&times;</button>
+                </div>
+                <div class="c-modal__body">
+                    <div id="template-modal-alert" class="c-alert is-hidden"></div>
+                    <form id="template-form">
+                        <input type="hidden" id="template-id">
+                        <div class="c-input-group">
+                            <label class="c-input-group__label" for="template-title"><?= __('settings.templates.field_title') ?></label>
+                            <input class="c-input" type="text" id="template-title" maxlength="120" required>
+                        </div>
+                        <div class="c-input-group">
+                            <label class="c-input-group__label" for="template-body"><?= __('settings.templates.field_body') ?></label>
+                            <textarea class="c-textarea" id="template-body" rows="10" required></textarea>
+                            <small class="c-input-group__help"><?= __('settings.templates.placeholders') ?></small>
+                        </div>
+                        <div class="c-input-group">
+                            <label class="c-input-group__label"><input type="radio" name="template-scope" value="team" checked> <?= __('settings.templates.scope_team') ?></label>
+                            <label class="c-input-group__label"><input type="radio" name="template-scope" value="personal"> <?= __('settings.templates.scope_personal') ?></label>
+                        </div>
+                        <div class="c-modal__footer">
+                            <button type="button" class="c-button c-button--secondary" id="template-cancel-btn"><?= __('common.cancel') ?></button>
+                            <button type="submit" class="c-button c-button--primary"><?= __('common.save') ?></button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    window.ciTemplateText = <?= json_encode([
+        'add' => __('settings.templates.add'),
+        'edit' => __('settings.templates.edit'),
+        'team' => __('settings.templates.badge_team'),
+        'personal' => __('settings.templates.badge_personal'),
+        'confirmDelete' => __('settings.templates.confirm_delete'),
+        'saved' => __('settings.templates.saved'),
+        'deleted' => __('settings.templates.deleted'),
+        'editButton' => __('common.edit'),
+        'deleteButton' => __('common.delete'),
+    ]) ?>;
+    </script>
+
     <!-- JavaScript - Dropdown handled by user-dropdown partial -->
     <script src="/assets/js/user-settings.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/reply-templates.js<?= asset_version() ?>"></script>
 </body>
 </html>

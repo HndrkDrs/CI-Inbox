@@ -23,6 +23,8 @@ interface ImapClientInterface
      * @param string $password IMAP password
      * @param bool $ssl Use SSL/TLS encryption (default: true)
      * @param bool $validateCert Verify the server certificate (default: true)
+     * @param string $authentication 'plain' (password) or 'oauth' ($password
+     *        is an OAuth2 access token, XOAUTH2)
      * @return bool True on success
      * @throws ImapException On connection failure
      */
@@ -32,7 +34,8 @@ interface ImapClientInterface
         string $username,
         string $password,
         bool $ssl = true,
-        bool $validateCert = true
+        bool $validateCert = true,
+        string $authentication = 'plain'
     ): bool;
 
     /**
@@ -198,4 +201,19 @@ interface ImapClientInterface
      * @return string|null Last error or null if no error
      */
     public function getLastError(): ?string;
+
+    /**
+     * Folder for sent mail: the one flagged \Sent (RFC 6154), otherwise a
+     * folder with a usual name (Sent, Gesendet, Sent Items, ...).
+     *
+     * @return string|null Folder path, null if there is none
+     */
+    public function findSentFolder(): ?string;
+
+    /**
+     * Store a complete RFC 822 message in a folder (IMAP APPEND).
+     *
+     * @param string[] $flags e.g. ['\\Seen']
+     */
+    public function appendMessage(string $folder, string $rawMessage, array $flags = ['\\Seen']): bool;
 }

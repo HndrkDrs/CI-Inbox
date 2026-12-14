@@ -49,6 +49,11 @@ class ThreadApiService
         $thread->last_message_at = Carbon::now();
         $thread->message_count = 0;
         $thread->has_attachments = false;
+        // Only team mailboxes (MailboxAccessMiddleware checks visibility)
+        if (!empty($data['imap_account_id'])
+            && \CiInbox\App\Models\ImapAccount::where('id', (int) $data['imap_account_id'])->where('is_shared', true)->exists()) {
+            $thread->imap_account_id = (int) $data['imap_account_id'];
+        }
 
         $this->threadRepository->save($thread);
 
@@ -129,17 +134,7 @@ class ThreadApiService
 
         if (isset($data['status']) && $data['status'] !== $thread->status) {
             $changes['status'] = ['old' => $thread->status, 'new' => $data['status']];
-            $thread->status = $data['status'];
-            
-            // Set closed_at timestamp when status changes to 'closed'
-            if ($data['status'] === 'closed' && $thread->status !== 'closed') {
-                $thread->closed_at = new \DateTime();
-            }
-            
-            // Clear closed_at when reopening
-            if ($data['status'] !== 'closed' && $thread->status === 'closed') {
-                $thread->closed_at = null;
-            }
+            $thread->status = $data['status']; // closed_at: see Thread::booted()
         }
 
         $this->threadRepository->save($thread);
@@ -456,6 +451,7 @@ class ThreadApiService
             // Create new thread
             $newThread = new Thread();
             $newThread->subject = $newSubject;
+            $newThread->imap_account_id = $thread->imap_account_id;
             $newThread->status = $thread->status;
             $newThread->participants = $thread->participants;
             $newThread->last_message_at = Carbon::now();
@@ -874,12 +870,17 @@ class ThreadApiService
             if (!is_array($meta)) {
                 continue;
             }
+            $url = !empty($meta['stored']) ? "/api/emails/{$email->id}/attachments/{$index}" : null;
+            $mime = strtolower((string) ($meta['mime_type'] ?? 'application/octet-stream'));
             $result[] = [
                 'filename' => $meta['filename'] ?? 'attachment',
-                'mime_type' => $meta['mime_type'] ?? 'application/octet-stream',
+                'mime_type' => $mime,
                 'size' => (int) ($meta['size'] ?? 0),
-                'download_url' => !empty($meta['stored'])
-                    ? "/api/emails/{$email->id}/attachments/{$index}"
+                'download_url' => $url,
+                // Embedded image (src="cid:..."), shown in the mail body
+                'content_id' => $meta['content_id'] ?? null,
+                'inline_url' => $url !== null && in_array($mime, \CiInbox\App\Controllers\EmailController::INLINE_IMAGE_TYPES, true)
+                    ? $url . '?inline=1'
                     : null,
             ];
         }

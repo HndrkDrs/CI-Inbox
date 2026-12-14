@@ -49,7 +49,13 @@ class NotificationService
 
         $recipients = $thread->assignedUsers()->pluck('users.id')->all();
         if ($recipients === []) {
-            $recipients = User::where('is_active', true)->pluck('id')->all();
+            // Everyone who may see the thread's team mailbox
+            $mailboxId = $thread->imap_account_id !== null ? (int) $thread->imap_account_id : null;
+            $access = new MailboxAccess();
+            $recipients = User::where('is_active', true)->get(['id', 'role'])
+                ->filter(fn (User $u) => $access->canSeeMailbox((int) $u->id, (string) $u->role, $mailboxId))
+                ->pluck('id')
+                ->all();
         }
 
         $this->sender->queue($recipients, [

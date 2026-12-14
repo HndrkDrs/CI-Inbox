@@ -16,6 +16,9 @@ use Illuminate\Database\Capsule\Manager as Capsule;
 return new class {
     public function up(): void
     {
+        if (Capsule::connection()->getDriverName() !== 'mysql') {
+            return; // MySQL/MariaDB-specific column change
+        }
         $column = Capsule::connection()->selectOne("SHOW COLUMNS FROM users LIKE 'role'");
         if (!$column || !str_contains((string) $column->Type, "'agent'")) {
             return; // already ('admin','user')

@@ -16,9 +16,14 @@ CI-Inbox legt sich über ein bestehendes IMAP-Postfach (etwa `info@verein.de`) u
 - Mails werden automatisch zu Konversationen (Threads) gruppiert
 - Zuweisen an eine oder mehrere Personen, Status offen / in Arbeit / erledigt
 - Interne Notizen im Thread, die der Absender nie sieht
-- Labels, Suche, Filter und Massenaktionen
-- Antworten und Weiterleiten aus der Inbox, mit persönlichen und globalen Signaturen
-- Persönliche IMAP-Konten für Themen, die nicht ins Team-Postfach gehören
+- Labels, Volltextsuche (auch in Mailtexten und internen Notizen), Filter und Massenaktionen
+- Absender blockieren (Adresse oder ganze Domain), Admin sieht und verwaltet die Liste
+- Kollisionswarnung: „Anna schreibt gerade eine Antwort“, Hinweis wenn inzwischen jemand geantwortet hat
+- Antworten und Weiterleiten aus der Inbox, mit Anhängen und persönlichen und globalen Signaturen; Kopie landet im Gesendet-Ordner des Postfachs
+- Erinnerung bei Anfragen, die seit X Tagen unbeantwortet sind; Auto-Archiv und DSGVO-Löschfristen
+- Textbausteine fürs ganze Team oder nur für sich, mit Platzhaltern wie {vorname}
+- Mehrere Team-Postfächer (z. B. info@ und kasse@), der Admin legt fest, wer welches sieht
+- Microsoft 365 und Google Workspace über OAuth2, andere Anbieter per IMAP/SMTP-Passwort
 
 **Unterwegs**
 - Als App installierbar (PWA) auf Android, iPhone und Desktop
@@ -33,7 +38,7 @@ CI-Inbox legt sich über ein bestehendes IMAP-Postfach (etwa `info@verein.de`) u
 
 **Sicherheit**
 - IMAP/SMTP-Passwörter AES-256-verschlüsselt in der Datenbank
-- HTML-Mails werden bereinigt (HTML Purifier), externe Bilder standardmäßig blockiert
+- HTML-Mails werden bereinigt (HTML Purifier), externe Bilder standardmäßig blockiert; eingebettete Bilder (Logos, Screenshots) werden direkt angezeigt
 - CSRF-Schutz, Rate-Limit, sichere Session-Cookies, Security-Header
 - Setup-Wizard sperrt sich nach der Installation
 

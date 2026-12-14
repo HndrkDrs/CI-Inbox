@@ -12,6 +12,7 @@ use CiInbox\App\Repositories\ImapAccountRepository;
 use CiInbox\App\Repositories\LabelRepository;
 use CiInbox\App\Repositories\ThreadRepository;
 use CiInbox\App\Services\AttachmentStorage;
+use CiInbox\App\Services\BlockedSenderService;
 use CiInbox\App\Services\ImapSyncService;
 use CiInbox\Modules\Encryption\EncryptionInterface;
 use CiInbox\Modules\Imap\ImapClientInterface;
@@ -62,8 +63,18 @@ final class ImapSyncServiceTest extends TestCase
             $t->unsignedInteger('sync_count')->default(0);
             $t->timestamps();
         });
+        $schema->create('blocked_senders', function ($t) {
+            $t->increments('id');
+            $t->string('pattern')->unique();
+            $t->string('reason')->nullable();
+            $t->unsignedInteger('created_by')->nullable();
+            $t->unsignedInteger('blocked_count')->default(0);
+            $t->timestamp('last_blocked_at')->nullable();
+            $t->timestamps();
+        });
         $schema->create('threads', function ($t) {
             $t->id();
+            $t->unsignedBigInteger('imap_account_id')->nullable();
             $t->string('subject', 500)->nullable();
             $t->string('sender_name')->nullable();
             $t->string('sender_email')->nullable();
@@ -73,6 +84,8 @@ final class ImapSyncServiceTest extends TestCase
             $t->timestamp('last_message_at')->nullable();
             $t->integer('message_count')->default(0);
             $t->boolean('has_attachments')->default(false);
+            $t->timestamp('closed_at')->nullable();
+            $t->timestamp('awaiting_reply_since')->nullable();
             $t->timestamps();
         });
         $schema->create('emails', function ($t) {
@@ -151,7 +164,9 @@ final class ImapSyncServiceTest extends TestCase
                 public function isKeyValid(): bool { return true; }
             },
             $logger,
-            new AttachmentStorage($logger, $this->attachmentDir = sys_get_temp_dir() . '/ci-inbox-att-' . bin2hex(random_bytes(4)))
+            new AttachmentStorage($logger, $this->attachmentDir = sys_get_temp_dir() . '/ci-inbox-att-' . bin2hex(random_bytes(4))),
+            null,
+            new BlockedSenderService($logger)
         );
     }
 
@@ -193,6 +208,20 @@ final class ImapSyncServiceTest extends TestCase
             . "Content-Type: text/plain; charset=utf-8\r\n\r\nText von {$id}\r\n";
     }
 
+    public function testBlockedSenderIsNotImportedButMarked(): void
+    {
+        Capsule::table('blocked_senders')->insert(['pattern' => '@spam.example']);
+        $this->imap->add(1, self::mail('s@x', 'Gewinnspiel', 'win@spam.example'));
+        $this->imap->add(2, self::mail('ok@x', 'Echte Anfrage'));
+
+        $result = $this->service->syncAccount($this->accountId);
+
+        $this->assertSame(1, $result['processed'], json_encode($result));
+        $this->assertSame(['1', '2'], $this->imap->marked, 'blocked mail is marked, not fetched again');
+        $this->assertNull(Email::where('message_id', '<s@x>')->first());
+        $this->assertSame(1, (int) Capsule::table('blocked_senders')->value('blocked_count'));
+    }
+
     public function testImportsMailsIntoThreadsAndMarksThem(): void
     {
         $this->imap->add(1, self::mail('a@x', 'Anfrage Raumbuchung'));
@@ -218,11 +247,33 @@ final class ImapSyncServiceTest extends TestCase
         $this->assertSame('anna@example.com', $thread->sender_email);
         $this->assertSame('Anna', $thread->sender_name);
         $this->assertSame('Text von b@x', $thread->preview);
+        // The team mailbox itself is not listed as participant
+        $this->assertSame(['anna@example.com'], $thread->participants);
         $this->assertSame('2026-12-12 11:00:00', $thread->last_message_at->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'));
 
         $account = ImapAccount::find($this->accountId);
         $this->assertNull($account->last_error);
         $this->assertSame(1, $account->sync_count);
+    }
+
+    public function testSameSubjectInTwoTeamMailboxesStaysApart(): void
+    {
+        $kasse = ImapAccount::create([
+            'email' => 'kasse@example.org', 'imap_host' => 'imap.example.org', 'imap_port' => 993,
+            'imap_username' => 'kasse@example.org', 'imap_password_encrypted' => 'secret',
+            'imap_encryption' => 'ssl', 'is_active' => true, 'is_shared' => true,
+        ]);
+
+        $this->imap->add(1, self::mail('a@x', 'Frage zur Anmeldung'));
+        $this->service->syncAccount($this->accountId);
+        $this->imap->add(2, self::mail('b@x', 'Frage zur Anmeldung', 'bob@example.com'));
+        $this->service->syncAccount($kasse->id);
+
+        $a = Thread::find(Email::where('message_id', '<a@x>')->value('thread_id'));
+        $b = Thread::find(Email::where('message_id', '<b@x>')->value('thread_id'));
+        $this->assertNotSame($a->id, $b->id);
+        $this->assertSame($this->accountId, $a->imap_account_id);
+        $this->assertSame($kasse->id, $b->imap_account_id);
     }
 
     public function testPersonalAccountsAreNeverImported(): void
@@ -350,7 +401,11 @@ final class FakeImapClient implements ImapClientInterface
         $this->mails[(string) $uid] = $raw;
     }
 
-    public function connect(string $host, int $port, string $username, string $password, bool $ssl = true, bool $validateCert = true): bool { return true; }
+    public function connect(string $host, int $port, string $username, string $password, bool $ssl = true, bool $validateCert = true, string $authentication = 'plain'): bool { $this->lastAuth = [$password, $authentication]; return true; }
+    /** @var array{0: string, 1: string}|null */
+    public ?array $lastAuth = null;
+    public function findSentFolder(): ?string { return null; }
+    public function appendMessage(string $folder, string $rawMessage, array $flags = ['\\Seen']): bool { return true; }
     public function disconnect(): void {}
     public function isConnected(): bool { return true; }
     public function getFolders(): array { return ['INBOX']; }

@@ -16,7 +16,9 @@ class SmtpConfig
         public readonly string $password,
         public readonly string $encryption, // 'tls', 'ssl', 'none'
         public readonly string $fromEmail,
-        public readonly string $fromName
+        public readonly string $fromName,
+        // 'password' or 'xoauth2' ($password is then an OAuth2 access token)
+        public readonly string $authType = 'password'
     ) {}
 
     /**
@@ -24,14 +26,15 @@ class SmtpConfig
      */
     public static function fromArray(array $config): self
     {
+        // Values from system_settings come back as strings
         return new self(
-            $config['host'],
-            $config['port'],
-            $config['username'],
-            $config['password'],
-            $config['encryption'] ?? 'tls',
-            $config['from_email'],
-            $config['from_name']
+            (string) $config['host'],
+            (int) $config['port'],
+            (string) ($config['username'] ?? ''),
+            (string) ($config['password'] ?? ''),
+            (string) ($config['encryption'] ?? 'tls'),
+            (string) $config['from_email'],
+            (string) ($config['from_name'] ?? '')
         );
     }
 }

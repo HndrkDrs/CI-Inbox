@@ -218,3 +218,9 @@
   border-radius: 50%;
   background-color: currentColor;
 }
+
+.c-settings-section__description {
+  margin: 0 0 var(--spacing-4);
+  color: var(--color-neutral-600);
+  font-size: var(--font-size-sm);
+}

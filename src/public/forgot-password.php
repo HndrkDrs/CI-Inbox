@@ -48,8 +48,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Always show success to prevent email enumeration
                 $success = __('forgot.success');
                 
-            } catch (\Exception $e) {
-                $error = $e->getMessage();
+            } catch (\Throwable $e) {
+                // Same answer as on success: an error must not reveal
+                // whether the address exists.
+                error_log('Password reset failed: ' . $e->getMessage());
+                $success = __('forgot.success');
             }
         }
     }

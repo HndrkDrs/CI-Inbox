@@ -52,4 +52,12 @@ final class HtmlSanitizerTest extends TestCase
     {
         $this->assertSame('', self::$sanitizer->sanitize(''));
     }
+
+    public function testEmbeddedImagesSurviveAsMarkerPath(): void
+    {
+        $out = self::$sanitizer->sanitize('<img src="cid:image001.png@01DA.5678" alt="Logo"><img src=cid:<abc>>');
+
+        $this->assertStringContainsString('src="/inline-cid/image001.png%4001DA.5678"', $out);
+        $this->assertStringNotContainsString('cid:', $out);
+    }
 }

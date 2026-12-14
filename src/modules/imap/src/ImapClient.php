@@ -41,7 +41,8 @@ class ImapClient implements ImapClientInterface
         string $username,
         string $password,
         bool $ssl = true,
-        bool $validateCert = true
+        bool $validateCert = true,
+        string $authentication = 'plain'
     ): bool {
         $this->disconnect();
 
@@ -63,6 +64,7 @@ class ImapClient implements ImapClientInterface
             'password' => $password,
             'encryption' => $encryption,
             'validate_cert' => $validateCert,
+            'authentication' => $authentication === 'oauth' ? 'oauth' : 'plain',
             'timeout' => (int) (Env::get('IMAP_TIMEOUT', '30') ?? 30),
         ]);
 
@@ -147,6 +149,61 @@ class ImapClient implements ImapClientInterface
         } catch (\Throwable $e) {
             throw $this->fail('getFolders', $e);
         }
+    }
+
+    /** Usual names of the sent folder, checked when no folder is flagged \Sent */
+    private const SENT_NAMES = ['Sent', 'Gesendet', 'Sent Items', 'Sent Messages', 'Gesendete Elemente', 'Gesendete Objekte', 'INBOX.Sent', 'INBOX/Sent', 'INBOX.Gesendet'];
+
+    public function findSentFolder(): ?string
+    {
+        $mailbox = $this->mailbox();
+
+        try {
+            $folders = $mailbox->folders()->get()->all();
+        } catch (\Throwable $e) {
+            throw $this->fail('findSentFolder', $e);
+        }
+
+        foreach ($folders as $folder) {
+            foreach ($folder->flags() as $flag) {
+                if (strcasecmp((string) $flag, '\\Sent') === 0) {
+                    return $folder->path();
+                }
+            }
+        }
+
+        $byName = [];
+        foreach ($folders as $folder) {
+            $byName[mb_strtolower($folder->path())] = $folder->path();
+        }
+        foreach (self::SENT_NAMES as $name) {
+            if (isset($byName[mb_strtolower($name)])) {
+                return $byName[mb_strtolower($name)];
+            }
+        }
+
+        return null;
+    }
+
+    public function appendMessage(string $folder, string $rawMessage, array $flags = ['\\Seen']): bool
+    {
+        $mailbox = $this->mailbox();
+
+        try {
+            $target = $mailbox->folders()->find($folder);
+            if ($target === null) {
+                throw ImapException::folderNotFound($folder);
+            }
+            $target->messages()->append($rawMessage, $flags);
+        } catch (ImapException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            throw $this->fail('appendMessage', $e);
+        }
+
+        $this->logger->debug('Message appended', ['folder' => $folder, 'bytes' => strlen($rawMessage)]);
+
+        return true;
     }
 
     public function selectFolder(string $folder): void
