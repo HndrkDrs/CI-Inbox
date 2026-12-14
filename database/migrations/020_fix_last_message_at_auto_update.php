@@ -21,6 +21,9 @@ use Illuminate\Database\Capsule\Manager as Capsule;
 return new class {
     public function up(): void
     {
+        if (Capsule::connection()->getDriverName() !== 'mysql') {
+            return; // MySQL/MariaDB-specific column change
+        }
         // Remove ON UPDATE current_timestamp() from last_message_at
         // Keep the DEFAULT current_timestamp() for new rows
         Capsule::statement("

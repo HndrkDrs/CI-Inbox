@@ -18,7 +18,8 @@ Capsule::schema()->create('threads', function ($table) {
     $table->string('subject', 500);
     $table->json('participants'); // Array of email addresses
     $table->text('preview')->nullable(); // First 200 chars of latest email
-    $table->enum('status', ['open', 'pending', 'closed'])->default('open');
+    // Full list for new installations; 012/015 extend older ones
+    $table->enum('status', ['open', 'assigned', 'pending', 'closed', 'archived'])->default('open');
     $table->timestamp('last_message_at');
     $table->integer('message_count')->default(0);
     $table->boolean('has_attachments')->default(false);
@@ -26,5 +27,7 @@ Capsule::schema()->create('threads', function ($table) {
     
     $table->index('status');
     $table->index('last_message_at');
-    $table->fullText('subject'); // For search
+    if (Capsule::connection()->getDriverName() === 'mysql') {
+        $table->fullText('subject'); // For search (MySQL/MariaDB only)
+    }
 });
