@@ -36,7 +36,7 @@ CI-Inbox legt sich über ein bestehendes IMAP-Postfach (etwa `info@verein.de`) u
 
 **Sicherheit**
 - IMAP/SMTP-Passwörter AES-256-verschlüsselt in der Datenbank
-- HTML-Mails werden bereinigt (HTML Purifier), externe Bilder standardmäßig blockiert
+- HTML-Mails werden bereinigt (HTML Purifier), externe Bilder standardmäßig blockiert; eingebettete Bilder (Logos, Screenshots) werden direkt angezeigt
 - CSRF-Schutz, Rate-Limit, sichere Session-Cookies, Security-Header
 - Setup-Wizard sperrt sich nach der Installation
 

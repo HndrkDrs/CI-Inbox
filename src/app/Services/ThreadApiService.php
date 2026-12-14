@@ -870,12 +870,17 @@ class ThreadApiService
             if (!is_array($meta)) {
                 continue;
             }
+            $url = !empty($meta['stored']) ? "/api/emails/{$email->id}/attachments/{$index}" : null;
+            $mime = strtolower((string) ($meta['mime_type'] ?? 'application/octet-stream'));
             $result[] = [
                 'filename' => $meta['filename'] ?? 'attachment',
-                'mime_type' => $meta['mime_type'] ?? 'application/octet-stream',
+                'mime_type' => $mime,
                 'size' => (int) ($meta['size'] ?? 0),
-                'download_url' => !empty($meta['stored'])
-                    ? "/api/emails/{$email->id}/attachments/{$index}"
+                'download_url' => $url,
+                // Embedded image (src="cid:..."), shown in the mail body
+                'content_id' => $meta['content_id'] ?? null,
+                'inline_url' => $url !== null && in_array($mime, \CiInbox\App\Controllers\EmailController::INLINE_IMAGE_TYPES, true)
+                    ? $url . '?inline=1'
                     : null,
             ];
         }

@@ -23,12 +23,16 @@ class EmailController extends Controller
         private AttachmentStorage $attachmentStorage
     ) {}
 
+    /** Raster images that may be shown inline (never SVG: it can carry script) */
+    public const INLINE_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/webp'];
+
     /**
      * Download an attachment of an imported email
-     * GET /api/emails/{id}/attachments/{index}
+     * GET /api/emails/{id}/attachments/{index}[?inline=1]
      *
-     * Always sent as download (never rendered inline), so an HTML or SVG
-     * attachment cannot run script in the app's origin.
+     * Sent as download, so an HTML or SVG attachment cannot run script in
+     * the app's origin. ?inline=1 (embedded images in the mail body) only
+     * for raster image types, with their own Content-Type.
      */
     public function downloadAttachment(Request $request, Response $response, array $args): Response
     {
@@ -47,6 +51,17 @@ class EmailController extends Controller
         $ascii = preg_replace('/[^A-Za-z0-9._ -]/u', '_', $filename) ?: 'attachment';
 
         $response->getBody()->write((string) file_get_contents($path));
+
+        $mime = strtolower((string) ($meta['mime_type'] ?? ''));
+        if (($request->getQueryParams()['inline'] ?? '') === '1' && in_array($mime, self::INLINE_IMAGE_TYPES, true)) {
+            return $response
+                ->withHeader('Content-Type', $mime)
+                ->withHeader('Content-Disposition', 'inline')
+                ->withHeader('Content-Length', (string) filesize($path))
+                ->withHeader('X-Content-Type-Options', 'nosniff')
+                ->withHeader('Content-Security-Policy', "default-src 'none'")
+                ->withHeader('Cache-Control', 'private, max-age=3600');
+        }
 
         return $response
             ->withHeader('Content-Type', 'application/octet-stream')
