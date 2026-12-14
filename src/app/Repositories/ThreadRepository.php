@@ -232,31 +232,23 @@ class ThreadRepository implements ThreadRepositoryInterface
                 });
             }
             
-            // Search in subject, sender_name, sender_email
-            if (isset($filters['search']) && !empty($filters['search'])) {
-                $search = '%' . $filters['search'] . '%';
-                $this->logger->debug('ThreadRepository: Applying search filter', [
-                    'search_term' => $filters['search'],
-                    'like_pattern' => $search
-                ]);
-                $query->where(function($q) use ($search) {
-                    $q->where('subject', 'LIKE', $search)
-                      ->orWhere('sender_name', 'LIKE', $search)
-                      ->orWhere('sender_email', 'LIKE', $search);
-                });
-                
-                // Log the SQL query
-                $sql = $query->toSql();
-                $bindings = $query->getBindings();
-                $this->logger->debug('ThreadRepository: SQL Query', [
-                    'sql' => $sql,
-                    'bindings' => $bindings
-                ]);
+            // Full-text search: subject, sender, mail texts and internal notes
+            if (isset($filters['search']) && trim((string) $filters['search']) !== '') {
+                $this->applySearch($query, trim((string) $filters['search']), $this->useFullText);
             }
-            
-            $threads = $query->orderBy('last_message_at', 'desc')
-                ->limit($limit)
-                ->get();
+
+            try {
+                $threads = (clone $query)->orderBy('last_message_at', 'desc')->limit($limit)->get();
+            } catch (\Illuminate\Database\QueryException $e) {
+                if (!$this->useFullText || stripos($e->getMessage(), 'FULLTEXT') === false) {
+                    throw $e;
+                }
+                // Hosting DB without the FULLTEXT index: search with LIKE
+                $this->logger->warning('FULLTEXT index missing, search falls back to LIKE');
+                $this->useFullText = false;
+                return $this->getAll($filters, $limit);
+            }
+
             
             $this->logger->debug('ThreadRepository: Fetched threads', [
                 'count' => $threads->count(),
@@ -275,6 +267,47 @@ class ThreadRepository implements ThreadRepositoryInterface
         }
     }
     
+    /** MATCH ... AGAINST on emails(subject, body_plain); off for SQLite or a missing index */
+    private bool $useFullText = true;
+
+    /**
+     * Restrict $query to threads matching $term in the subject, sender,
+     * any mail (subject, text, sender) or a user's internal note.
+     * MySQL/MariaDB use the FULLTEXT index for mail texts (all words, as
+     * prefixes); other databases and short words use LIKE.
+     */
+    private function applySearch($query, string $term, bool $fullText): void
+    {
+        $like = '%' . addcslashes($term, '%_\\') . '%';
+        $words = array_filter(
+            preg_split('/[^\p{L}\p{N}]+/u', $term, -1, PREG_SPLIT_NO_EMPTY) ?: [],
+            fn (string $w) => mb_strlen($w) >= 3
+        );
+        $fullText = $fullText && $words !== []
+            && \Illuminate\Database\Capsule\Manager::connection()->getDriverName() === 'mysql';
+        $against = implode(' ', array_map(fn (string $w) => '+' . $w . '*', $words));
+
+        $query->where(function ($q) use ($like, $fullText, $against) {
+            $q->where('subject', 'LIKE', $like)
+                ->orWhere('sender_name', 'LIKE', $like)
+                ->orWhere('sender_email', 'LIKE', $like)
+                ->orWhereIn('id', function ($sub) use ($like, $fullText, $against) {
+                    $sub->select('thread_id')->from('emails')->where(function ($e) use ($like, $fullText, $against) {
+                        if ($fullText) {
+                            $e->whereRaw('MATCH(subject, body_plain) AGAINST(? IN BOOLEAN MODE)', [$against]);
+                        } else {
+                            $e->where('subject', 'LIKE', $like)->orWhere('body_plain', 'LIKE', $like);
+                        }
+                        $e->orWhere('from_email', 'LIKE', $like)->orWhere('from_name', 'LIKE', $like);
+                    });
+                })
+                ->orWhereIn('id', function ($sub) use ($like) {
+                    $sub->select('thread_id')->from('internal_notes')
+                        ->where('type', 'user')->where('content', 'LIKE', $like);
+                });
+        });
+    }
+
     /**
      * Normalize subject for searching
      * 

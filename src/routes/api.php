@@ -38,6 +38,7 @@ use CiInbox\App\Controllers\OnboardingController;
 use CiInbox\App\Controllers\PersonalImapAccountController;
 use CiInbox\App\Controllers\PushController;
 use CiInbox\App\Controllers\HousekeepingController;
+use CiInbox\App\Controllers\PresenceController;
 use CiInbox\App\Controllers\ReplyTemplateController;
 use CiInbox\App\Controllers\SignatureController;
 use CiInbox\App\Controllers\SystemSettingsController;
@@ -93,6 +94,7 @@ return function (App $app) {
         $group->post('/{targetId}/merge',                   [ThreadController::class, 'mergeThreads']);
         $group->post('/{id}/reply',                         [EmailController::class, 'reply']);
         $group->post('/{id}/forward',                       [EmailController::class, 'forward']);
+        $group->post('/{id}/presence',                      [PresenceController::class, 'ping']);
     }));
 
     // Single emails

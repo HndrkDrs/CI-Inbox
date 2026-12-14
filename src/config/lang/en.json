@@ -540,5 +540,10 @@
     "settings.templates.deleted": "Template deleted",
     "inbox.sidebar_overdue": "Awaiting reply",
     "inbox.overdue_days": "waiting %d days",
-    "inbox.overdue_title": "Unanswered longer than set in Admin > Retention"
+    "inbox.overdue_title": "Unanswered longer than set in Admin > Retention",
+    "presence.composing": "%s is writing a reply.",
+    "presence.viewing": "%s also has this conversation open.",
+    "presence.composer_also_writing": "Heads up: %s is writing a reply too.",
+    "presence.composer_answered": "A teammate replied meanwhile. Please check the conversation before sending.",
+    "presence.composer_new_mail": "A new message from %s arrived meanwhile."
 }

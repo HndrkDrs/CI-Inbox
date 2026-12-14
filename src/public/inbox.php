@@ -245,6 +245,11 @@ window.i18n = <?= json_encode([
     'composer.attachments' => __('composer.attachments'),
     'composer.template_insert' => __('composer.template_insert'),
     'inbox.overdue_days' => __('inbox.overdue_days'),
+    'presence.composing' => __('presence.composing'),
+    'presence.viewing' => __('presence.viewing'),
+    'presence.composer_also_writing' => __('presence.composer_also_writing'),
+    'presence.composer_answered' => __('presence.composer_answered'),
+    'presence.composer_new_mail' => __('presence.composer_new_mail'),
     'inbox.overdue_title' => __('inbox.overdue_title'),
     'composer.template_personal' => __('composer.template_personal'),
     'composer.from_mailbox' => __('composer.from_mailbox'),
@@ -410,6 +415,7 @@ window.currentUser = {
     <script src="/assets/js/modules/user-onboarding.js<?= asset_version() ?>"></script>
     
     <script src="/assets/js/email-composer.js<?= asset_version() ?>"></script>
+    <script src="/assets/js/modules/presence.js<?= asset_version() ?>"></script>
 <?php include __DIR__ . '/../views/partials/pwa-head.php'; ?>
 </head>
 <body class="l-app">

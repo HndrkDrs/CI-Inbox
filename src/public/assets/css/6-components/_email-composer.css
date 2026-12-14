@@ -299,3 +299,42 @@
 .c-email-composer__template select {
   max-width: 20rem;
 }
+
+/* Collision warning: someone else is replying / replied meanwhile */
+.c-email-composer__presence {
+  margin-top: var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-3);
+  border-radius: var(--border-radius-sm);
+  background-color: #fef3c7;
+  color: #92400e;
+  font-size: var(--font-size-sm);
+}
+
+.c-email-composer__presence[hidden] {
+  display: none;
+}
+
+/* Banner above the conversation: who else has it open */
+.c-presence-banner {
+  margin: var(--spacing-3) var(--spacing-4) 0;
+  padding: var(--spacing-2) var(--spacing-3);
+  border-radius: var(--border-radius-sm);
+  background-color: var(--color-neutral-100, #f3f4f6);
+  color: var(--color-neutral-700, #374151);
+  font-size: var(--font-size-sm);
+}
+
+.c-presence-banner--warning {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.c-presence-banner[hidden] {
+  display: none;
+}
+
+[data-theme="dark"] .c-email-composer__presence,
+[data-theme="dark"] .c-presence-banner--warning {
+  background-color: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+}

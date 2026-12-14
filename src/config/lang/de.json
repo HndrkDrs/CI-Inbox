@@ -540,5 +540,10 @@
     "settings.templates.deleted": "Textbaustein gel\u00f6scht",
     "inbox.sidebar_overdue": "Wartet auf Antwort",
     "inbox.overdue_days": "wartet seit %d Tagen",
-    "inbox.overdue_title": "Unbeantwortet l\u00e4nger als in Admin > Aufbewahrung eingestellt"
+    "inbox.overdue_title": "Unbeantwortet l\u00e4nger als in Admin > Aufbewahrung eingestellt",
+    "presence.composing": "%s schreibt gerade eine Antwort.",
+    "presence.viewing": "%s hat die Konversation auch ge\u00f6ffnet.",
+    "presence.composer_also_writing": "Achtung: %s schreibt gerade ebenfalls eine Antwort.",
+    "presence.composer_answered": "Inzwischen hat jemand aus dem Team geantwortet. Bitte pr\u00fcfe die Konversation vor dem Senden.",
+    "presence.composer_new_mail": "Inzwischen ist eine neue Nachricht von %s eingegangen."
 }

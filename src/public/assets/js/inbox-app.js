@@ -128,6 +128,9 @@
             const html = renderThreadDetail(data);
             detailPanel.innerHTML = html;
 
+            // Collision warning: who else has it open or is replying
+            window.ciPresence?.watch(threadId);
+
             // Auto-resize iframes
             detailPanel.querySelectorAll('.c-email-message__iframe').forEach(iframe => {
                 iframe.onload = function() {

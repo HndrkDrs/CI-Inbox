@@ -52,6 +52,11 @@ async function showEmailComposer(mode, data = {}) {
     
     // Show modal
     composerElement.classList.add('c-modal--open');
+
+    // Tell the others that someone is replying here (collision warning)
+    if (data.threadId && mode !== 'new') {
+        window.ciPresence?.composing(true, data.threadId);
+    }
     
     // Focus first input
     // Replies: recipient and subject are fixed, so start typing the message
@@ -101,6 +106,7 @@ function createComposerElement() {
                 <div>
                     <h2 class="c-modal__title" id="composer-title">${_t('composer.compose_default')}</h2>
                     <div class="c-email-composer__sender" id="composer-sender"></div>
+                    <div class="c-email-composer__presence" id="composer-presence" role="alert" hidden></div>
                 </div>
                 <button type="button" class="c-modal__close" id="composer-close" aria-label="${_t('common.close')}">
                     <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -747,6 +753,9 @@ function showComposerError(message) {
 function closeEmailComposer() {
     if (composerElement) {
         composerElement.classList.remove('c-modal--open');
+        if (currentComposerData?.threadId) {
+            window.ciPresence?.composing(false);
+        }
         currentComposerMode = null;
         currentComposerData = null;
     }

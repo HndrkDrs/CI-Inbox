@@ -608,6 +608,16 @@ owner. Placeholders (`{name}`, `{vorname}`, `{mein_name}`, `{postfach}`,
 
 Another user's personal template answers 404. Validation errors answer 422.
 
+## Presence API (collision warning)
+
+`POST /api/threads/{id}/presence` with `state` = `viewing` | `composing` | `left`.
+The browser pings every 15 s while a thread is open (no websockets on shared
+hosting); an entry counts for 45 s. Answer:
+`{"others": [{"user_id", "name", "state"}], "latest_email": {"id", "direction", "from"}}`.
+
+`GET /api/threads?search=` searches subject, sender, all mails (subject, text,
+sender; MySQL FULLTEXT with prefix words, LIKE elsewhere) and user notes.
+
 ## Housekeeping API (admin)
 
 Reminder, auto-archive and retention settings; the webcron runs the jobs
