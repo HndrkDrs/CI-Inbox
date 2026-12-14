@@ -94,6 +94,7 @@ Unter **Admin > Team-Postfächer** lassen sich beliebig viele Postfächer anlege
 
 - **Wer sieht was:** Unter „Sichtbar für“ Nutzer auswählen. Ohne Auswahl sieht jeder das Postfach. Admins sehen immer alle. Wer ein Postfach nicht sieht, bekommt dessen Konversationen weder in der Liste noch per Link, Suche oder Push.
 - **Versand:** Ohne eigenen SMTP-Server beim Postfach wird der Server aus Admin > SMTP benutzt, mit der Adresse des Postfachs als Absender. Erlaubt der Server das nicht, beim Postfach einen eigenen SMTP-Zugang eintragen.
+- **Gesendet-Ordner:** Antworten aus CI-Inbox werden zusätzlich im Ordner „Gesendet“ des Postfachs abgelegt (per IMAP), damit sie auch in Thunderbird, Outlook oder im Webmail auftauchen. Der Ordner wird automatisch erkannt; abschaltbar pro Postfach. Bei Microsoft 365 und Google übernimmt das der Anbieter selbst.
 - **Löschen** geht nur, solange ein Postfach keine Konversationen hat; sonst deaktivieren.
 
 ### Microsoft 365 / Google (OAuth2)

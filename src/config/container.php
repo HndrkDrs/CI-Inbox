@@ -204,7 +204,14 @@ return [
     ),
     Services\EmailSendService::class => autowire()
         ->constructorParameter('webhookService', get(Services\WebhookService::class))
-        ->constructorParameter('mailboxSmtp', get(Services\MailboxSmtp::class)),
+        ->constructorParameter('mailboxSmtp', get(Services\MailboxSmtp::class))
+        ->constructorParameter('sentFolder', get(Services\SentFolderService::class)),
+    // Own IMAP connection (not the shared instance the import uses)
+    Services\SentFolderService::class => fn (ContainerInterface $c) => new Services\SentFolderService(
+        $c->get(Services\TeamMailboxService::class),
+        fn () => new Imap\ImapClient($c->get(LoggerService::class)),
+        $c->get(LoggerInterface::class)
+    ),
     Services\CronMonitorService::class => autowire()
         ->constructorParameter('settingsRepository', get(Repositories\SystemSettingRepositoryInterface::class)),
     Services\OAuthAdminService::class => autowire()

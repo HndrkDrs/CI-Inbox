@@ -231,6 +231,11 @@ return [
                                 <input type="password" id="mb-smtp-password" class="c-input" autocomplete="new-password">
                             </div>
                         </div>
+                        <label style="display: block; margin-top: 0.75rem;">
+                            <input type="checkbox" id="mb-save-sent" checked>
+                            Gesendete Mails im Ordner „Gesendet“ des Postfachs ablegen
+                        </label>
+                        <small style="color: #666;" id="mb-sent-folder-hint"></small>
                     </div>
 
                     <h4 style="margin: 1.25rem 0 0.25rem 0;">Sichtbar für</h4>
@@ -456,6 +461,8 @@ return [
                 set('mb-smtp-password', '');
                 document.getElementById('mb-smtp-password').placeholder = m?.has_smtp_password ? 'gespeichert, leer lassen = unverändert' : '';
                 document.getElementById('mb-active').checked = m ? m.is_active : true;
+                document.getElementById('mb-save-sent').checked = m ? m.save_to_sent : true;
+                document.getElementById('mb-sent-folder-hint').textContent = m?.sent_folder ? `Erkannter Ordner: ${m.sent_folder}` : '';
 
                 const selected = new Set(m ? m.user_ids : []);
                 document.getElementById('mb-members').innerHTML = this.users
@@ -476,11 +483,13 @@ return [
                 const hint = document.getElementById('mb-auth-hint');
                 document.getElementById('mb-password-fields').style.display = auth === 'password' ? '' : 'none';
                 const provider = this.oauth[auth];
-                hint.textContent = auth === 'password'
-                    ? ''
-                    : (provider && provider.configured
-                        ? 'Nach dem Speichern auf „Verbinden“ klicken und mit diesem Postfach anmelden.'
-                        : 'Zuerst unten unter „Microsoft 365 und Google (OAuth2) einrichten“ die App-Daten eintragen.');
+                if (auth === 'password') {
+                    hint.textContent = '';
+                } else if (!(provider && provider.configured)) {
+                    hint.textContent = 'Zuerst unten unter „Microsoft 365 und Google (OAuth2) einrichten“ die App-Daten eintragen.';
+                } else {
+                    hint.textContent = 'Nach dem Speichern auf „Verbinden“ klicken und mit diesem Postfach anmelden. Gesendete Mails legt der Anbieter selbst im Gesendet-Ordner ab.';
+                }
             },
 
             async autodiscover() {
@@ -532,6 +541,7 @@ return [
                     smtp_username: val('mb-smtp-username'),
                     smtp_password: val('mb-smtp-password'),
                     is_active: document.getElementById('mb-active').checked,
+                    save_to_sent: document.getElementById('mb-save-sent').checked,
                     user_ids: Array.from(document.querySelectorAll('#mb-members input:checked')).map(i => parseInt(i.value, 10))
                 };
                 const res = await fetch(id ? `/api/admin/mailboxes/${id}` : '/api/admin/mailboxes', {

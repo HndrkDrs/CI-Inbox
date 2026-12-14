@@ -29,8 +29,17 @@ class EmailSendService
         private LoggerInterface $logger,
         private SmtpConfig $smtpConfig,
         private ?WebhookService $webhookService = null,
-        private ?MailboxSmtp $mailboxSmtp = null
+        private ?MailboxSmtp $mailboxSmtp = null,
+        private ?SentFolderService $sentFolder = null
     ) {}
+
+    /**
+     * After sending: copy into the mailbox's sent folder (never fails the send).
+     */
+    private function storeInSentFolder(?int $accountId): void
+    {
+        $this->sentFolder?->store($accountId, $this->smtpClient->getLastSentMessage());
+    }
 
     /**
      * SMTP settings for the mailbox the mail goes out from.
@@ -88,6 +97,7 @@ class EmailSendService
         // Send via SMTP
         $this->smtpClient->send($message);
         $this->smtpClient->disconnect();
+        $this->storeInSentFolder(isset($data['imap_account_id']) ? (int) $data['imap_account_id'] : null);
         
         // Create thread if not provided
         $threadId = $data['thread_id'] ?? null;
@@ -300,6 +310,7 @@ class EmailSendService
         // Send via SMTP
         $this->smtpClient->send($message);
         $this->smtpClient->disconnect();
+        $this->storeInSentFolder($imapAccountId);
 
         // Save to database
         $email = new Email();
@@ -378,6 +389,7 @@ class EmailSendService
         // Send via SMTP
         $this->smtpClient->send($message);
         $this->smtpClient->disconnect();
+        $this->storeInSentFolder($imapAccountId);
 
         // Save to database
         $email = new Email();

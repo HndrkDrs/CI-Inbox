@@ -15,6 +15,12 @@ class PHPMailerSmtpClient implements SmtpClientInterface
 {
     private ?PHPMailer $mailer = null;
     private ?string $lastError = null;
+    private ?string $lastSentMessage = null;
+
+    public function getLastSentMessage(): ?string
+    {
+        return $this->lastSentMessage;
+    }
 
     public function __construct(
         private LoggerService $logger
@@ -156,6 +162,7 @@ class PHPMailerSmtpClient implements SmtpClientInterface
             $result = $this->mailer->send();
             
             if ($result) {
+                $this->lastSentMessage = $this->mailer->getSentMIMEMessage();
                 $this->logger->info('Email sent successfully');
             } else {
                 $this->logger->error('Email send failed', [

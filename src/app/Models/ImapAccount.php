@@ -38,6 +38,8 @@ class ImapAccount extends BaseModel
         'oauth_refresh_token_encrypted',
         'oauth_access_token_encrypted',
         'oauth_expires_at',
+        'save_to_sent',
+        'sent_folder',
     ];
 
     protected $hidden = [
@@ -56,6 +58,7 @@ class ImapAccount extends BaseModel
         'sync_count' => 'integer',
         'last_sync_at' => 'datetime',
         'smtp_port' => 'integer',
+        'save_to_sent' => 'boolean',
         'oauth_expires_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',

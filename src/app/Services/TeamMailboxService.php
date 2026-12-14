@@ -88,6 +88,7 @@ class TeamMailboxService
             'is_active' => filter_var($data['is_active'] ?? ($account->is_active ?? true), FILTER_VALIDATE_BOOLEAN),
             'auth_type' => $authType,
             'is_shared' => true,
+            'save_to_sent' => filter_var($data['save_to_sent'] ?? ($account->save_to_sent ?? true), FILTER_VALIDATE_BOOLEAN),
         ];
 
         if ($authType === 'oauth') {
@@ -291,6 +292,8 @@ class TeamMailboxService
             'smtp_encryption' => $a->smtp_encryption,
             'smtp_username' => $a->smtp_username,
             'has_smtp_password' => !empty($a->smtp_password_encrypted),
+            'save_to_sent' => (bool) ($a->save_to_sent ?? true),
+            'sent_folder' => $a->sent_folder,
             'last_sync_at' => $a->last_sync_at?->toIso8601String(),
             'last_error' => $a->last_error,
             'user_ids' => $a->members->pluck('id')->map(fn ($id) => (int) $id)->all(),

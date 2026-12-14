@@ -376,6 +376,8 @@ final class FakeImapClient implements ImapClientInterface
     public function connect(string $host, int $port, string $username, string $password, bool $ssl = true, bool $validateCert = true, string $authentication = 'plain'): bool { $this->lastAuth = [$password, $authentication]; return true; }
     /** @var array{0: string, 1: string}|null */
     public ?array $lastAuth = null;
+    public function findSentFolder(): ?string { return null; }
+    public function appendMessage(string $folder, string $rawMessage, array $flags = ['\\Seen']): bool { return true; }
     public function disconnect(): void {}
     public function isConnected(): bool { return true; }
     public function getFolders(): array { return ['INBOX']; }

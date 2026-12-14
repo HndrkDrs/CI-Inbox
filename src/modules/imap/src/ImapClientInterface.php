@@ -201,4 +201,19 @@ interface ImapClientInterface
      * @return string|null Last error or null if no error
      */
     public function getLastError(): ?string;
+
+    /**
+     * Folder for sent mail: the one flagged \Sent (RFC 6154), otherwise a
+     * folder with a usual name (Sent, Gesendet, Sent Items, ...).
+     *
+     * @return string|null Folder path, null if there is none
+     */
+    public function findSentFolder(): ?string;
+
+    /**
+     * Store a complete RFC 822 message in a folder (IMAP APPEND).
+     *
+     * @param string[] $flags e.g. ['\\Seen']
+     */
+    public function appendMessage(string $folder, string $rawMessage, array $flags = ['\\Seen']): bool;
 }
